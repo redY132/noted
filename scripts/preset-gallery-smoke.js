@@ -23,7 +23,8 @@ async page=>{
  const contrast=()=>dialog.evaluate(root=>{
   const rgb=s=>{const n=s.match(/[\d.]+/g).map(Number);if(s.startsWith('color(srgb '))for(let i=0;i<3;i++)n[i]*=255;return n;},lum=c=>c.slice(0,3).map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
   const bg=el=>{for(let p=el;p;p=p.parentElement){const c=rgb(getComputedStyle(p).backgroundColor);if(c.length===3||c[3]===1)return c;}return[255,255,255];};
-  return Math.min(...[...root.querySelectorAll('*')].filter(el=>el.getClientRects().length&&!el.closest('[data-preset-render],:disabled')&&el.textContent.trim()).map(el=>{const a=lum(rgb(getComputedStyle(el).color)),b=lum(bg(el));return(Math.max(a,b)+.05)/(Math.min(a,b)+.05);}));
+  const ratio=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05),card=root.querySelector('input[name=note-preset]:checked').closest('label'),outline=getComputedStyle(card);
+  return{text:Math.min(...[...root.querySelectorAll('*')].filter(el=>el.getClientRects().length&&!el.closest('[data-preset-render],:disabled')&&el.textContent.trim()).map(el=>ratio(lum(rgb(getComputedStyle(el).color)),lum(bg(el))))),selection:ratio(lum(rgb(outline.outlineColor)),lum(bg(card))),selectionWidth:parseFloat(outline.outlineWidth)};
  });
  try{
   await page.setViewportSize({width:1280,height:900});await page.emulateMedia({reducedMotion:'reduce'});await reload();
@@ -60,10 +61,10 @@ async page=>{
    await page.waitForFunction(()=>{const body=document.querySelector('.presets-dialog .authoring-dialog-body');return body.scrollHeight<=body.clientHeight+1||Math.abs(body.scrollTop-body.scrollHeight+body.clientHeight)<2;});
    const fits=await dialog.evaluate(el=>{const r=el.getBoundingClientRect(),inside=child=>{const b=child.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom&&b.left>=r.left&&b.right<=r.right;};return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1&&[...el.querySelectorAll('button')].every(b=>inside(b)&&b.getBoundingClientRect().height>=44);});
    record(mode+' '+width+' '+height+' '+large+' dialog and persistent actions fit',fits);
-   const ratio=await contrast();record(mode+' '+width+' '+height+' '+large+' interface text meets AA',ratio>=4.5);
+   const ratios=await contrast();record(mode+' '+width+' '+height+' '+large+' interface text meets AA',ratios.text>=4.5);record(mode+' '+width+' '+height+' '+large+' selected preset has a visible high-contrast outline',ratios.selection>=3&&ratios.selectionWidth>=2);
    await page.screenshot({path:screenshotRoot+'/presets-'+mode+'-'+width+'-'+height+(large?'-large':'')+'.png'});
    await dialog.locator('input[name=note-preset]:checked').focus();await page.keyboard.press('ArrowRight');record(mode+' '+width+' '+height+' '+large+' radio choice works with keyboard and resets Apply',await page.locator('[data-preset-apply]').isDisabled()&&await dialog.locator('input[name=note-preset]:checked').evaluate(el=>document.activeElement===el));
-   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});record(mode+' '+width+' '+height+' '+large+' Escape keeps saved content, selection and releases the preview',await projection()===saved&&await editor.evaluate(el=>JSON.stringify(el.editor.state.selection.toJSON()))===cancelSelection&&await page.locator('[data-preset-render]').evaluate(el=>el.childElementCount===0));profiles.push({mode,width,height,large,minimumInterfaceContrast:ratio});
+   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});record(mode+' '+width+' '+height+' '+large+' Escape keeps saved content, selection and releases the preview',await projection()===saved&&await editor.evaluate(el=>JSON.stringify(el.editor.state.selection.toJSON()))===cancelSelection&&await page.locator('[data-preset-render]').evaluate(el=>el.childElementCount===0));profiles.push({mode,width,height,large,minimumInterfaceContrast:ratios.text,selectionContrast:ratios.selection});
   }
   await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize({width:1280,height:900});record('preset workflow has no uncaught application errors',errors.length===0);
   return{passed:true,native:true,syntheticOnly:true,noModelCalls:true,checks,profiles};

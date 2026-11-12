@@ -4,6 +4,7 @@
 .presets-dialog button { min-height:44px; }
 .presets-dialog.document-tool-dialog fieldset { border:0; padding:0; margin:0; min-width:0; }
 .presets-dialog .preset-card { font:inherit; min-width:0; }
+.presets-dialog .preset-card:has(input:checked) { outline-color:var(--accent-text); }
 .presets-dialog .preset-card input { width:20px; height:20px; margin:0; flex-shrink:0; }
 .presets-dialog [data-preset-render] { min-width:0; overflow:auto; overscroll-behavior:contain; }
 .presets-dialog [data-preset-status] { overflow-wrap:anywhere; max-height:6lh; overflow:auto; }

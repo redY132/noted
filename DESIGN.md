@@ -16,6 +16,8 @@ the three plain named choices compact enough for short and enlarged-text views.
 Completed tasks keep the existing strike-through and checked state with opaque
 inherited text. Whole-paragraph opacity weakened readability and made ordinary
 checked tasks fail the strict preset validator; no authored color is replaced.
+The selected preset uses the existing readable accent token for its outline,
+so Dark mode selection stays distinct without introducing another color.
 
 ## Overnight writing refinement, November 12
 

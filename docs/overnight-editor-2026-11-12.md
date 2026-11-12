@@ -820,3 +820,95 @@ snapshot; exact tree and Undo assertions are retained. The actual generated
 native file has the expected 19 objects in order and one column root, with no
 extra trailing block (the editor disables the trailing-node extension).
 No application serialization change is made to satisfy a fixture mismatch.
+
+## Resumed preset acceptance, 17:06 UTC
+
+`e1315f87e34cd9126002ea38dad8517ea79baf03` passed the complete matching native
+gate: 405 existing checks plus 68 preset checks (473 total). All three presets
+pass real Preview/Apply, complete-tree save/reopen, exact Undo/Redo, preserved
+words/links/task state and accessible checkbox labels. All three authored-text
+negative cases remain rejected. Ten responsive Light/Dark profiles include
+800x360, 390px width, 200% text, normal/reduced motion, actual checked previews,
+keyboard choice, local scrolling, cancellation, unchanged editor selection and
+preview release. Minimum interface text contrast was 12.758:1 Light and
+10.809:1 Dark. The owned fixture app closed. No live model or personal workspace
+was used. The diagnostic browser and its exact owned Vite process also closed.
+
+The accepted intermediate 36-payload archive is
+`Noted-alpha-20261112-120351-e1315f8.zip`, SHA-256
+`66d2a304ec0554ca3f512fdcf84b9d3f7a64d4e456499a83cc46c6e8478cae8a`;
+GUI SHA-256 `b18c62ee378cb663cc7a3e337b7ca1e22f66f2ef402ff02d5a89edf728b32684`.
+Exact durable evidence: `output/resume-preset-complete-status.json` and
+`output/resume-preset-complete-native-state.json`. Earlier failed gates are
+retained above and superseded by this complete pass, not erased.
+
+Visual inspection of the actual generated native screenshots found a final
+selected-card outline contrast issue: the raw Graphite accent gives 2.10:1 on
+the Dark surface. The same app contrast formula measures its existing readable
+accent token at 5.04:1. The preset outline now uses that token, and the native
+gate adds a 3:1 / 2px selection-indicator assertion to every profile. Final
+matching package revalidation is pending for that scoped color change.
+
+Resumed design gate, extending the detailed gate above:
+
+- R-03 PASS: real checked previews and persistent actions fit all ten measured native viewport/theme/text profiles, including 800x360 and 390px at 200% text.
+- R-25 PASS: measured interface text minima exceed 4.5:1 in both themes; selected-outline color uses the measured readable token rather than the 2.10:1 raw accent.
+- R-26 PASS: all three actual preset routes pass Preview/Apply/Undo/Redo, native save/reopen and rejection/cancel paths; no inert mock preview is presented as working.
+- R-27 PASS: saving/checking, validation failure/retry, stale note/view and read-only states are exercised in ten deferred controller tests and native negative cases.
+- R-32 PASS: named dialog/options/preview/status regions, native radio choice, Preview/Apply keyboard activation, End scrolling and Escape preserve the original note and selection.
+- R-34 PASS: Light/Dark layouts use the same tested controls, including enlarged-text and short/narrow windows.
+- R-35 PASS: production Windows companions were rebuilt and their actual UI exercised; the exact matching run and artifact are recorded above, with final outline revalidation gated separately.
+- R-36 PASS: no new performance/security/hardware claim; native large-writing measurements remain attributed to their earlier tested revision and are not rerun here.
+- R-39 PASS: native labeled controls, 44px actions, perceivable status and preserved task accessibility labels; existing reduced-motion behavior remains tested.
+- C-1 PASS: DESIGN.md explains ownership, pinned actions, real preview, completed-task readability and selected-state color decisions.
+- C-2 PASS: actual native interactions and complete-tree assertions replace no behavior with stubs; injected controller renderers are identified as unit fixtures only.
+- C-4 PASS: delayed/superseded results, note changes, read-only state, failure/retry and cancellation have explicit regressions; no check is claimed for the unavailable native OS-dialog route.
+- C-5 PASS: counts, contrast and artifact identities above come from durable generated-fixture reports, not estimates.
+- R-01 PASS: no gradient/glow added; existing neutral authoring surface retained.
+- R-04 PASS: plain named radio choices use no new decorative icons or icon library.
+- R-06 PASS: existing system interface typography retained; authored serif/mono options remain note properties.
+- R-07 PASS: no background pattern or decorative grid added.
+- R-08 PASS: no decorative arrows added; radio-key navigation uses native behavior.
+- R-09 PASS: no badges/capsules added; real status is plain text.
+- R-10 PASS: one native modal, without new translucent surfaces or glass layers.
+- R-12 PASS: existing modal elevation retained; no repeated card shadows.
+- R-13 PASS: no glow effects added.
+- R-14 PASS: the three parallel named choices are alternatives for one editing action, not generic feature cards.
+- R-19 PASS: no new animation; normal/reduced-motion native profiles pass.
+- R-22 PASS: no illustration or generated visual asset added.
+- R-05 PASS: existing document application composition retained without a page template.
+- R-11 PASS: native control/dialog shapes retained; no uniform pill styling.
+- R-15 PASS: actions explicitly name Preview, Apply preview and Close.
+- R-16 PASS: source/help copy describes measured editing behavior without marketing slogans.
+- R-20 PASS: the continuous explorer and expressive document remain the product structure in native screenshots.
+- R-21 PASS: existing System/Light/Dark choice retained; both explicit modes tested.
+- R-29 PASS: existing neutral palette and readable accent token reused.
+- R-30 PASS: no other product's layout, assets or brand copied.
+- R-31 PASS: DESIGN.md records reasons for ownership, layout, typography, preview and selected-state color.
+- R-02 PASS: reviewed new preset/source/help copy contains no em dashes.
+- R-17 PASS: only measured test/contrast results are reported, with exact source and logs.
+- R-18 PASS: no testimonial, avatar or endorsement added.
+- R-23 PASS: no new logo, image, navigation structure or unapproved asset created.
+- R-24 PASS: actual curated-document dependencies pass package fixtures and archive verification.
+- R-28 PASS: no generic FAQ added; Help documents the implemented workflow.
+- R-33 PASS: production changes are direct source patches; diagnostic wrappers are temporary and restored.
+- R-37 PASS: DESIGN.md declares During mode, audience, visual direction and dials before this pass.
+- R-38 PASS: native/browser data is explicitly generated; no realistic customer proof fabricated.
+- R-40 PASS: no new media/network script; no unmeasured performance number reported.
+- Dials PASS: ENERGY 1 / RHYTHM 2 / MOTION 2 remain explicit in DESIGN.md.
+- Dial consistency PASS: quiet authoring surfaces and existing interruptible navigation motion retained.
+- Focal point PASS: the original document or its single real checked preview leads each view.
+- Whitespace PASS: options/preview and persistent actions are separated by task, not filler sections.
+- Accent PASS: existing readable accent identifies selected state and focus without another palette color.
+- Motif PASS: the existing continuous explorer and authored page typography remain visible in native evidence.
+- Design Read PASS: the existing document-editor read and the continuation's written direction precede implementation.
+
+The continuation adds no Rust source, storage migration, credential, model call,
+hosted connection or permission change. Rust core tests and the optional
+large-writing assay are not rerun in this preset-only pass; matching release
+companions and all existing native writing/navigation gates are rebuilt/run.
+Entry-level hardware/resource-budget acceptance, physical IME/screen-reader and
+native OS-dialog gates remain as previously listed. The bundle warning remains.
+Remote push is still denied and has not been retried. The final accepted source,
+archive hashes and cleanup state will be recorded in ignored output alongside
+the final native report, without changing this tested implementation afterward.
