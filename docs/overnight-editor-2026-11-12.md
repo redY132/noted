@@ -463,3 +463,32 @@ build. The maintained browser workflow passes 206 writing checks across twelve
 profiles, including its accessible dialog name, interface AA contrast, visible
 actions, local keyboard scrolling and no document scroll changes. The short
 geometry probe now places Apply at y=283..327 inside y=12..348.
+
+## Repeated-resize acceptance refinement
+
+The `b3cb6e8` native run passed 81 explorer, ten cached-proposal and all 206
+writing checks, but stopped in the separate reading gate; its owned app closed
+and the exact state is retained in
+`output/overnight-url-authoring-failed-native-state.json`. That failed full gate
+was not treated as delivery acceptance. Formatting-selection checks were not
+reached in that run.
+
+Expanded generated tracing showed a strict passage assertion could run before
+the corresponding window resize event had even been delivered. The old fixed
+200ms delay was therefore not a reliable completion condition. The maintained
+gate now requires the actual event, requested dimensions and settled geometry,
+then applies the same 3px passage threshold. It also repeats each outward/return
+transition twice more; no content, selection or Undo assertion was relaxed.
+The scalar-only diagnostic instrumentation has been removed from production.
+
+The controller also keeps one logical point through its own restoration scroll
+events rather than choosing another word from the reflowed line. User input,
+edits and destination jumps invalidate it. Navigation refresh waits for the
+owned restoration rather than cancelling it. Only numeric coordinates survive
+settling; DOM ranges release promptly. The 600ms limit uses elapsed time rather
+than assuming a display frame rate. New regressions exercise these ownership,
+refresh and timing boundaries, including a modeled fast-frame sequence.
+
+The updated browser gate passes all 74 reading checks across four profiles,
+with the same strict geometry/content/selection assertions and repeated
+transitions. Full matching native revalidation remains pending.

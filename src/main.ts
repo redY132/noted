@@ -160,6 +160,7 @@ const readingResize=initializeReadingResize({
   scroll:$('.document-scroll'),
   stamp:()=>editor&&!editor.isDestroyed&&session&&!navigating?`${session.note.id}:${readingPositionEpoch}:${readingLayoutVersion}`:null,
   capture:()=>editor?captureNoteReadingPoint(editor,$('.document-scroll')):null,
+  settling:writingPosition.settling,restoredScroll:writingPosition.restoredScroll,interrupt:writingPosition.cancel,
   restore:point=>{if(!editor)return;writingPosition.cancel();if(restoreNoteReadingPoint(editor,$('.document-scroll'),point)){writingPosition.capture();writingPosition.restore();}},
 });
 initializeWritingWidth($('#appearance-popover'),{beforeChange:writingPosition.capture,afterChange:writingPosition.restore});
@@ -174,7 +175,7 @@ historyUI = initializeNoteHistory($('#note-history-host'), {
   go: target => navigate(() => api.load(target.id), target), focusEditor: () => editor?.view.focus(),
 });
 initializeNoteActions($('.workspace'), $('#view-popover'));
-outlineUI = initializeDocumentOutline($('#document-outline-host'), { menu: $('#view-popover'), editor: () => editor, noteId: () => session?.note.id ?? null, title: () => session?.note.title ?? '', busy: () => navigating, scroll: () => $('.document-scroll'), beforeJump: () => { readingPositionEpoch++; } });
+outlineUI = initializeDocumentOutline($('#document-outline-host'), { menu: $('#view-popover'), editor: () => editor, noteId: () => session?.note.id ?? null, title: () => session?.note.title ?? '', busy: () => navigating, scroll: () => $('.document-scroll'), beforeJump: () => { readingPositionEpoch++;readingResize.changed(); } });
 previousSaveUI = initializePreviousSave($('#previous-save-host'), {
   menu: $('#view-popover'), current: () => session?.note ?? null, busy: () => navigating,
   snapshot: () => { if (!session || !editor) throw new Error('Open a note first.'); const note = structuredClone(session.note); note.document = documentFromEditor(editor.getJSON(), note.id, note.document); note.content = documentToEditor(note.document); note.formatVersion = 2; return note; },
@@ -387,12 +388,14 @@ function captureCurrentVisit() {
 }
 function resetReadingPosition() {
   const currentEditor = editor, ticket = ++readingPositionEpoch;
+  readingResize.changed();
   $('.document-scroll').scrollTo(0, 0);
   requestAnimationFrame(() => { if (editor === currentEditor && ticket === readingPositionEpoch) $('.document-scroll').scrollTo(0, 0); });
 }
 function focusDestinationBlock(id: string) {
   // An explicit destination wins over an earlier deferred note-start/history scroll.
   readingPositionEpoch++;
+  readingResize.changed();
   return editor ? focusBlock(editor, id) : false;
 }
 async function navigate(action: () => Promise<Note>, target?: HistoryTarget) {
@@ -423,7 +426,7 @@ async function navigate(action: () => Promise<Note>, target?: HistoryTarget) {
     return true;
   }
   catch (reason) { error(reason); return false; }
-  finally { navigating = false; $('#note-pane').inert = false; editor?.setEditable(true, false); editingUI.sync(); componentUI.sync(); historyUI?.sync(); outlineUI?.sync(); previousSaveUI?.sync(); readingResize.changed(); }
+  finally { navigating = false; $('#note-pane').inert = false; editor?.setEditable(true, false); editingUI.sync(); componentUI.sync(); historyUI?.sync(); outlineUI?.sync(); previousSaveUI?.sync(); readingResize.refresh(); }
 }
 async function openNote(id: string) { if (session?.note.id === id) { navigationUI?.noteOpened(); return; } await navigate(() => api.load(id)); }
 async function newNote() { const previous = session?.note.id; await navigate(() => api.createNote('Untitled', selectedFolder === 'all' ? null : selectedFolder)); if (session?.note.id !== previous) navigationUI?.noteOpened(); $<HTMLTextAreaElement>('#note-title').focus(); $<HTMLTextAreaElement>('#note-title').select(); }

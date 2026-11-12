@@ -49,9 +49,10 @@ export function captureReadingPoint(root:HTMLElement,scroll:HTMLElement):Reading
 /** Keep a live reading point through width reflow without moving editor selection. */
 export function initializeWritingPosition(o:{current():Context|null;scroll:HTMLElement}){
  const scroll=o.scroll,doc=scroll.ownerDocument,win=doc.defaultView!;
- let pending:{context:Context;anchor:ReadingPoint}|null=null,frame=0;
+ let pending:{context:Context;anchor:ReadingPoint}|null=null,frame=0,restored:{top:number;left:number}|null=null;
  const same=(a:Context,b:Context|null)=>Boolean(b&&b.root.isConnected&&a.root===b.root&&a.version===b.version&&a.epoch===b.epoch);
- function cancel(){if(frame)win.cancelAnimationFrame(frame);frame=0;pending=null;for(const name of ['wheel','pointerdown','keydown'])scroll.removeEventListener(name,cancel);}
+ function finish(){if(frame)win.cancelAnimationFrame(frame);frame=0;pending=null;for(const name of ['wheel','pointerdown','keydown'])scroll.removeEventListener(name,cancel);}
+ function cancel(){finish();restored=null;}
  function capture(){
   const context=o.current();if(!context||!context.root.isConnected||doc.hidden){cancel();return;}
   if(pending&&same(pending.context,context))return;
@@ -61,7 +62,7 @@ export function initializeWritingPosition(o:{current():Context|null;scroll:HTMLE
  }
  function restore(){
   if(!pending)return;if(frame)win.cancelAnimationFrame(frame);
-  let passes=0,stable=0,lastSize='',started:number|undefined;
+  let stable=0,lastSize='',started:number|undefined;
   const tick=(time:number)=>{
    frame=0;const saved=pending;if(!saved||!same(saved.context,o.current())){cancel();return;}
    const {anchor,context}=saved,view=scroll.getBoundingClientRect();let rect:DOMRect|null=null;
@@ -69,13 +70,14 @@ export function initializeWritingPosition(o:{current():Context|null;scroll:HTMLE
    else if(anchor.element&&context.root.contains(anchor.element))rect=anchor.element.getBoundingClientRect();
    if(rect){scroll.scrollTop+=rect.top-view.top-anchor.top;scroll.scrollLeft+=rect.left-view.left-anchor.left;}
    else{scroll.scrollTop=anchor.scrollTop;scroll.scrollLeft=anchor.scrollLeft;}
+   restored={top:scroll.scrollTop,left:scroll.scrollLeft};
    const root=context.root.getBoundingClientRect(),size=[view.width,view.height,root.width,root.height].join(':');
    stable=size===lastSize?stable+1:1;lastSize=size;started??=time;
    // Follow the dock's width transition, but release all live ranges promptly.
-   if(++passes<40&&time-started<600&&stable<2)frame=win.requestAnimationFrame(tick);else cancel();
+   if(time-started<600&&stable<2)frame=win.requestAnimationFrame(tick);else finish();
   };
   frame=win.requestAnimationFrame(tick);
  }
  const hidden=()=>{if(doc.hidden)cancel();};doc.addEventListener('visibilitychange',hidden);
- return{capture,restore,cancel,destroy(){cancel();doc.removeEventListener('visibilitychange',hidden);}};
+ return{capture,restore,cancel,settling:()=>Boolean(pending&&same(pending.context,o.current())),restoredScroll:()=>Boolean(restored&&restored.top===scroll.scrollTop&&restored.left===scroll.scrollLeft),destroy(){cancel();doc.removeEventListener('visibilitychange',hidden);}};
 }

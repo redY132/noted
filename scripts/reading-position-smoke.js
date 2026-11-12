@@ -23,7 +23,7 @@ async page=>{
  });
  await page.reload();if(native)await page.evaluate(expected=>window.notedCachedFixture=expected,expected);
  await page.waitForFunction(id=>document.querySelector('#header-connection-handle button')?.dataset.connectSource===id,notes.short);
- const checks=[],profiles=[],errors=[],record=(label,ok)=>{if(!ok)throw Error(label);checks.push(label);};page.on('pageerror',e=>errors.push(e.message));
+ const checks=[],profiles=[],errors=[],record=(label,ok)=>{if(!ok)throw Error(label);checks.push(label);};let lastMeasurement=null;page.on('pageerror',e=>errors.push(e.message));
  const load=id=>page.evaluate(async id=>window.__TAURI_INTERNALS__?window.__TAURI_INTERNALS__.invoke('load_note',{id}):(await import('/src/api.ts')).api.load(id),id);
  const scroll=page.locator('.document-scroll'),editor=page.locator('#editor .tiptap');
  const width=async value=>{await page.locator('#appearance-toggle').click();await page.locator('#writing-width').selectOption(value);await page.keyboard.press('Escape');await page.waitForTimeout(180);};
@@ -33,15 +33,24 @@ async page=>{
  };
  const place=()=>scroll.evaluate(el=>{const block=document.querySelector('#editor [data-id="reading-position-80"]');el.scrollTop+=block.getBoundingClientRect().top-el.getBoundingClientRect().top+12;});
  const measure=()=>scroll.evaluate(el=>document.querySelector('#editor [data-id="reading-position-80"]').getBoundingClientRect().top-el.getBoundingClientRect().top);
+ await page.evaluate(()=>{window.notedReadingViewportCount=0;window.notedReadingViewportListener=()=>window.notedReadingViewportCount++;window.addEventListener('resize',window.notedReadingViewportListener);});
+ const resizeViewport=async size=>{
+  const prior=await page.evaluate(()=>({width:innerWidth,height:innerHeight,count:window.notedReadingViewportCount}));await page.setViewportSize(size);
+  if(prior.width!==size.width||prior.height!==size.height)await page.waitForFunction(({size,count})=>innerWidth===size.width&&innerHeight===size.height&&window.notedReadingViewportCount>count,{size,count:prior.count});
+  await page.evaluate(()=>new Promise((resolve,reject)=>{
+   const start=performance.now();let previous='',stable=0;
+   const tick=()=>{const scroll=document.querySelector('.document-scroll'),root=document.querySelector('#editor .tiptap'),view=scroll.getBoundingClientRect(),content=root.getBoundingClientRect(),key=[view.top,view.width,view.height,content.width,content.height,scroll.scrollTop,scroll.scrollLeft].join(':');stable=key===previous?stable+1:0;previous=key;if(stable>=3)resolve();else if(performance.now()-start>1500)reject(Error('Reading viewport did not settle'));else requestAnimationFrame(tick);};requestAnimationFrame(tick);
+  }));
+ };
  try{
-  await page.setViewportSize({width:1280,height:900});await open(notes.long);await editor.focus();await page.keyboard.press('Control+Home');
+  await resizeViewport({width:1280,height:900});await open(notes.long);await editor.focus();await page.keyboard.press('Control+Home');
   const initial=await editor.innerHTML(),revision=(await load(notes.long)).revision;
   // Establish the normal editor's saved V2 projection before comparing raw JSON.
   await page.keyboard.type('Synthetic canonicalization ');await page.keyboard.press('Control+z');record('fixture normalization preserves every generated paragraph',await editor.innerHTML()===initial);
   await page.keyboard.press('Control+s');await page.waitForFunction(async({id,revision})=>{const note=window.__TAURI_INTERNALS__?await window.__TAURI_INTERNALS__.invoke('load_note',{id}):await(await import('/src/api.ts')).api.load(id);return note.revision>revision&&document.querySelector('#save-state').textContent.includes('Saved on this device');},{id:notes.long,revision});
   const saved=JSON.stringify((await load(notes.long)).content);
   for(const [mode,motion,w,h]of [['light','no-preference',1280,900],['dark','no-preference',800,600],['light','reduce',390,840],['dark','reduce',800,360]]){
-   await page.setViewportSize({width:w,height:h});await page.emulateMedia({reducedMotion:motion});
+   await resizeViewport({width:w,height:h});await page.emulateMedia({reducedMotion:motion});
    if(await page.locator('[data-panel-toggle=navigation]').getAttribute('aria-expanded')==='true')await page.locator('[data-panel-toggle=navigation]').click();
    await page.locator('#appearance-toggle').click();await page.locator('#appearance-mode').selectOption(mode);await page.keyboard.press('Escape');
    await open(notes.long);await width('comfortable');await place();const before=await measure();
@@ -50,10 +59,14 @@ async page=>{
    await width('narrow');const after=await measure();record(mode+' '+w+' writing width retains the reading passage',Math.abs(after-before)<2);
    record(mode+' '+w+' width leaves text selection intact',selection.length>0&&await page.evaluate(()=>getSelection().toString())===selection);
    await width('full');await place();await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));const viewportBefore=await measure();
-   await page.setViewportSize(w>=1000?{width:800,height:600}:w<500?{width:800,height:600}:{width:1280,height:900});await page.waitForTimeout(200);const viewportAfter=await measure();
+   await resizeViewport(w>=1000?{width:800,height:600}:w<500?{width:800,height:600}:{width:1280,height:900});const viewportAfter=await measure();
    record(mode+' '+w+' resizing the active note retains the reading passage',Math.abs(viewportAfter-viewportBefore)<3);
    record(mode+' '+w+' viewport reflow leaves text selection intact',await page.evaluate(()=>getSelection().toString())===selection);
-   await page.setViewportSize({width:w,height:h});await page.waitForTimeout(200);const viewportReturn=await measure();record(mode+' '+w+' resizing back retains the same passage',Math.abs(viewportReturn-viewportBefore)<3);
+   await resizeViewport({width:w,height:h});const viewportReturn=await measure();lastMeasurement={mode,width:w,height:h,viewportBefore,viewportAfter,viewportReturn};record(mode+' '+w+' resizing back retains the same passage',Math.abs(viewportReturn-viewportBefore)<3);
+   for(let repeat=1;repeat<=2;repeat++){
+    await resizeViewport(w>=1000?{width:800,height:600}:w<500?{width:800,height:600}:{width:1280,height:900});const out=await measure();lastMeasurement={mode,width:w,height:h,repeat,viewportBefore,out};record(mode+' '+w+' repeated outward resize '+repeat+' retains the passage',Math.abs(out-viewportBefore)<3);
+    await resizeViewport({width:w,height:h});const back=await measure();lastMeasurement={...lastMeasurement,back};record(mode+' '+w+' repeated return resize '+repeat+' retains the passage',Math.abs(back-viewportBefore)<3);
+   }
    await width('comfortable');await place();const historyBefore=await measure();
    await open(notes.short);await width('narrow');
    if(w>=800){await page.locator('[data-panel-toggle=navigation]').click();await page.waitForTimeout(250);}
@@ -73,7 +86,7 @@ async page=>{
    record(mode+' '+w+' reading preferences do not change saved content',JSON.stringify((await load(notes.long)).content)===saved);
    profiles.push({mode,motion,width:w,height:h,widthDrift:after-before,viewportDrift:viewportAfter-viewportBefore,viewportReturnDrift:viewportReturn-viewportBefore,historyDrift:historyAfter-historyBefore});
   }
-  await page.setViewportSize({width:1280,height:900});await editor.focus();await page.keyboard.press('Control+Home');const original=await editor.innerHTML();
+  await resizeViewport({width:1280,height:900});await editor.focus();await page.keyboard.press('Control+Home');const original=await editor.innerHTML();
   await page.keyboard.type('Synthetic reading undo ');const typed=await editor.innerHTML();record('reading Undo probe inserts generated text',typed!==original&&(await editor.textContent()).includes('Synthetic reading undo '));
   await width('comfortable');await page.keyboard.press('Escape');await editor.focus();await page.keyboard.press('Control+z');
   record('width changes do not add a document Undo step',await editor.innerHTML()===original);
@@ -83,5 +96,6 @@ async page=>{
   record('all reading tests restore the exact saved generated content',JSON.stringify((await load(notes.long)).content)===saved);
   record('no application errors during reading transitions',errors.length===0);
   return{passed:true,native,syntheticOnly:true,noModelCalls:true,checks,profiles};
- }catch(error){return{passed:false,native,syntheticOnly:true,checks,profiles,errors,error:String(error)};}
+ }catch(error){return{passed:false,native,syntheticOnly:true,checks,profiles,lastMeasurement,errors,error:String(error)};}
+ finally{await page.evaluate(()=>{window.removeEventListener('resize',window.notedReadingViewportListener);delete window.notedReadingViewportListener;delete window.notedReadingViewportCount;}).catch(()=>{});}
 }

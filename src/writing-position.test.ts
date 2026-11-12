@@ -14,7 +14,7 @@ function fixture(occluded=false){
  Object.defineProperty(doc,'caretRangeFromPoint',{value:()=>{const range=doc.createRange();range.setStart((occluded?doc.querySelector('#popup'):root.querySelector('p'))!.firstChild!,3);range.collapse(true);return range;}});
  Object.defineProperty(doc,'elementsFromPoint',{value:()=>[doc.querySelector('#popup'),root.querySelector('p'),root,scroll,doc.body],configurable:true});
  const position=initializeWritingPosition({scroll,current:()=>({root,version,epoch})});
- return{dom,doc,scroll,root,position,move:(value:number)=>absoluteTop=value,change:()=>version={},jump:()=>epoch++,flush(){const callbacks=[...frames.values()];frames.clear();for(const callback of callbacks)callback(0);},queued:()=>frames.size,close(){position.destroy();dom.window.close();}};
+ return{dom,doc,scroll,root,position,move:(value:number)=>absoluteTop=value,change:()=>version={},jump:()=>epoch++,flush(time=0){const callbacks=[...frames.values()];frames.clear();for(const callback of callbacks)callback(time);},queued:()=>frames.size,close(){position.destroy();dom.window.close();}};
 }
 test('width reflow retains the live reading point and leaves text selection untouched',()=>{
  const h=fixture();try{
@@ -64,5 +64,21 @@ test('a changing dock width is followed until settled and new input cancels rema
   for(const event of ['pointerdown','keydown']){
    h.position.capture();h.move(600);h.position.restore();h.scroll.dispatchEvent(new h.dom.window.Event(event));h.flush();assert.equal(h.scroll.scrollTop,438);assert.equal(h.queued(),0);
   }
+ }finally{h.close();}
+});
+
+test('settled restoration reports only numeric scroll ownership and cancellation clears it',()=>{
+ const h=fixture();try{
+  h.position.capture();assert.equal(h.position.settling(),true);h.move(400);h.position.restore();h.flush();h.flush();assert.equal(h.position.settling(),false);assert.equal(h.position.restoredScroll(),true);
+  h.scroll.scrollTop+=10;assert.equal(h.position.restoredScroll(),false);h.scroll.scrollTop-=10;assert.equal(h.position.restoredScroll(),true);h.position.cancel();assert.equal(h.position.restoredScroll(),false);assert.equal(h.queued(),0);
+ }finally{h.close();}
+});
+
+test('settling uses elapsed time rather than a display-rate assumption and remains bounded',()=>{
+ const h=fixture();let width=700;
+ try{
+  h.root.getBoundingClientRect=()=>new h.dom.window.DOMRect(0,-h.scroll.scrollTop,width,2000);h.position.capture();h.position.restore();
+  for(let i=0;i<70;i++){width=700+i;h.move(400+i);h.flush(i*4);}assert.equal(h.queued(),1);assert.equal(h.scroll.scrollTop,457);h.flush(280);assert.equal(h.queued(),0);
+  h.position.capture();h.position.restore();for(let i=0;i<160;i++){width=800+i;h.move(500+i);h.flush(i*4);}assert.equal(h.queued(),0);assert.equal(h.position.settling(),false);
  }finally{h.close();}
 });
