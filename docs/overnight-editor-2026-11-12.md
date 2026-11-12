@@ -492,3 +492,27 @@ refresh and timing boundaries, including a modeled fast-frame sequence.
 The updated browser gate passes all 74 reading checks across four profiles,
 with the same strict geometry/content/selection assertions and repeated
 transitions. Full matching native revalidation remains pending.
+
+## Bounded large-writing validation plan
+
+After the normal gate, run one native functional assay at 300 and 1,500
+generated paragraphs. Apply paragraph appearance, require one exact Undo/Redo,
+save/reload the full native document and type a 24-character generated burst in
+the middle passage. Require every inserted/original character and stable ID,
+then Undo and restore the exact saved document. The optional harness uses the
+same exact workspace, disabled runner/sharing and owned-app cleanup guards.
+
+Record same-process profile reload, action-to-two-frame completion, save and
+keydown-to-two-frame timings with the method stated. These include harness and
+rendering overhead on this desktop, not physical input latency, a calibrated
+budget, whole-app resource acceptance or inexpensive hardware certification.
+No repeated memory soak, personal workspace or live model is involved.
+
+Stable-resize checkpoint `2fb10f0c279d4b743ab28b94c1fb827de32dd8f5` passed all
+373 frontend tests and the complete matching native gate: 81 explorer, ten
+cached-proposal, 206 writing, 74 reading and 26 formatting-selection checks.
+The 36-payload archive `Noted-alpha-20261112-050848-2fb10f0.zip` verified with
+SHA-256 `e4bf2f35a52d8b88638a84adc27f41edeb2d3a78e833265b1d7923d2fc716e5f`.
+The owned fixture app closed. The earlier `b3cb6e8` gate is superseded by this
+matching successful run. The supplemental large-writing assay is optional and
+tracked separately from those already passed functional checks.

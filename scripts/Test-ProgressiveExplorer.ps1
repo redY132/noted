@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PlaywrightCLI,[switch]$WritingCustomization)
+param([Parameter(Mandatory=$true)][string]$PlaywrightCLI,[switch]$WritingCustomization,[switch]$LargeWriting)
 $ErrorActionPreference='Stop'
 $notedRepo=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $notedNode=(Get-Command node -ErrorAction Stop).Source
@@ -93,11 +93,20 @@ try {
   $selectionChecked=$selectionJSON|ConvertFrom-Json;if(-not $selectionChecked.passed -or -not $selectionChecked.native){throw 'FORMAT_SELECTION_CHECK_FAILED'}
   $notedState.selectionPassed=$true;$notedState.selectionChecks=$selectionChecked.checks.Count;$notedState.selectionProfiles=$selectionChecked.profiles.Count
  }
+ if($LargeWriting){
+  Push-Location -LiteralPath $notedRepo
+  try{$largeResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\large-writing-smoke.js 2>&1;$largeExit=$LASTEXITCODE}finally{Pop-Location}
+  $largeLog=Join-Path $notedTrial 'large-writing.log';$largeResult|Set-Content -LiteralPath $largeLog -Encoding utf8;$notedState.largeWritingLog=$largeLog
+  $largeJSON=$largeResult|Where-Object {$_ -match '^\{"passed":'}|Select-Object -First 1
+  if($largeExit -ne 0 -or -not $largeJSON){throw 'LARGE_WRITING_CHECK_INCOMPLETE'}
+  $largeChecked=$largeJSON|ConvertFrom-Json;if(-not $largeChecked.passed -or -not $largeChecked.native){throw 'LARGE_WRITING_CHECK_FAILED'}
+  $notedState.largeWritingPassed=$true;$notedState.largeWritingChecks=$largeChecked.checks.Count;$notedState.largeWritingProfiles=$largeChecked.profiles
+ }
  $notedState.status='completed';$notedState.passed=$true;$notedState.log=$notedLog;$notedState.checks=$notedChecked.checks.Count;$notedState.profiles=$notedChecked.profiles.Count
  @{passed=$true;syntheticOnly=$true;native=$true;noModelFuse=$true;sourceCommit=$notedLatest.sourceCommit;cacheChecks=$notedChecked.checks.Count;explorerChecks=$notedExplorerChecked.checks.Count;explorerProfiles=$notedExplorerChecked.profiles.Count;log=$notedExplorerLog} | ConvertTo-Json -Compress
 } catch {$notedState.status='failed-or-incomplete';throw} finally {
  if($notedAttached){& $notedNode $notedCLI "-s=$notedSession" detach *> (Join-Path $notedTrial 'detach.log')}
  if($notedApp -and -not $notedApp.HasExited){$notedCurrent=Get-Process -Id $notedApp.Id -ErrorAction SilentlyContinue;if($notedCurrent -and $notedCurrent.Path -eq $notedBinary){[void]$notedApp.CloseMainWindow();if(-not $notedApp.WaitForExit(10000)){Stop-Process -Id $notedApp.Id};$notedState.ownedAppClosed=$true}}
  foreach($notedKey in $notedSaved.Keys){[Environment]::SetEnvironmentVariable($notedKey,$notedSaved[$notedKey],'Process')}
- $notedState | ConvertTo-Json | Set-Content -LiteralPath $notedStatePath -Encoding utf8
+ $notedState | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $notedStatePath -Encoding utf8
 }
