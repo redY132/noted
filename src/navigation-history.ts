@@ -4,6 +4,7 @@ export type NoteViewState = {
   selection: { type: string; anchor?: number; head?: number };
   scrollTop: number;
   scrollLeft: number;
+  reading?: { position: number; top: number; left: number };
 };
 export type VisitMetadata = { id: string; title: string; folderId: string | null };
 export type NoteVisit = VisitMetadata & { available: boolean; view: NoteViewState | null };

@@ -78,6 +78,13 @@ try {
   if($writingExit -ne 0 -or -not $writingJSON){throw 'WRITING_CHECK_INCOMPLETE'}
   $writingChecked=$writingJSON|ConvertFrom-Json;if(-not $writingChecked.passed -or -not $writingChecked.native){throw 'WRITING_CHECK_FAILED'}
   $notedState.writingPassed=$true;$notedState.writingChecks=$writingChecked.checks.Count;$notedState.writingProfiles=$writingChecked.profiles.Count
+  Push-Location -LiteralPath $notedRepo
+  try{$readingResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\reading-position-smoke.js 2>&1;$readingExit=$LASTEXITCODE}finally{Pop-Location}
+  $readingLog=Join-Path $notedTrial 'reading-position.log';$readingResult|Set-Content -LiteralPath $readingLog -Encoding utf8;$notedState.readingLog=$readingLog
+  $readingJSON=$readingResult|Where-Object {$_ -match '^\{"passed":'}|Select-Object -First 1
+  if($readingExit -ne 0 -or -not $readingJSON){throw 'READING_CHECK_INCOMPLETE'}
+  $readingChecked=$readingJSON|ConvertFrom-Json;if(-not $readingChecked.passed -or -not $readingChecked.native){throw 'READING_CHECK_FAILED'}
+  $notedState.readingPassed=$true;$notedState.readingChecks=$readingChecked.checks.Count;$notedState.readingProfiles=$readingChecked.profiles.Count
  }
  $notedState.status='completed';$notedState.passed=$true;$notedState.log=$notedLog;$notedState.checks=$notedChecked.checks.Count;$notedState.profiles=$notedChecked.profiles.Count
  @{passed=$true;syntheticOnly=$true;native=$true;noModelFuse=$true;sourceCommit=$notedLatest.sourceCommit;cacheChecks=$notedChecked.checks.Count;explorerChecks=$notedExplorerChecked.checks.Count;explorerProfiles=$notedExplorerChecked.profiles.Count;log=$notedExplorerLog} | ConvertTo-Json -Compress

@@ -221,3 +221,45 @@ automatic schema processing in unselected paragraphs. Added regressions verify
 automatic rules affect selected paragraphs only, nested container attributes
 remain intact, and later content is untouched. This preserves scope as well as
 selection/history and still avoids thousands of mapping steps.
+
+## Verified typography scope and reading continuity
+
+The scoped batching checkpoint `a1719007ebd21dba3362ff0069a2551544ab5548`
+passed all 345 frontend tests and the matching native gate: 81 explorer checks,
+ten cached-proposal checks and 87 writing checks. The 36-payload archive
+`Noted-alpha-20261112-022606-a171900.zip` independently verified with SHA-256
+`33dad49d857add58d65fcbc25f330ca3343af5d716dbf3bf34f9e8af710f6cd3`.
+Its GUI SHA-256 is
+`ea128af3f3f811dc1e688004a467d5c424e3698f0579989925914bdf9958680f`.
+The owned fixture app closed. This is a verified local checkpoint; remote push
+remains denied and was not retried.
+
+A generated 140-paragraph reading probe found a real width-change problem:
+Comfortable to Narrow kept the old pixel scroll position while the passage
+moved by 4,781.8px. A separate history probe found 2,367.5px drift after opening
+another generated note, changing width, and returning with Back. Both results
+are isolated synthetic browser observations, not private-note or hardware data.
+
+The fix retains a live reading point through reflow without changing selection,
+focus, content or Undo. It follows the dock's width transition within a bounded
+600ms/40-frame window and releases DOM references when settled, superseded,
+hidden or interrupted by input. Session history stores only numeric positions
+and offsets, and uses them only for the same saved revision. Changed revisions
+and non-text widgets retain the existing bounded pixel fallback. Modal/popover
+occlusion is handled through underlying geometry, without hiding the UI.
+
+The repeated probes measured -0.20px width drift and -0.50px history drift.
+The maintained browser regression passes 45 checks across Light/Dark,
+1280x900, 800x600, 390x840 and 800x360, with normal/reduced motion, Back/Forward,
+repeated visits, dock closing, rapid width changes, input interruption,
+selection, exact Undo/Redo and saved-content preservation. Its generated note
+is first saved through the normal editor projection: the first harness attempt
+compared V1 fixture JSON against canonical V2 after editing and failed that
+comparison. This was a fixture-baseline problem, not loss of document content;
+the full-projection Undo and exact saved V2 assertions remain in place.
+Matching native reading verification is pending at this checkpoint.
+
+Reading-continuity preflight: all 352 frontend tests, strict typecheck,
+production frontend build and native-wrapper syntax checks pass. The browser
+reading gate passes all 45 checks. The production bundle still emits its
+existing large-chunk warning; no warning threshold was changed.

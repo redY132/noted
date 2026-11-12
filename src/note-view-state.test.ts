@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Schema } from '@tiptap/pm/model';
 import { AllSelection, EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { CellSelection, tableNodes } from '@tiptap/pm/tables';
+import { JSDOM } from 'jsdom';
 import type { Editor } from '@tiptap/core';
 import { captureNoteView, restoreNoteView } from './note-view-state.ts';
 const schema = new Schema({ nodes: {
@@ -53,4 +54,26 @@ test('table cell ranges restore through the registered selection type', () => {
   const scroll = { scrollTop: 0, scrollLeft: 0, scrollHeight: 10, clientHeight: 10, scrollWidth: 10, clientWidth: 10 } as HTMLElement;
   const view = captureNoteView(editor, scroll, 'table-version'); state = state.apply(state.tr.setSelection(TextSelection.atStart(state.doc)));
   assert.equal(restoreNoteView(editor, scroll, 'table-version', view), true); assert.deepEqual(state.selection.toJSON(), expected);
+});
+
+test('history stores only a numeric reading anchor and restores the same passage after reflow',()=>{
+ const dom=new JSDOM('<div id="scroll"><div id="editor"><p data-id="synthetic">Synthetic passage</p></div></div>',{pretendToBeVisual:true});
+ const h=setup(),doc=dom.window.document,scroll=doc.querySelector<HTMLElement>('#scroll')!,root=doc.querySelector<HTMLElement>('#editor')!;
+ let absoluteTop=252;
+ try{
+  Object.defineProperties(scroll,{scrollHeight:{value:2000},clientHeight:{value:300},scrollWidth:{value:1000},clientWidth:{value:600}});
+  scroll.scrollTop=240;scroll.scrollLeft=15;scroll.getBoundingClientRect=()=>new dom.window.DOMRect(0,0,600,300);root.getBoundingClientRect=()=>new dom.window.DOMRect(0,-scroll.scrollTop,600,2000);
+  dom.window.Range.prototype.getBoundingClientRect=()=>new dom.window.DOMRect(24,absoluteTop-scroll.scrollTop,8,20);
+  Object.defineProperty(doc,'caretRangeFromPoint',{value:()=>{const range=doc.createRange();range.setStart(root.querySelector('p')!.firstChild!,3);range.collapse(true);return range;}});
+  Object.assign(h.editor.view,{dom:root,posAtDOM:()=>5,coordsAtPos:()=>({top:absoluteTop-scroll.scrollTop,left:24,right:24,bottom:absoluteTop-scroll.scrollTop+20})});
+  h.set(TextSelection.create(h.editor.state.doc,3,9));const content=h.editor.state.doc.toJSON();
+  const view=captureNoteView(h.editor,scroll,'same');assert.deepEqual(view.reading,{position:5,top:12,left:24});
+  assert.equal(JSON.stringify(view).includes('Synthetic'),false);
+  absoluteTop=652;scroll.scrollTop=0;assert.equal(restoreNoteView(h.editor,scroll,'same',view),true);
+  assert.equal(scroll.scrollTop,640);assert.equal(h.editor.state.selection.anchor,3);assert.equal(h.editor.state.selection.head,9);assert.deepEqual(h.editor.state.doc.toJSON(),content);
+  restoreNoteView(h.editor,scroll,'changed',view);assert.equal(scroll.scrollTop,240);
+  for(const reading of [{position:99999,top:12,left:24},{position:5,top:Infinity,left:24},{position:-1,top:12,left:24}]){
+   restoreNoteView(h.editor,scroll,'same',{...view,reading});assert.equal(scroll.scrollTop,240);
+  }
+ }finally{dom.window.close();}
 });

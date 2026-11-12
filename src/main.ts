@@ -63,6 +63,7 @@ import './help.css';
 import './selection.css';
 import './text-color.css';
 import { initializeWritingWidth } from './writing-width';
+import { initializeWritingPosition } from './writing-position';
 import './writing-width.css';
 import './paragraph-typography.css';
 import './table-insert.css';
@@ -151,7 +152,8 @@ navigationUI = initializeNavigation($('#navigation-panel'), {
   parentNotes: (folder, cursor) => api.pageNotes('', folder, cursor, 80),
 });
 navigationUI.setOpen(shell.isOpen('navigation'));
-initializeWritingWidth($('#appearance-popover'));
+const writingPosition=initializeWritingPosition({scroll:$('.document-scroll'),current:()=>editor&&!editor.isDestroyed?{root:editor.view.dom,version:editor.state.doc,epoch:readingPositionEpoch}:null});
+initializeWritingWidth($('#appearance-popover'),{beforeChange:writingPosition.capture,afterChange:writingPosition.restore});
 quickOpenUI = initializeQuickOpen($('#quick-open-host'), {
   search: (query, cursor) => api.pageNotes(query, undefined, cursor, 40), indexing: async () => Boolean((await api.status()).indexing), folders: () => folders,
   current: () => session?.note.id ?? null,
@@ -385,6 +387,7 @@ function focusDestinationBlock(id: string) {
 }
 async function navigate(action: () => Promise<Note>, target?: HistoryTarget) {
   if (navigating || (target && !noteHistory.valid(target))) return false;
+  writingPosition.cancel();
   navigating = true;
   historyUI?.sync();
   outlineUI?.sync();
@@ -398,13 +401,14 @@ async function navigate(action: () => Promise<Note>, target?: HistoryTarget) {
     if (note !== session?.note) { upsertSummary(note); showNote(note); }
     if (!target || !noteHistory.commit(target, note)) noteHistory.record(note);
     if (target && editor) {
-      const currentEditor = editor, scroll = $('.document-scroll');
+      const scroll = $('.document-scroll');
       $('#note-pane').inert = false;
+      readingPositionEpoch++;
       restoreNoteView(editor, scroll, note.revisionToken, target.view);
-      const top = scroll.scrollTop, left = scroll.scrollLeft, ticket = ++readingPositionEpoch;
-      requestAnimationFrame(() => { if (editor === currentEditor && ticket === readingPositionEpoch) { scroll.scrollTop = top; scroll.scrollLeft = left; } });
+      writingPosition.capture();
     } else resetReadingPosition();
     navigationUI?.noteOpened();
+    writingPosition.restore();
     return true;
   }
   catch (reason) { error(reason); return false; }

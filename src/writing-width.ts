@@ -5,7 +5,7 @@ const valid=(value:unknown):value is WritingWidth=>typeof value==='string'&&Obje
 const pixels:Record<WritingWidth,string>={full:'100%',narrow:'600px',comfortable:'760px',wide:'960px'};
 
 /** A reading preference on this device; never changes saved note geometry. */
-export function initializeWritingWidth(host:HTMLElement,options:{root?:HTMLElement;storage?:Pick<Storage,'getItem'|'setItem'>|null}={}){
+export function initializeWritingWidth(host:HTMLElement,options:{root?:HTMLElement;storage?:Pick<Storage,'getItem'|'setItem'>|null;beforeChange?():void;afterChange?():void}={}){
  const doc=host.ownerDocument,root=options.root??doc.documentElement;
  let storage=options.storage;
  if(storage===undefined){try{storage=doc.defaultView!.localStorage;}catch{storage=null;}}
@@ -23,7 +23,7 @@ export function initializeWritingWidth(host:HTMLElement,options:{root?:HTMLEleme
  const apply=()=>{root.style.setProperty('--writing-column-width',pixels[width]);select.value=width;};apply();
  const change=()=>{
   if(!valid(select.value)){apply();return;}
-  width=select.value;apply();let saved=false;
+  options.beforeChange?.();width=select.value;apply();options.afterChange?.();let saved=false;
   try{if(storage){storage.setItem(key,JSON.stringify({version:1,width}));saved=true;}}catch{}
   status.hidden=false;status.textContent=saved?'Writing width saved on this device.':'Writing width applied for this session. Device storage is unavailable.';
  };
