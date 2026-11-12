@@ -21,3 +21,10 @@ test('render validation maps every authored text run without mistaking task acce
 test('a changed authored DOM projection fails closed rather than skipping the missing text',()=>{
  const h=setup();try{h.editor.view.dom.querySelector('[data-id=authored-intro]')!.firstChild!.textContent='Synthetic mismatch';assert.throws(()=>[...authoredTextRanges(h.editor)],/faithfully render|position/i);}finally{h.close();}
 });
+
+test('authored ranges preserve nested panel, code, table and hard-break text without including node-view chrome',()=>{
+ const h=setup();try{
+  h.editor.commands.setContent({type:'doc',content:[{type:'notePanel',attrs:{id:'nested-validation-panel'},content:[{type:'paragraph',attrs:{id:'nested-validation-body'},content:[{type:'text',text:'Before'},{type:'hardBreak'},{type:'text',text:'after'}]}]},{type:'codeBlock',attrs:{id:'validation-code'},content:[{type:'text',text:'const x = "<synthetic>";\nnext();'}]},{type:'table',attrs:{id:'validation-table'},content:[{type:'tableRow',attrs:{id:'validation-row'},content:[{type:'tableCell',attrs:{id:'validation-cell'},content:[{type:'paragraph',attrs:{id:'validation-cell-body'},content:[{type:'text',text:'Generated cell 🙂'}]}]}]}]}]});
+  const ranges=[...authoredTextRanges(h.editor)];assert.deepEqual(ranges.map(({range})=>range.toString()),['Before','after','const x = "<synthetic>";\nnext();','Generated cell 🙂']);assert.equal(ranges.map(({text})=>text).join(''),h.editor.state.doc.textContent);
+ }finally{h.close();}
+});

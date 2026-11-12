@@ -795,3 +795,28 @@ The corrected assertion now requires the exact stable task ID and checked model
 state plus the actual checked input and its accessible label. No word/link or
 history assertion is removed. Responsive profiles now load a real checked
 preview before inspecting scrolling/actions instead of only the empty gallery.
+
+`37e249a` then passed all three real native preset previews, Apply, exact
+Undo/Redo, preserved checked task models/visible controls/labels, six negative
+authored-text checks and stale-viewport rejection. It stopped on save/reopen;
+the exact report is retained in
+`output/resume-preset-acceptance-failed-native-state.json`, with app cleanup.
+The generated v2 file's schema-policy keys are ordered `enabledRules, mode`,
+whereas the in-memory projection creates `mode, enabledRules`. JSON objects do
+not carry member ordering. The persistence check now compares a canonical tree,
+sorting only object keys and preserving every value and array order. Exact
+Undo/Redo comparisons remain unchanged. Added preset round-trip assertions
+through the real document adapter and native-style key ordering; any material
+tree change still fails. Also restrict radio navigation to the preset group so
+the checked task inside the preview is not mistaken for a selected preset.
+The new authored-range tests additionally cover code, nested panels, hard
+breaks and table cells, without including node-view controls.
+
+The extra round-trip unit initially failed because its raw Editor fixture left
+`readingOrder` empty, unlike the application's migrated canonical document.
+The diff shows only initialization to its three existing IDs. Initialize this
+fixture's reading metadata through the same adapter before taking its original
+snapshot; exact tree and Undo assertions are retained. The actual generated
+native file has the expected 19 objects in order and one column root, with no
+extra trailing block (the editor disables the trailing-node extension).
+No application serialization change is made to satisfy a fixture mismatch.

@@ -16,6 +16,7 @@ async page=>{
  const checks=[],profiles=[],errors=[],record=(label,ok)=>{if(!ok)throw Error(label);checks.push(label);};page.on('pageerror',e=>errors.push(e.message));
  const editor=page.locator('#editor .tiptap'),dialog=page.getByRole('dialog',{name:'Note presets',exact:true});
  const projection=()=>editor.evaluate(el=>JSON.stringify(el.editor.getJSON()));
+ const canonical=value=>JSON.stringify(JSON.parse(value),(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
  const reload=async()=>{await page.reload();await page.evaluate(expected=>window.notedCachedFixture=expected,expected);await page.waitForFunction(id=>document.querySelector('#header-connection-handle button')?.dataset.connectSource===id,id);};
  const open=async()=>{if(await page.locator('#open-presets').isVisible())await page.locator('#open-presets').click();else{await page.locator('#view-toggle').click();await page.locator('.shell-note-actions summary').click();await page.locator('#shell-action-open-presets').click();}await dialog.waitFor({state:'visible'});};
  const checked=async(keyboard=false)=>{if(keyboard){await page.locator('[data-preset-preview]').focus();await page.keyboard.press('Enter');}else await page.locator('[data-preset-preview]').click();await page.waitForFunction(()=>{const text=document.querySelector('[data-preset-status]').textContent;return text.startsWith('Preview checked.')||document.querySelector('[data-preset-render]').getAttribute('aria-busy')==='false';});if(await page.locator('[data-preset-apply]').isDisabled())throw Error('Real rendered preset rejected: '+await page.locator('[data-preset-status]').textContent());};
@@ -50,7 +51,7 @@ async page=>{
   record('resized stale preview cannot change the note or close review',await dialog.isVisible()&&await projection()===baseline&&await page.locator('[data-preset-apply]').isDisabled());
   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await page.setViewportSize({width:1280,height:900});
   await open();await dialog.locator('input[value=journal]').check();await checked();await page.locator('[data-preset-apply]').click();await page.keyboard.press('Control+s');await page.waitForFunction(()=>document.querySelector('#save-state').textContent.includes('Saved on this device'));
-  const saved=await projection();await reload();record('accepted preset preserves native content, links and tasks after save/reopen',await projection()===saved&&await editor.locator('a').count()===1);
+  const beforeReopen=await projection();await reload();const saved=await projection();record('accepted preset preserves the complete native tree and links after save/reopen',canonical(saved)===canonical(beforeReopen)&&await editor.locator('a').count()===1);
   const screenshotRoot=expected.workspace.replace(/[\\/]workspace$/,'/ui-evidence');
   for(const mode of ['light','dark'])for(const [width,height,large]of [[1200,800,false],[800,360,false],[390,840,false],[800,600,true],[390,840,true]]){
    await page.setViewportSize({width:1280,height:900});await page.evaluate(()=>document.documentElement.style.fontSize='');await page.locator('#appearance-toggle').click();await page.locator('#appearance-mode').selectOption(mode);await page.keyboard.press('Escape');
@@ -61,7 +62,7 @@ async page=>{
    record(mode+' '+width+' '+height+' '+large+' dialog and persistent actions fit',fits);
    const ratio=await contrast();record(mode+' '+width+' '+height+' '+large+' interface text meets AA',ratio>=4.5);
    await page.screenshot({path:screenshotRoot+'/presets-'+mode+'-'+width+'-'+height+(large?'-large':'')+'.png'});
-   await dialog.locator('input:checked').focus();await page.keyboard.press('ArrowRight');record(mode+' '+width+' '+height+' '+large+' radio choice works with keyboard and resets Apply',await page.locator('[data-preset-apply]').isDisabled()&&await dialog.locator('input:checked').evaluate(el=>document.activeElement===el));
+   await dialog.locator('input[name=note-preset]:checked').focus();await page.keyboard.press('ArrowRight');record(mode+' '+width+' '+height+' '+large+' radio choice works with keyboard and resets Apply',await page.locator('[data-preset-apply]').isDisabled()&&await dialog.locator('input[name=note-preset]:checked').evaluate(el=>document.activeElement===el));
    await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});record(mode+' '+width+' '+height+' '+large+' Escape keeps saved content, selection and releases the preview',await projection()===saved&&await editor.evaluate(el=>JSON.stringify(el.editor.state.selection.toJSON()))===cancelSelection&&await page.locator('[data-preset-render]').evaluate(el=>el.childElementCount===0));profiles.push({mode,width,height,large,minimumInterfaceContrast:ratio});
   }
   await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize({width:1280,height:900});record('preset workflow has no uncaught application errors',errors.length===0);
