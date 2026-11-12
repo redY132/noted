@@ -41,7 +41,7 @@ Open the localhost URL printed by Vite. The explicitly labeled browser preview u
 
 ## Appearance and layout
 
-**Browse** opens one left dock containing folders, a scrollable note directory and a large persistent saved-connections graph. It pushes the document right on one continuous background. Hover or focus a note to highlight its graph node. The 52px top bar keeps Browse, formatting, **View**, **Appearance**, the connection arrow and save status available. **View** offers layout tools, note details, the footer, Open note, New note and Workspace details.
+**Browse** starts with one left directory. Choosing a folder reveals a second directory and the folder's saved-connections graph; deeper navigation shifts the older directory offscreen. Back reverses the path. The dock pushes the document right on one continuous background. Hover or focus a note to highlight its graph node. Opening a note closes the explorer for writing space. The 52px top bar keeps Browse, formatting, **View**, **Appearance**, the connection arrow and save status available. **View** offers layout tools, note details, the footer, Open note, New note and Workspace details.
 
 **F8** toggles Focus mode, hiding optional panels and restoring their previous arrangement when you exit. **/** reveals workspace search. **Ctrl+F** opens Find even with formatting hidden. Hiding controls keeps the current editor, selection and undo history intact.
 
@@ -59,9 +59,13 @@ Explicitly started AI jobs have a status strip that remains available after clos
 
 **View > Note actions** always provides presets, schemas, AI formatting, Copy block link and Move note to Trash. In short writing areas, this replaces the wrapping action row to keep the document visible.
 
-**View > Help & shortcuts** searches 23 local command and workflow references, including recovery, keyboard navigation and the optional AI proposal flow. It works before creating a note and needs no account or network. See [Help and shortcuts](docs/help-and-shortcuts.md).
+**View > Help & shortcuts** searches the local command and workflow reference, including recovery, keyboard navigation and the optional AI proposal flow. It works before creating a note and needs no account or network. See [Help and shortcuts](docs/help-and-shortcuts.md).
 
 **Appearance** offers System, Light and Dark, accent swatches and a custom color picker. Appearance and panel choices are saved on this device separately from notes, with independent **Reset appearance** and **Reset layout** actions. Explicit note colors and component styles remain authored content. Brief fluid transitions follow the system reduced-motion preference; typing does not wait for animations.
+
+**Text formatting > Paragraph appearance** changes selected paragraphs/headings: typeface, size, line height, spacing and a named or hex background. Example preview and Cancel leave the note untouched; Apply is one Undo step. Typography and background resets are independent. Inline words, links, colors and indentation are preserved, and enabled automatic schema rules remain authoritative. **Custom color** offers hex input, a color picker and light/dark contrast samples. Color and URL dialogs retain selected table cells and the style for subsequent typing. **Clear text formatting** keeps destinations; **Unlink** removes a link deliberately.
+
+**Table actions > Insert custom table** chooses starting rows, columns and an optional header. Both this route and quick 3x3 insert after the selected prose, preserving its words. **Appearance > Writing width** centers a Narrow, Comfortable or Wide column, or uses Full width. It is a device preference rather than a note-format change. The visible passage stays in place through width/window changes and Back/Forward. Authoring dialogs keep Cancel and Apply visible while options scroll, including short windows and large text. See [writing controls](docs/help-and-shortcuts.md) and the [November 12 work log](docs/overnight-editor-2026-11-12.md).
 
 `sidebar-smoke.js` checks the accepted docked layout; `daily-workflow-smoke.js`, `daily-workflow-faults.js` and `daily-workflow-visual.js` cover quick switching and AI disclosure. Run through Playwright CLI with guarded synthetic fixtures on port 1436 or a disposable `noted-sidebar-ui-*` native workspace. Tests create notes and change only fixture preferences. Do not use private imports as test data.
 

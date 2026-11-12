@@ -3,6 +3,7 @@ import { applyParagraphAppearance, controlledTypography, paragraphTargets, type 
 import { NOTE_BACKGROUND_COLORS, backgroundColor } from './note-background.ts';
 import { normalizeTextColor } from './editor-extensions.ts';
 import { accentForeground, contrastRatio } from './appearance.ts';
+import { captureEditorSelection, restoreEditorSelectionState, type EditorSelectionSnapshot } from './editor-selection.ts';
 
 export const typographyMarkup=`<dialog id="paragraph-typography-dialog" class="authoring-dialog" aria-labelledby="paragraph-typography-title" inert>
  <form id="paragraph-typography-form" novalidate><header><h2 id="paragraph-typography-title">Paragraph appearance</h2><button type="button" data-typography-close>Cancel</button></header>
@@ -25,7 +26,7 @@ export function initializeTypography(o:{getEditor():Editor|null;sync():void;erro
  const $=<T extends HTMLElement>(s:string)=>document.querySelector<T>(s)!;
  const dialog=$<HTMLDialogElement>('#paragraph-typography-dialog'),fields=[...dialog.querySelectorAll<HTMLInputElement|HTMLSelectElement>('[data-typography]')];
  const background=$<HTMLSelectElement>('[data-paragraph-background]'),hex=$<HTMLInputElement>('[data-background-hex]');
- let context:{editor:Editor;doc:Editor['state']['doc']}|null=null,applied=false;
+ let context:{editor:Editor;doc:Editor['state']['doc'];selection:EditorSelectionSnapshot}|null=null,applied=false;
  let base={fontFamily:'system-ui',fontSize:'16px',lineHeight:'1.85',marginBottom:'12px',backgroundColor:'',color:''},inheritedColor='';
  const status=(text:string)=>{$('[data-typography-status]').textContent=text;};
  function read():TypographyChange{
@@ -56,7 +57,11 @@ export function initializeTypography(o:{getEditor():Editor|null;sync():void;erro
  function apply(change:ParagraphAppearanceChange){
   const editor=o.getEditor(),saved=context;
   if(!editor||!saved||editor!==saved.editor||editor.isDestroyed){close();o.error('The note changed. Reopen Paragraph appearance.');return;}
-  try{applyParagraphAppearance(editor,change,saved.doc);applied=true;close();editor.view.focus();o.sync();}
+  try{
+   if(!editor.isEditable||!editor.state.doc.eq(saved.doc))throw Error('The note changed or is no longer editable. Reopen Paragraph appearance.');
+   restoreEditorSelectionState(editor,saved.selection,true);applyParagraphAppearance(editor,change,saved.doc);restoreEditorSelectionState(editor,saved.selection);
+   applied=true;close();editor.view.focus();o.sync();
+  }
   catch(reason){status(reason instanceof Error?reason.message:String(reason));}
  }
  for(const field of fields)field.oninput=preview;
@@ -68,7 +73,7 @@ export function initializeTypography(o:{getEditor():Editor|null;sync():void;erro
  return{open(){
   const editor=o.getEditor();if(!editor||editor.isDestroyed||!editor.isEditable||document.querySelector('dialog[open]'))return;
   const {targets,unsupported}=paragraphTargets(editor);if(unsupported||!targets.length)return;
-  context={editor,doc:editor.state.doc};applied=false;const controlled=controlledTypography(editor);
+  context={editor,doc:editor.state.doc,selection:captureEditorSelection(editor)};applied=false;const controlled=controlledTypography(editor);
   const backgrounds=new Set(targets.map(({node})=>node.attrs.noteBackground??'document'));
   background.value='';background.options[0].textContent='Keep current ('+(backgrounds.size===1?[...backgrounds][0]:'mixed')+')';
   hex.value=normalizeTextColor(targets[0].node.attrs.noteBackground)??'#fff0a3';

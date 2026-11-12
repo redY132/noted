@@ -255,6 +255,12 @@ must not replace that point with a different word from the reflowed line.
 Coordinate-only ownership metadata distinguishes those events; transient DOM
 ranges still release when settled. New views sample only after settling.
 
+Paragraph appearance and Insert table retain the selection captured when opened,
+so a pending Find result cannot redirect an operation to another paragraph.
+Validate the original editor and unchanged document before restoring that
+bookmark; preserve deliberate inline typing styles. Keep Apply as one content
+history step, with the new table's caret in its first cell. No added UI or timer.
+
 # Workspace recovery refinement
 
 Preserve the existing local Create → Inspect → Restore as a new workspace flow and separate-copy opening. Prevent late default paths from replacing a chosen path, disable operations during initial setup, release the form for manual paths if defaults fail, and invalidate inspection after every restore attempt. Ignore UI continuations after disposal without claiming to cancel a native copy already underway. Make the named Workspace dialog's Close stay reachable while scrolling; use existing plain controls, text-relative sizes, 44px targets, visible focus and 3:1 field boundaries. Check asynchronous failure/disposal with fake APIs, then actual Create/Inspect/Restore in guarded native fixtures and responsive themes/200% text. No changes to archive format, source workspaces, imported data, permissions or AI. ENERGY 1, RHYTHM 2, MOTION 2; no new assets or decorative sections.

@@ -516,3 +516,42 @@ SHA-256 `e4bf2f35a52d8b88638a84adc27f41edeb2d3a78e833265b1d7923d2fc716e5f`.
 The owned fixture app closed. The earlier `b3cb6e8` gate is superseded by this
 matching successful run. The supplemental large-writing assay is optional and
 tracked separately from those already passed functional checks.
+
+## Native large-writing result, 10:18 UTC
+
+Harness revision `98850c7c20ca9e7539ab5e2ba09dc05e994be8bc` (application behavior
+unchanged from `2fb10f0`) passed the complete 397-check native gate and 21
+supplemental large-writing assertions. Both 300 and 1,500 generated paragraphs
+preserved every character and stable ID, exact Apply/Undo/Redo, native
+save/reload, the 24-character typing burst and restoration of saved content.
+The owned fixture app closed. The verified 36-payload archive is
+`Noted-alpha-20261112-051623-98850c7.zip`, SHA-256
+`8336fb79c654cf1c9cc003ba3f4771acaf7c0b48d798d5f23071e19c681b000c`.
+
+One native run per size on this desktop measured Apply-to-two-rendered-frames
+at 85.6ms / 181ms; profile reload at 164.1ms / 243.9ms; native save completion
+at 70.5ms / 269.8ms. The 24-key burst took 578ms / 716.2ms; keydown-to-two-frame
+median was 10.5ms / 11.9ms and p95 18.2ms / 18.5ms. These include automation and
+render overhead and are not physical input latency, startup benchmarks,
+resource budgets or entry-level hardware certification. Exact logs and profile
+measurements are in `output/overnight-large-writing-native-state.json`.
+
+## Modal target reliability, 10:36 UTC
+
+Three new real-editor regressions failed before the fix: Paragraph appearance
+styled the later selection, Insert table inserted after the later paragraph,
+and paragraph styling discarded deliberate bold for subsequent typing. Find's
+existing 150ms timer can create this selection-only change after a modal opens.
+No document edit is necessary to trigger it. The red evidence is retained in
+`output/overnight-modal-target-before.log`.
+
+Both dialogs now capture the exact selection bookmark and stored typing marks,
+validate the original editable editor and unchanged document, and restore that
+target before Apply. Paragraph-only attribute edits also restore typing marks.
+No-op restoration avoids unnecessary transactions in the ordinary path. All
+50 editing UI tests pass after the fix. The native regression will deliberately
+let a pending Find select the second paragraph while each dialog is open and
+require the original target, independent typing Undo and exact content Undo.
+The writing fixture now includes accented, Japanese, emoji and combining-mark
+text in its existing exact preservation/save/reopen assertions. Matching full
+checks and native acceptance remain pending for this change.

@@ -146,6 +146,31 @@ test('background validation and automatic typography rules reject atomically wit
  }finally{h.dispose();}
 });
 
+test('paragraph appearance keeps its captured target when another UI changes the selection',()=>{
+ const h=harness([{type:'paragraph',attrs:{id:'appearance-first'},content:[text('Original first paragraph')]},{type:'paragraph',attrs:{id:'appearance-second'},content:[text('Deferred find target')]}]);
+ try{
+  h.editor.commands.setTextSelection(3);const before=h.editor.getJSON(),selected=h.editor.state.selection.toJSON();h.element('#paragraph-typography-open').click();h.editor.commands.setTextSelection(h.editor.state.doc.firstChild!.nodeSize+3);
+  h.element<HTMLInputElement>('[data-typography=fontSize]').value='22';h.element('#paragraph-typography-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));
+  assert.equal(h.editor.state.doc.firstChild!.attrs.schemaStyle.fontSize,22);assert.equal(h.editor.state.doc.child(1).attrs.schemaStyle,null);assert.deepEqual(h.editor.state.selection.toJSON(),selected);h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
+test('custom table insertion keeps its captured paragraph when a deferred selection changes',()=>{
+ const h=harness([{type:'paragraph',attrs:{id:'table-first'},content:[text('Original first paragraph')]},{type:'paragraph',attrs:{id:'table-second'},content:[text('Deferred find target')]}]);
+ try{
+  h.editor.commands.setTextSelection(3);const before=h.editor.getJSON();h.element<HTMLSelectElement>('#table-action').value='customTable';h.element('#table-action').dispatchEvent(new h.dom.window.Event('change'));h.editor.commands.setTextSelection(h.editor.state.doc.firstChild!.nodeSize+3);
+  h.element('#table-insert-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));assert.deepEqual(h.editor.state.doc.content.content.map(node=>node.type.name),['paragraph','table','paragraph']);assert.equal(h.editor.state.doc.child(2).attrs.id,'table-second');h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
+test('paragraph appearance retains deliberate stored marks for subsequent typing',()=>{
+ const h=harness([paragraph(text('Original'))]);
+ try{
+  h.editor.commands.setTextSelection(9);h.editor.commands.setBold();h.element('#paragraph-typography-open').click();h.element<HTMLInputElement>('[data-typography=fontSize]').value='22';h.element('#paragraph-typography-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));h.editor.commands.insertContent(' new');let found=false;
+  h.editor.state.doc.descendants(node=>{if(node.isText&&node.text===' new'){found=true;assert.equal(node.marks.some(mark=>mark.type.name==='bold'),true);}});assert.equal(found,true);
+ }finally{h.dispose();}
+});
+
 test('toolbar follows caret marks, stored marks before typing, and mixed selections', () => {
   const h = harness([paragraph(text('Bold', [{ type: 'bold' }]), text(' plain')), { type: 'codeBlock', content: [text('Code')] }]);
   try {

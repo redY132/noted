@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { insertStartingTable, tableInsertionTarget, validStartingTable } from './table-insert.ts';
+import { captureEditorSelection, restoreEditorSelectionState, type EditorSelectionSnapshot } from './editor-selection.ts';
 
 export const tableInsertMarkup=`<dialog id="table-insert-dialog" class="authoring-dialog" aria-labelledby="table-insert-title" inert><form id="table-insert-form" novalidate>
  <header><h2 id="table-insert-title">Insert table</h2><button type="button" data-table-close>Cancel</button></header>
@@ -14,7 +15,7 @@ export const tableInsertMarkup=`<dialog id="table-insert-dialog" class="authorin
 
 export function initializeTableInsert(o:{getEditor():Editor|null;sync():void;error(reason:unknown):void}){
  const $=<T extends HTMLElement>(s:string)=>document.querySelector<T>(s)!;
- const dialog=$<HTMLDialogElement>('#table-insert-dialog');let context:{editor:Editor;doc:Editor['state']['doc']}|null=null,applied=false;
+ const dialog=$<HTMLDialogElement>('#table-insert-dialog');let context:{editor:Editor;doc:Editor['state']['doc'];selection:EditorSelectionSnapshot}|null=null,applied=false;
  const read=()=>({rows:$<HTMLInputElement>('#table-start-rows').valueAsNumber,columns:$<HTMLInputElement>('#table-start-columns').valueAsNumber,header:$<HTMLInputElement>('#table-start-header').checked});
  function preview(){
   const value=read(),valid=validStartingTable(value);$<HTMLButtonElement>('[data-start-table-apply]').disabled=!valid;
@@ -29,13 +30,16 @@ export function initializeTableInsert(o:{getEditor():Editor|null;sync():void;err
  $('#table-insert-form').onsubmit=e=>{e.preventDefault();preview();if($<HTMLButtonElement>('[data-start-table-apply]').disabled)return;
   const editor=o.getEditor(),saved=context;
   if(!editor||!saved||editor!==saved.editor||editor.isDestroyed){close();o.error('The note changed. Reopen Insert table.');return;}
-  try{insertStartingTable(editor,read(),saved.doc);applied=true;close();editor.view.focus();o.sync();}
+  try{
+   if(!editor.isEditable||!editor.state.doc.eq(saved.doc))throw Error('The note changed or is no longer editable. Reopen Insert table.');
+   restoreEditorSelectionState(editor,saved.selection,true);insertStartingTable(editor,read(),saved.doc);applied=true;close();editor.view.focus();o.sync();
+  }
   catch(reason){$('[data-start-table-status]').textContent=reason instanceof Error?reason.message:String(reason);}
  };
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('close',()=>{if(dialog.open)return;const editor=context?.editor;context=null;dialog.inert=true;o.sync();if(applied&&editor===o.getEditor()&&!editor?.isDestroyed)editor?.view.focus();else $('#table-action').focus();});
  return{open(){const editor=o.getEditor();if(!editor||tableInsertionTarget(editor)===null||document.querySelector('dialog[open]')){o.sync();return;}
-  context={editor,doc:editor.state.doc};applied=false;$<HTMLInputElement>('#table-start-rows').value='3';$<HTMLInputElement>('#table-start-columns').value='3';$<HTMLInputElement>('#table-start-header').checked=true;
+  context={editor,doc:editor.state.doc,selection:captureEditorSelection(editor)};applied=false;$<HTMLInputElement>('#table-start-rows').value='3';$<HTMLInputElement>('#table-start-columns').value='3';$<HTMLInputElement>('#table-start-header').checked=true;
   preview();dialog.inert=false;dialog.showModal();$('#table-start-rows').focus();
  }};
 }

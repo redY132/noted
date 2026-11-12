@@ -57,6 +57,24 @@ async page=>{
   const beforeLabel=await editor.innerHTML();await page.locator('[data-edit=url]').click();await page.locator('#url-value').fill('https://example.invalid/styled-label');await page.locator('#url-label').fill(' Styled synthetic link');await page.locator('#url-form button[type=submit]').click();
   record('new URL label keeps deliberate bold and custom color at the caret',await editor.locator('[data-id=selection-tail] a').evaluate(el=>el.textContent===' Styled synthetic link'&&Boolean(el.querySelector('strong'))&&Boolean(el.querySelector('span[style*="color"]'))));
   await editor.focus();await page.keyboard.press('Control+z');record('new styled link remains one exact Undo step',await editor.innerHTML()===beforeLabel);await page.keyboard.press('Control+s');
+  await page.keyboard.press('Control+f');await editor.locator('[data-id=selection-p-intro]').click();await page.keyboard.press('End');await page.locator('[data-edit=bold]').click();
+  const beforeAppearance=await editor.innerHTML();
+  await page.evaluate(()=>{const query=document.querySelector('#find-query');query.value='Continue writing here.';query.dispatchEvent(new Event('input'));document.querySelector('#paragraph-typography-open').click();});
+  await page.waitForFunction(()=>document.querySelector('#editor .tiptap').editor.state.selection.$from.parent.attrs.id==='selection-tail');
+  record('a pending Find genuinely changes selection while Paragraph appearance is open',await page.locator('#paragraph-typography-dialog').evaluate(el=>el.open));
+  await page.locator('[data-typography=fontSize]').fill('22');await page.locator('[data-typography=fontSize]').dispatchEvent('input');await page.locator('[data-typography-apply]').click();
+  const appeared=await editor.innerHTML();
+  record('Paragraph appearance applies to its captured target after deferred Find',await editor.evaluate(el=>{const e=el.editor;return e.state.doc.firstChild.attrs.schemaStyle?.fontSize===22&&!e.state.doc.lastChild.attrs.schemaStyle&&e.state.selection.$from.parent.attrs.id==='selection-p-intro';}));
+  await page.keyboard.type('Z');record('paragraph styling retains deliberate bold for subsequent typing',await editor.locator('[data-id=selection-p-intro] strong').evaluate(el=>el.textContent==='Z'));
+  await page.keyboard.press('Control+z');record('typing after paragraph styling has its own exact Undo',await editor.innerHTML()===appeared);
+  await page.keyboard.press('Control+z');record('paragraph styling after deferred Find has one exact Undo',await editor.innerHTML()===beforeAppearance);
+  await editor.locator('[data-id=selection-p-intro]').click();const beforeTable=await editor.innerHTML();
+  await page.evaluate(()=>{const query=document.querySelector('#find-query');query.value='Continue writing here.';query.dispatchEvent(new Event('input'));const action=document.querySelector('#table-action');action.value='customTable';action.dispatchEvent(new Event('change'));});
+  await page.waitForFunction(()=>document.querySelector('#editor .tiptap').editor.state.selection.$from.parent.attrs.id==='selection-tail');
+  record('a pending Find genuinely changes selection while Insert table is open',await page.locator('#table-insert-dialog').evaluate(el=>el.open));
+  await page.locator('[data-start-table-apply]').click();
+  record('custom table stays after its captured paragraph despite deferred Find',await editor.evaluate(el=>{const doc=el.editor.state.doc;return doc.childCount===4&&doc.child(0).attrs.id==='selection-p-intro'&&doc.child(1).type.name==='table'&&doc.child(2).attrs.id==='selection-table'&&doc.child(3).attrs.id==='selection-tail'&&el.editor.isActive('table');}));
+  await page.keyboard.press('Control+z');record('table insertion after deferred Find has one exact Undo',await editor.innerHTML()===beforeTable);await page.locator('#find-close').click();await page.keyboard.press('Control+s');
   record('formatting selection flow has no application errors',errors.length===0);return{passed:true,native,syntheticOnly:true,noModelCalls:true,checks,profiles};
  }catch(error){return{passed:false,native,syntheticOnly:true,checks,profiles,errors,error:String(error)};}
 }

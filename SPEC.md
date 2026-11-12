@@ -29,6 +29,29 @@ Additional features may support note-taking, memory retention, and reflection on
 
 ## Expressive notes and app customization
 
+### Manual writing and appearance, November 12, 2026
+
+Ordinary writing now exposes safe custom text colors and paragraph/headline
+appearance without the technical Document API. Typeface, size, line height,
+spacing and named/hex backgrounds use the existing validated note attributes.
+Preview/Cancel preserve the original; Apply and independent inheritance resets
+participate in exact editor Undo/Redo. Selected cells and deliberate future
+typing styles remain scoped through color and URL dialogs. Clear text formatting
+retains semantic destinations; Unlink removes them explicitly. Automatic schema
+rules remain authoritative for their enabled typography fields.
+
+Table insertion offers starting dimensions and an optional header, preserving
+selected prose on both custom and quick 3x3 routes. Device-only writing width
+does not rewrite authored layout. Reading passage, selection and history survive
+width and viewport changes, including repeated resizes and explorer closing.
+Authoring actions remain visible while their options scroll in short windows or
+large text. These features are offline and grant no additional AI access.
+
+See [current writing controls](docs/help-and-shortcuts.md) and the
+[implementation and verification log](docs/overnight-editor-2026-11-12.md).
+Inexpensive-device acceptance and agreed whole-app resource budgets remain
+separate unresolved gates; desktop synthetic results do not certify them.
+
 ### Progressive explorer revision, November 11, 2026
 
 The latest folder-explorer feedback supersedes the earlier permanently expanded
