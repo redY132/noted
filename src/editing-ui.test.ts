@@ -6,6 +6,7 @@ import { createEditorExtensions } from './editor-extensions.ts';
 import { editingMarkup, initializeEditingUI } from './editing-ui.ts';
 import { applyParagraphTypography, paragraphTargets } from './paragraph-typography.ts';
 import { insertStartingTable, tableInsertionTarget } from './table-insert.ts';
+import { AllSelection } from '@tiptap/pm/state';
 
 function harness(content: JSONContent[]) {
   const dom = new JSDOM(`<!doctype html><body>${editingMarkup}<div id="editor"></div></body>`, { pretendToBeVisual: true, url: 'http://localhost/' });
@@ -148,6 +149,19 @@ test('manual paragraph typography preserves words, inline marks, IDs and unrelat
   assert.equal(h.editor.commands.redo(),true);assert.deepEqual(h.editor.getJSON(),after);
   applyParagraphTypography(h.editor,null);assert.equal(h.editor.state.doc.firstChild!.attrs.schemaStyle,null);
   h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),after);
+ }finally{h.dispose();}
+});
+
+test('bulk typography preserves full selection and exact history without thousands of mapping steps',()=>{
+ const h=harness(Array.from({length:200},(_,i)=>({type:'paragraph',attrs:{id:'bulk-'+i},content:[text('Generated words '+i)]})));
+ try{
+  h.editor.commands.selectAll();assert.ok(h.editor.state.selection instanceof AllSelection);
+  const before=h.editor.getJSON(),selection=h.editor.state.selection.toJSON(),steps:number[]=[];
+  h.editor.on('transaction',({transaction})=>{if(transaction.docChanged)steps.push(transaction.steps.length);});
+  assert.equal(applyParagraphTypography(h.editor,{fontSize:20}),200);
+  assert.deepEqual(h.editor.state.selection.toJSON(),selection);assert.ok(steps.length>0&&steps.every(count=>count===1));
+  h.editor.state.doc.forEach((node,_offset,index)=>{assert.equal(node.attrs.id,'bulk-'+index);assert.equal(node.attrs.schemaStyle.fontSize,20);assert.equal(node.textContent,'Generated words '+index);});
+  h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
  }finally{h.dispose();}
 });
 

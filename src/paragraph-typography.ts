@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
-import type { Node as PMNode } from '@tiptap/pm/model';
+import { Fragment, type Node as PMNode } from '@tiptap/pm/model';
+import { Selection } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
 import { validSchemaStyle, validSchemaPolicy, type SchemaStyle } from './document-schema.ts';
 
@@ -40,7 +41,7 @@ export function applyParagraphTypography(editor:Editor,change:TypographyChange|n
  if(controlledTypography(editor).some(key=>Object.hasOwn(properties,key)))throw Error('Automatic schema rules control this typography. Change those rules in Schemas & layout first.');
  const {targets,unsupported}=paragraphTargets(editor);
  if(unsupported||!targets.length)throw Error('Choose paragraphs or headings outside tables and code blocks.');
- const tr=closeHistory(editor.state.tr);let changed=0;
+ const replacements=new Map<number,PMNode>();
  for(const {node,position}of targets){
   if(node.attrs.schemaStyle!=null&&!validSchemaStyle(node.attrs.schemaStyle))throw Error('This paragraph has unsupported styling. It was left unchanged.');
   const original=validSchemaStyle(node.attrs.schemaStyle)?node.attrs.schemaStyle:{};
@@ -49,8 +50,24 @@ export function applyParagraphTypography(editor:Editor,change:TypographyChange|n
    if(value===null)delete style[key as TypographyKey];else Object.assign(style,{[key]:value});
   }
   if(JSON.stringify(style)===JSON.stringify(original))continue;
-  tr.setNodeMarkup(position,undefined,{...node.attrs,schemaStyle:Object.keys(style).length?style:null});changed++;
+  replacements.set(position,node.type.create({...node.attrs,schemaStyle:Object.keys(style).length?style:null},node.content,node.marks));
  }
- if(changed){editor.view.dispatch(tr);editor.view.dispatch(closeHistory(editor.state.tr));}
- return changed;
+ if(!replacements.size)return 0;
+ const tr=closeHistory(editor.state.tr);
+ if(replacements.size===1){const [position,node]=[...replacements][0];tr.setNodeMarkup(position,undefined,node.attrs);}
+ else{
+  // One mapping avoids quadratic changed-range processing for large selections.
+  const replace=(node:PMNode,position:number):PMNode=>{
+   const replacement=replacements.get(position);if(replacement)return replacement;
+   if(node.isLeaf)return node;
+   let changed=false;const children:PMNode[]=[];
+   node.forEach((child,offset)=>{const next=replace(child,position+1+offset);children.push(next);changed ||= next!==child;});
+   return changed?node.copy(Fragment.from(children)):node;
+  };
+  const next=replace(editor.state.doc,-1);
+  tr.replaceWith(0,editor.state.doc.content.size,next.content);
+  tr.setSelection(Selection.fromJSON(tr.doc,editor.state.selection.toJSON()));
+ }
+ editor.view.dispatch(tr);editor.view.dispatch(closeHistory(editor.state.tr));
+ return replacements.size;
 }

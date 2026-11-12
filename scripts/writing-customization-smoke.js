@@ -14,7 +14,7 @@ async page=>{
  const id=await page.evaluate(async()=>{
   const invoke=window.__TAURI_INTERNALS__?.invoke,api=invoke?null:(await import('/src/api.ts')).api;
   const note=invoke?await invoke('create_note',{title:'Synthetic writing customization trial',folderId:null}):await api.createNote('Synthetic writing customization trial',null);
-  note.content={type:'doc',content:[{type:'paragraph',attrs:{id:'writing-color-trial'},content:[{type:'text',text:'Synthetic editable words for custom color and writing-width checks.'}]}]};
+  note.content={type:'doc',content:[{type:'paragraph',attrs:{id:'writing-color-trial'},content:[{type:'text',text:'Synthetic editable words for custom color and writing-width checks.'}]},{type:'paragraph',attrs:{id:'writing-second-paragraph'},content:[{type:'text',text:'A second generated paragraph preserves its words and reading order.'}]}]};
   if(invoke)await invoke('save_note',{note,expectedRevision:note.revision});else await api.save(note,note.revision);
   const fixture=JSON.parse(localStorage.getItem('noted-sidebar-fixture'));fixture.notes=[...fixture.notes.slice(0,105),note.id];localStorage.setItem('noted-sidebar-fixture',JSON.stringify(fixture));return note.id;
  });

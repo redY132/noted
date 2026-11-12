@@ -177,3 +177,40 @@ explorer gate now pass. The two new graph tests demonstrated the prior DOM
 replacement failure and verify stable hit targets, retained dragging and no
 accidental opening. The source is ready for matching native revalidation;
 publication remains blocked and has not been retried.
+
+## Verified table/graph checkpoint and bulk typography follow-up
+
+Local `62ea3e8f7b63fa20bcea3d23c377175c966e9cb6` passed the complete native gate:
+81 explorer/selection checks, ten cached-proposal checks, 87 writing checks over
+eight profiles. Owned app closed, no model/shared access enabled. Archive
+`Noted-alpha-20261112-015653-62ea3e8.zip` has 36 verified payloads and SHA-256
+`15c1ba53aac63d07a5e0052db7a612c34f2f01fa2979be75e9e0c69943e5fde4`.
+GUI SHA-256: `9e110ea715a335cf5ba622b42ef1649a80bd1e5477378d528ef29a317d93e42f`.
+The prior c570e33 failed gate is superseded by this matching successful run.
+
+A bounded Node/jsdom probe of the new typography workflow found 1,500 selected
+paragraphs took about 801ms to style, versus 117ms for 500. Ordinary caret edits
+remained around 2–3ms in that isolated harness. These measurements include editor
+and toolbar model operations, not native rendering/disk/whole-app performance
+or reference hardware. Exact Undo passed at each size. The multi-step formatting
+transaction causes changed-range mapping overhead as selection size grows.
+
+The follow-up batches multiple attribute-only changes into one mapping while
+preserving immutable content, IDs, root metadata and exact selection type/offsets.
+Single-paragraph edits retain the small existing operation. A 200-paragraph
+regression checks full-selection preservation, exact Undo and a single mapping;
+all prior safety and schema-rule validation remains. Validation is pending.
+
+The optimized isolated probe passed exact Undo at 100/500/1,500 paragraphs.
+Observed Apply times changed from 23.9/117.3/800.7ms to 16.9/54.8/193.9ms;
+1,500-paragraph Undo/Redo changed from 729/945ms to 153/177ms. These are separate
+Node/jsdom probes on this host, not paired statistical claims or native app
+acceptance. Caret-operation medians remained around 2ms. Geometry/observers are
+stubbed; no workspace, disk saves or model are involved. Reproduce with
+`node --experimental-strip-types scripts/benchmark-paragraph-typography.mjs`.
+Raw before/after measurements remain in ignored output files.
+
+All 343 frontend tests and 87 browser writing checks pass after batching. The
+real browser fixture now has two paragraphs so Apply/Undo/Redo and native-format
+roundtrip exercise the multi-paragraph path. Matching native revalidation is
+pending for this optimization.
