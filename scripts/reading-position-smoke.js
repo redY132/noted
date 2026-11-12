@@ -49,6 +49,11 @@ async page=>{
    await page.waitForTimeout(70);const selection=await page.evaluate(()=>getSelection().toString());
    await width('narrow');const after=await measure();record(mode+' '+w+' writing width retains the reading passage',Math.abs(after-before)<2);
    record(mode+' '+w+' width leaves text selection intact',selection.length>0&&await page.evaluate(()=>getSelection().toString())===selection);
+   await width('full');await place();await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));const viewportBefore=await measure();
+   await page.setViewportSize(w>=1000?{width:800,height:600}:w<500?{width:800,height:600}:{width:1280,height:900});await page.waitForTimeout(200);const viewportAfter=await measure();
+   record(mode+' '+w+' resizing the active note retains the reading passage',Math.abs(viewportAfter-viewportBefore)<3);
+   record(mode+' '+w+' viewport reflow leaves text selection intact',await page.evaluate(()=>getSelection().toString())===selection);
+   await page.setViewportSize({width:w,height:h});await page.waitForTimeout(200);const viewportReturn=await measure();record(mode+' '+w+' resizing back retains the same passage',Math.abs(viewportReturn-viewportBefore)<3);
    await width('comfortable');await place();const historyBefore=await measure();
    await open(notes.short);await width('narrow');
    if(w>=800){await page.locator('[data-panel-toggle=navigation]').click();await page.waitForTimeout(250);}
@@ -66,7 +71,7 @@ async page=>{
    record(mode+' '+w+' scroll-input interruption wins over pending restoration',await scroll.evaluate(el=>el.scrollTop===0));
    await width('narrow');record(mode+' '+w+' top-of-note changes keep the title reachable',await scroll.evaluate(el=>el.scrollTop===0));
    record(mode+' '+w+' reading preferences do not change saved content',JSON.stringify((await load(notes.long)).content)===saved);
-   profiles.push({mode,motion,width:w,height:h,widthDrift:after-before,historyDrift:historyAfter-historyBefore});
+   profiles.push({mode,motion,width:w,height:h,widthDrift:after-before,viewportDrift:viewportAfter-viewportBefore,viewportReturnDrift:viewportReturn-viewportBefore,historyDrift:historyAfter-historyBefore});
   }
   await page.setViewportSize({width:1280,height:900});await editor.focus();await page.keyboard.press('Control+Home');const original=await editor.innerHTML();
   await page.keyboard.type('Synthetic reading undo ');const typed=await editor.innerHTML();record('reading Undo probe inserts generated text',typed!==original&&(await editor.textContent()).includes('Synthetic reading undo '));

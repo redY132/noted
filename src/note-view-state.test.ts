@@ -5,7 +5,7 @@ import { AllSelection, EditorState, NodeSelection, TextSelection } from '@tiptap
 import { CellSelection, tableNodes } from '@tiptap/pm/tables';
 import { JSDOM } from 'jsdom';
 import type { Editor } from '@tiptap/core';
-import { captureNoteView, restoreNoteView } from './note-view-state.ts';
+import { captureNoteView, restoreNoteView, restoreNoteReadingPoint } from './note-view-state.ts';
 const schema = new Schema({ nodes: {
   doc: { content: 'block+' }, paragraph: { group: 'block', content: 'text*' },
   atom: { group: 'block', atom: true }, text: {},
@@ -69,7 +69,8 @@ test('history stores only a numeric reading anchor and restores the same passage
   h.set(TextSelection.create(h.editor.state.doc,3,9));const content=h.editor.state.doc.toJSON();
   const view=captureNoteView(h.editor,scroll,'same');assert.deepEqual(view.reading,{position:5,top:12,left:24});
   assert.equal(JSON.stringify(view).includes('Synthetic'),false);
-  absoluteTop=652;scroll.scrollTop=0;assert.equal(restoreNoteView(h.editor,scroll,'same',view),true);
+  absoluteTop=652;scroll.scrollTop=0;assert.equal(restoreNoteReadingPoint(h.editor,scroll,view.reading!),true);assert.equal(scroll.scrollTop,640);assert.equal(h.focused(),0);assert.deepEqual(h.transactions,[]);assert.equal(h.editor.state.selection.anchor,3);
+  scroll.scrollTop=0;assert.equal(restoreNoteView(h.editor,scroll,'same',view),true);
   assert.equal(scroll.scrollTop,640);assert.equal(h.editor.state.selection.anchor,3);assert.equal(h.editor.state.selection.head,9);assert.deepEqual(h.editor.state.doc.toJSON(),content);
   restoreNoteView(h.editor,scroll,'changed',view);assert.equal(scroll.scrollTop,240);
   for(const reading of [{position:99999,top:12,left:24},{position:5,top:Infinity,left:24},{position:-1,top:12,left:24}]){

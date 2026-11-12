@@ -47,7 +47,7 @@ import './quick-open.css';
 import './note-link-picker.css';
 import './ai-request-summary.css';
 import { NavigationHistory, type HistoryTarget } from './navigation-history';
-import { captureNoteView, restoreNoteView } from './note-view-state';
+import { captureNoteView, restoreNoteView, captureNoteReadingPoint, restoreNoteReadingPoint } from './note-view-state';
 import { initializeNoteHistory } from './note-history-ui';
 import './note-history.css';
 import './ai-activity.css';
@@ -64,6 +64,7 @@ import './selection.css';
 import './text-color.css';
 import { initializeWritingWidth } from './writing-width';
 import { initializeWritingPosition } from './writing-position';
+import { initializeReadingResize } from './reading-resize';
 import './writing-width.css';
 import './paragraph-typography.css';
 import './table-insert.css';
@@ -111,6 +112,7 @@ let editor: Editor | null = null;
 const noteTitleUI = initializeNoteTitle($<HTMLTextAreaElement>('#note-title'), () => { editor?.commands.focus(); });
 let navigating = false;
 let readingPositionEpoch = 0;
+let readingLayoutVersion = 0;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let countTimer: ReturnType<typeof setTimeout> | undefined;
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -153,6 +155,12 @@ navigationUI = initializeNavigation($('#navigation-panel'), {
 });
 navigationUI.setOpen(shell.isOpen('navigation'));
 const writingPosition=initializeWritingPosition({scroll:$('.document-scroll'),current:()=>editor&&!editor.isDestroyed?{root:editor.view.dom,version:editor.state.doc,epoch:readingPositionEpoch}:null});
+const readingResize=initializeReadingResize({
+  scroll:$('.document-scroll'),
+  stamp:()=>editor&&!editor.isDestroyed&&session&&!navigating?`${session.note.id}:${readingPositionEpoch}:${readingLayoutVersion}`:null,
+  capture:()=>editor?captureNoteReadingPoint(editor,$('.document-scroll')):null,
+  restore:point=>{if(!editor)return;writingPosition.cancel();if(restoreNoteReadingPoint(editor,$('.document-scroll'),point)){writingPosition.capture();writingPosition.restore();}},
+});
 initializeWritingWidth($('#appearance-popover'),{beforeChange:writingPosition.capture,afterChange:writingPosition.restore});
 quickOpenUI = initializeQuickOpen($('#quick-open-host'), {
   search: (query, cursor) => api.pageNotes(query, undefined, cursor, 40), indexing: async () => Boolean((await api.status()).indexing), folders: () => folders,
@@ -344,6 +352,7 @@ function showNote(note: Note) {
   note.document = note.document ?? documentFromEditor(note.content, note.id);
   note.content = documentToEditor(note.document);
   validateEditorDocument(note);
+  readingResize.cancel();writingPosition.cancel();
   editor?.destroy();
   componentRuntime?.destroy(); componentRuntime = new ComponentRuntimeHost();
   releaseAssets();
@@ -367,7 +376,7 @@ function showNote(note: Note) {
     extensions: createEditorExtensions(() => session?.note.presentation.schemaId ?? 'default', { resolveAsset, runtime:componentRuntime,noteId:note.id,copyAsset:api.copyAsset,error }), editable: !navigating,
     editorProps: { attributes: { 'aria-label': 'Note content', role: 'textbox', 'aria-multiline': 'true', spellcheck: 'true' } },
     onSelectionUpdate: ({ editor: current }) => { editingUI.sync(current); componentUI.sync(); },
-    onTransaction: ({ editor: current, transaction }) => { editingUI.sync(current, transaction.docChanged); componentUI.sync(); schemaUI.sync(); },
+    onTransaction: ({ editor: current, transaction }) => { if(transaction.docChanged){readingLayoutVersion++;readingResize.changed();} editingUI.sync(current, transaction.docChanged); componentUI.sync(); schemaUI.sync(); },
     onUpdate: () => { edit(() => {}); clearTimeout(countTimer); countTimer = setTimeout(wordCount, 500); },
   });
   wordCount(); updateSaveState(); editingUI.sync(); editingUI.reset(); componentUI.sync(); schemaUI.sync(); connectionsUI.changed(); void renderList();
@@ -388,6 +397,7 @@ function focusDestinationBlock(id: string) {
 async function navigate(action: () => Promise<Note>, target?: HistoryTarget) {
   if (navigating || (target && !noteHistory.valid(target))) return false;
   writingPosition.cancel();
+  readingResize.cancel();
   navigating = true;
   historyUI?.sync();
   outlineUI?.sync();
@@ -412,7 +422,7 @@ async function navigate(action: () => Promise<Note>, target?: HistoryTarget) {
     return true;
   }
   catch (reason) { error(reason); return false; }
-  finally { navigating = false; $('#note-pane').inert = false; editor?.setEditable(true, false); editingUI.sync(); componentUI.sync(); historyUI?.sync(); outlineUI?.sync(); previousSaveUI?.sync(); }
+  finally { navigating = false; $('#note-pane').inert = false; editor?.setEditable(true, false); editingUI.sync(); componentUI.sync(); historyUI?.sync(); outlineUI?.sync(); previousSaveUI?.sync(); readingResize.changed(); }
 }
 async function openNote(id: string) { if (session?.note.id === id) { navigationUI?.noteOpened(); return; } await navigate(() => api.load(id)); }
 async function newNote() { const previous = session?.note.id; await navigate(() => api.createNote('Untitled', selectedFolder === 'all' ? null : selectedFolder)); if (session?.note.id !== previous) navigationUI?.noteOpened(); $<HTMLTextAreaElement>('#note-title').focus(); $<HTMLTextAreaElement>('#note-title').select(); }

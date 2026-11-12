@@ -215,6 +215,16 @@ Restore its bookmark and stored marks only after checking the same editor and
 unchanged document. New link labels inherit the current inline presentation.
 Keep existing Apply/Cancel, one-step Undo, controls and visual direction.
 
+## Active viewport continuity
+
+Resizing a window while reading should retain the visible passage, as width
+changes and history already do. Coalesce passive scroll/input samples once per
+frame and cache only numeric document positions/offsets with a note/layout
+generation stamp. Release the transient geometry immediately. A viewport resize
+may restore that point without changing focus, selection, content or history;
+navigation, edits, explicit input, hidden views and disposal invalidate it.
+Do not retain editor/DOM references, keep a polling timer, or add a setting.
+
 # Workspace recovery refinement
 
 Preserve the existing local Create → Inspect → Restore as a new workspace flow and separate-copy opening. Prevent late default paths from replacing a chosen path, disable operations during initial setup, release the form for manual paths if defaults fail, and invalidate inspection after every restore attempt. Ignore UI continuations after disposal without claiming to cancel a native copy already underway. Make the named Workspace dialog's Close stay reachable while scrolling; use existing plain controls, text-relative sizes, 44px targets, visible focus and 3:1 field boundaries. Check asynchronous failure/disposal with fake APIs, then actual Create/Inspect/Restore in guarded native fixtures and responsive themes/200% text. No changes to archive format, source workspaces, imported data, permissions or AI. ENERGY 1, RHYTHM 2, MOTION 2; no new assets or decorative sections.

@@ -40,7 +40,8 @@ device. A bounded column is centered and adapts to small windows. This reading
 preference does not rewrite note layout or history. Free-placement content stays
 scrollable. The current reading passage stays in view when the column changes.
 Back and Forward also restore that passage after a width or window change,
-provided the saved note revision is unchanged. Reset appearance restores Full width.
+provided the saved note revision is unchanged. Resizing the active writing window
+also keeps the visible passage and text selection. Reset appearance restores Full width.
 
 Choose **View > Help & shortcuts** to search the local command and workflow reference. Search titles, command routes, keys or words such as `schema`, `previous save` and `subscription`. Exact key chords take priority; `Ctrl+P` and `Ctrl P` find the same command. Clear search restores every entry.
 

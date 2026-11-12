@@ -370,3 +370,37 @@ Selection preflight completed: all 365 frontend tests, strict typecheck,
 production build and native-wrapper syntax check pass. The pointer-driven
 26-check browser selection workflow passes. Previous writer/reading assertions
 are retained for the matching native gate.
+
+## Verified selection checkpoint and active window resizing
+
+`8b2ac139302223576f8fcbf85d59299f132b8eea` passed the complete matching native
+gate: 81 explorer, ten cached-proposal, 105 writing, 46 reading and all 26
+pointer-driven formatting-selection checks. The 36-payload archive
+`Noted-alpha-20261112-034435-8b2ac13.zip` verified with SHA-256
+`45a3b9158e290fc10096f693a8558d551c49a2951ee034272e01e03bfd11a4d3`.
+The owned fixture app closed, with runner/sharing disabled throughout.
+
+A further generated 140-paragraph probe reproduced in-place window-resize drift:
+changing 1400x900 to 800x600 left the old scroll pixels and moved the reading
+passage 3,613.84px. This is distinct from Back/Forward restoration. The bounded
+follow-up samples the visible logical position once per frame and caches only
+numbers plus a note/layout-generation stamp. It restores on viewport resize,
+then uses the existing bounded settling controller. No note body, editor or
+DOM Range is retained in that cache; it is invalidated by edits, navigation,
+input interruption, hidden views and disposal. Selection/focus/Undo stay intact.
+The repeat probe measured -0.16px drift. Maintained regression/native acceptance
+is pending at this checkpoint.
+
+Viewport-continuity browser acceptance passes 58 reading checks across four
+Light/Dark/normal/reduced-motion profiles, including narrowing/widening the
+active note and returning to the original viewport. Observed passage drift
+stays within 0.40px and returns within 0px in those profiles; text selection,
+exact Undo/Redo and saved content stay unchanged. Three numeric-cache tests
+cover frame coalescing, copied scalars, navigation/edit/input invalidation,
+hidden views and disposal. The shared coordinate restore also has an explicit
+no-focus/no-selection-transaction assertion. Native acceptance remains pending.
+
+Viewport preflight completed: all 368 frontend tests, strict typecheck and
+production build pass. The 58-check browser reading regression passes without
+relaxing earlier width/history/Undo assertions. Matching native revalidation
+is the next gate.
