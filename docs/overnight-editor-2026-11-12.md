@@ -100,3 +100,56 @@ The synthetic table fixture initially had a syntax error, corrected before
 acceptance. A foreground preview service also ended with its tool session; its
 failed reload was recorded, and only the known local synthetic preview was
 restarted through an owned hidden helper. No assertion was removed or weakened.
+
+## Second verified checkpoint
+
+Local commit `64be5b6f4802374a022fa2e141912c59956c54eb` passed native
+81 explorer/selection checks, ten cached-proposal checks, and 62 writing checks
+over eight profiles. The helper completed at 06:28:08 UTC and closed its own app.
+All 336 frontend tests pass. The matching 36-payload archive is
+`Noted-alpha-20261112-012721-64be5b6.zip`.
+SHA-256: `2ad342e99e8141cce7dc64c5ed0ff8b03a8b4117c2edaa877c93ae854ba489c7`.
+GUI SHA-256: `45b68f29dec8622bef1f4f217fd415401548439fbcf310476afb8582ab9412b3`.
+
+Publication blocker: automatic approval review denied the ordinary push of
+64be5b6 to the remote main branch because it did not accept the repository's
+standing workflow as explicit user authorization for this external commitment.
+The push did not execute. No retry or indirect push is permitted without new
+relevant authorization. The earlier 15d3835 push was confirmed successful.
+Local implementation, tests and private preview builds can continue. Defer the
+user-facing report/approval question until the requested 9 AM report.
+
+## Next bounded writing pass
+
+Existing table creation is fixed at 3x3, requiring repetitive row/column actions
+for other sizes. Add a custom-table insertion option while retaining quick 3x3.
+Use the installed table factory and existing document format; preserve selected
+prose by inserting after the chosen paragraph rather than replacing words.
+Expose starting rows/columns and header-row choice, show an empty-table preview,
+and validate cancellation, exact Undo/Redo, persistence and safe context checks.
+Keep publication paused; no remote push or deployment is part of this pass.
+
+## Table browser checkpoint
+
+Implemented custom starting dimensions and optional header in the existing Table
+actions menu, retaining quick 3x3. The local insertion chooser allows 1–20 rows
+and 1–12 columns per insertion; existing row/column actions can grow it later.
+These are UI starting limits, not whole-app performance budgets or hardware claims.
+Preview is inert and empty; accepted insertion preserves selected words and
+places the caret in the first cell. It refuses unsupported/stale contexts.
+
+A synthetic regression demonstrated that the old quick 3x3 action replaced the
+selected word "Keep", leaving " these selected words". Both table routes now
+insert after the chosen paragraph. The regression passes without weakening the
+word-preservation assertion. No personal note was accessed to find this behavior.
+
+All 340 frontend tests pass. The browser writing workflow passes 85 checks over
+eight profiles before its additional table Tab/Shift Tab checks. It covers
+custom size/header, preview/cancel, invalid dimensions, exact Undo/Redo, native
+document-format roundtrip through the browser adapter, responsive dialogs and
+measured AA interface text. Matching native table verification remains pending.
+
+The final browser table pass also verifies Tab and Shift Tab in the inserted
+table: 87 checks pass over the same eight profiles. Screenshot inspection found
+an inherited column direction on the header checkbox label; its explicit row
+direction was corrected before the native checkpoint.

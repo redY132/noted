@@ -65,6 +65,7 @@ import './text-color.css';
 import { initializeWritingWidth } from './writing-width';
 import './writing-width.css';
 import './paragraph-typography.css';
+import './table-insert.css';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const escape = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

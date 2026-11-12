@@ -7,6 +7,8 @@ import { normalizeNoteLink } from './note-links.ts';
 import { initializeTextColor, textColorMarkup } from './text-color-ui.ts';
 import { initializeTypography, typographyMarkup } from './paragraph-typography-ui.ts';
 import { paragraphTargets } from './paragraph-typography.ts';
+import { initializeTableInsert, tableInsertMarkup } from './table-insert-ui.ts';
+import { insertStartingTable, tableInsertionTarget } from './table-insert.ts';
 
 const button = (action: string, label: string, content: string, shortcut = '') => `<button type="button" data-edit="${action}" aria-label="${label}" title="${label}${shortcut ? ` (${shortcut})` : ''}">${content}</button>`;
 export const editingMarkup = `
@@ -45,7 +47,7 @@ export const editingMarkup = `
  <div><input id="replace-text" aria-label="Replacement text" placeholder="Replace with" /><button id="replace-one">Replace</button><button id="replace-all">Replace all</button></div>
 </section>
 <dialog id="url-dialog"><form id="url-form"><span class="eyebrow">LINK TO A WEB PAGE</span><h2>Add or edit link</h2><label>URL<input id="url-value" type="url" required placeholder="https://example.com" /></label><label id="url-label-row">Link text<input id="url-label" placeholder="Use URL as text" /></label><p class="dialog-description">Links are stored locally. Click a web link to open it in your browser; no linked content is fetched until you follow it.</p><div class="dialog-actions"><button type="button" id="url-cancel">Cancel</button><button type="submit" class="primary">Apply link</button></div></form></dialog>
-${textColorMarkup}${typographyMarkup}`;
+${textColorMarkup}${typographyMarkup}${tableInsertMarkup}`;
 
 type Options = { getEditor: () => Editor | null; getSchema: () => SchemaId; error: (message: unknown) => void };
 export function initializeEditingUI({getEditor, getSchema, error}: Options) {
@@ -57,13 +59,19 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
  const marks = ['bold','italic','underline','strike','highlight','code','subscript','superscript'];
  const customColor = initializeTextColor({getEditor,sync:()=>sync(),error});
  const typography=initializeTypography({getEditor,sync:()=>sync(),error});
+ const customTable=initializeTableInsert({getEditor,sync:()=>sync(),error});
+ $('#table-action').querySelector('option[value="insertTable"]')!.insertAdjacentHTML('beforebegin','<option value="customTable">Insert custom table…</option>');
  $('#block-type').closest('label')!.insertAdjacentHTML('afterend','<button type="button" id="paragraph-typography-open" aria-haspopup="dialog" aria-controls="paragraph-typography-dialog">Paragraph appearance</button>');
  $('#paragraph-typography-open').onclick=()=>typography.open();
  $('#custom-color-open').onclick=()=>customColor.open();
  function tableCommand(editor: Editor, command: string, dry = false): boolean {
    const chain = dry ? editor.can().chain() : editor.chain().focus();
    switch(command) {
-    case 'insertTable': return !editor.isActive('table') && chain.insertTable({rows:3,cols:3,withHeaderRow:true}).run();
+    case 'insertTable': {
+     if(tableInsertionTarget(editor)===null)return false;
+     if(dry)return true;
+     const inserted=insertStartingTable(editor,{rows:3,columns:3,header:true});editor.view.focus();return inserted;
+    }
     case 'addRowBefore': return chain.addRowBefore().run();
     case 'addRowAfter': return chain.addRowAfter().run();
     case 'addColumnBefore': return chain.addColumnBefore().run();
@@ -183,7 +191,7 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
  };
  $('#text-align').onchange=()=>{getEditor()?.chain().focus().setTextAlign($<HTMLSelectElement>('#text-align').value).run();sync();};
  $('#text-color').onchange=()=>{const editor=getEditor(),value=$<HTMLSelectElement>('#text-color').value;if(!editor)return;if(value) editor.chain().focus().setColor(value).run();else editor.chain().focus().unsetColor().run(); sync();};
- $('#table-action').onchange=()=>{const editor=getEditor(), select=$<HTMLSelectElement>('#table-action');if(editor)tableCommand(editor,select.value);select.value='';sync();};
+ $('#table-action').onchange=()=>{const editor=getEditor(), select=$<HTMLSelectElement>('#table-action');if(select.value==='customTable'){customTable.open();select.value='';return;}if(editor)tableCommand(editor,select.value);select.value='';sync();};
  function closeURL() { linkRange=null; $<HTMLDialogElement>('#url-dialog').close(); }
  $('#url-dialog').addEventListener('close',()=>{if(!$<HTMLDialogElement>('#url-dialog').open)linkRange=null;});
  $('#url-cancel').onclick=()=>{closeURL();getEditor()?.commands.focus();};
@@ -266,7 +274,7 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
    $<HTMLSelectElement>('#text-align').disabled=!editor.isEditable || alignments.size===0;
    const color=colors.size>1 ? 'mixed' : [...colors][0] ?? '';
    const palette=$<HTMLSelectElement>('#text-color');palette.value=[...palette.options].some(o=>o.value===color) ? color : 'custom';
-   for(const option of $<HTMLSelectElement>('#table-action').options) if(option.value) option.disabled=!tableCommand(editor,option.value,true);
+   for(const option of $<HTMLSelectElement>('#table-action').options) if(option.value) option.disabled=option.value==='customTable'?tableInsertionTarget(editor)===null:!tableCommand(editor,option.value,true);
    $('#indent-policy').textContent=indentationHint(getSchema());
    if(docChanged && !$('#find-panel').hidden){clearTimeout(searchTimer);searchTimer=setTimeout(()=>refreshMatches(),150);}
  }

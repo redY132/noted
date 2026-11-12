@@ -1,5 +1,13 @@
 # Help and shortcuts
 
+**Text formatting > Table actions > Insert custom table** chooses starting
+rows/columns and an optional header row, with a cancelable empty-table preview.
+Both custom insertion and quick 3x3 insert after the chosen paragraph instead of
+replacing selected words. Insert is one Undo step; Tab/Shift Tab navigate cells.
+Start with up to 20 rows and 12 columns, then use existing Table actions to grow,
+shrink or edit the table. Select ordinary text outside a table or code block to
+insert a new one.
+
 **Text formatting > Paragraph appearance** edits selected paragraphs/headings
 using the document's existing typeface, size, line-height and spacing fields.
 Blank fields keep current values; the example changes without editing the note.

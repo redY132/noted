@@ -5,6 +5,7 @@ import { Editor, type JSONContent } from '@tiptap/core';
 import { createEditorExtensions } from './editor-extensions.ts';
 import { editingMarkup, initializeEditingUI } from './editing-ui.ts';
 import { applyParagraphTypography, paragraphTargets } from './paragraph-typography.ts';
+import { insertStartingTable, tableInsertionTarget } from './table-insert.ts';
 
 function harness(content: JSONContent[]) {
   const dom = new JSDOM(`<!doctype html><body>${editingMarkup}<div id="editor"></div></body>`, { pretendToBeVisual: true, url: 'http://localhost/' });
@@ -206,6 +207,61 @@ test('paragraph typography refuses table selections without partially styling ad
   assert.throws(()=>applyParagraphTypography(h.editor,{fontSize:20}),/outside tables and code/);assert.deepEqual(h.editor.getJSON(),before);
   let cell=0;h.editor.state.doc.descendants((node,pos)=>{if(node.attrs.id==='cell')cell=pos+1;});h.editor.commands.setTextSelection(cell);h.ui.sync();
   assert.equal(h.element<HTMLButtonElement>('#paragraph-typography-open').disabled,true);
+ }finally{h.dispose();}
+});
+
+test('quick 3x3 table insertion keeps the selected words and inserts after their paragraph',()=>{
+ const h=harness([paragraph(text('Keep these selected words'))]);
+ try{
+  h.editor.commands.setTextSelection({from:1,to:5});const words=h.editor.state.doc.textContent;
+  const select=h.element<HTMLSelectElement>('#table-action');select.value='insertTable';select.dispatchEvent(new h.dom.window.Event('change'));
+  assert.equal(h.editor.state.doc.textContent,words);
+  assert.equal(h.editor.state.doc.child(1).type.name,'table');assert.equal(h.editor.state.doc.child(1).childCount,3);
+ }finally{h.dispose();}
+});
+
+test('custom table insertion preserves selected prose and is one exact Undo/Redo step',()=>{
+ const h=harness([paragraph(text('Selected words', [{type:'bold'}])),{type:'paragraph',attrs:{id:'following'},content:[text('Following paragraph')]}]);
+ try{
+  h.editor.commands.setTextSelection({from:1,to:9});const before=h.editor.getJSON(),words=h.editor.state.doc.textContent;
+  assert.equal(insertStartingTable(h.editor,{rows:4,columns:2,header:true},h.editor.state.doc),true);
+  const after=h.editor.getJSON();assert.equal(h.editor.state.doc.textContent,words);const table=h.editor.state.doc.child(1);
+  assert.equal(table.type.name,'table');assert.equal(table.childCount,4);assert.equal(table.firstChild!.childCount,2);assert.equal(table.firstChild!.firstChild!.type.name,'tableHeader');
+  assert.equal(table.child(1).firstChild!.type.name,'tableCell');assert.equal(h.editor.state.doc.child(2).attrs.id,'following');
+  assert.equal(h.editor.commands.undo(),true);assert.deepEqual(h.editor.getJSON(),before);
+  assert.equal(h.editor.commands.redo(),true);assert.deepEqual(h.editor.getJSON(),after);
+  assert.equal(tableInsertionTarget(h.editor),null,'the cursor is in the inserted table');
+ }finally{h.dispose();}
+});
+
+test('custom table rejects invalid dimensions, stale content and unsupported locations without deleting prose',()=>{
+ const h=harness([paragraph(text('Original words')),{type:'codeBlock',content:[text('Code')]}]);
+ try{
+  h.editor.commands.setTextSelection(2);let before=h.editor.getJSON();
+  for(const size of [{rows:0,columns:2,header:true},{rows:21,columns:2,header:true},{rows:2,columns:13,header:true},{rows:2.5,columns:2,header:true},{rows:2,columns:2,header:'yes'}]){
+   assert.throws(()=>insertStartingTable(h.editor,size as never));assert.deepEqual(h.editor.getJSON(),before);
+  }
+  const captured=h.editor.state.doc;h.editor.commands.insertContent(' changed');before=h.editor.getJSON();
+  assert.throws(()=>insertStartingTable(h.editor,{rows:2,columns:2,header:false},captured),/note changed/);assert.deepEqual(h.editor.getJSON(),before);
+  h.editor.commands.setTextSelection(h.editor.state.doc.content.size-2);assert.equal(tableInsertionTarget(h.editor),null);
+  assert.throws(()=>insertStartingTable(h.editor,{rows:2,columns:2,header:false}),/outside tables and code/);assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
+test('custom table dialog previews and cancels safely, validates size, and honors the header choice',()=>{
+ const h=harness([paragraph(text('Original words'))]);
+ try{
+  h.editor.commands.setTextSelection(2);const before=h.editor.getJSON(),select=h.element<HTMLSelectElement>('#table-action');
+  select.value='customTable';select.dispatchEvent(new h.dom.window.Event('change'));assert.equal(h.element<HTMLDialogElement>('#table-insert-dialog').open,true);
+  assert.equal(h.element('[data-start-table-body]').querySelectorAll('tr').length,3);assert.deepEqual(h.editor.getJSON(),before);
+  h.element('[data-table-close]').click();assert.equal(document.activeElement?.id,'table-action');assert.deepEqual(h.editor.getJSON(),before);
+  select.value='customTable';select.dispatchEvent(new h.dom.window.Event('change'));
+  const rows=h.element<HTMLInputElement>('#table-start-rows');rows.value='0';rows.dispatchEvent(new h.dom.window.Event('input'));
+  assert.equal(h.element<HTMLButtonElement>('[data-start-table-apply]').disabled,true);assert.deepEqual(h.editor.getJSON(),before);
+  rows.value='2';h.element<HTMLInputElement>('#table-start-columns').value='4';h.element<HTMLInputElement>('#table-start-header').checked=false;rows.dispatchEvent(new h.dom.window.Event('input'));
+  h.element('#table-insert-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));
+  assert.equal(h.editor.state.doc.child(1).firstChild!.firstChild!.type.name,'tableCell');assert.equal(h.editor.state.doc.child(1).firstChild!.childCount,4);
+  h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
  }finally{h.dispose();}
 });
 

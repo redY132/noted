@@ -59,18 +59,35 @@ async page=>{
  const styled=await editor.innerHTML();record('manual paragraph appearance changes existing validated attributes',styled!==colored&&await editor.locator('[data-schema-style]').count()>0);
  await editor.focus();await page.keyboard.press('Control+z');record('paragraph appearance Undo restores the exact projection',await editor.innerHTML()===colored);
  await page.keyboard.press('Control+Shift+z');record('paragraph appearance Redo restores the exact projection',await editor.innerHTML()===styled);
+ const originalWords=await editor.textContent();await editor.focus();await page.keyboard.press('Control+a');
+ await page.locator('#table-action').selectOption('customTable');await page.locator('#table-start-rows').fill('4');await page.locator('#table-start-rows').dispatchEvent('input');
+ record('custom table preview leaves existing prose unchanged',await editor.innerHTML()===styled);
+ await page.keyboard.press('Escape');await page.locator('#table-insert-dialog').waitFor({state:'hidden'});
+ record('canceling table insertion preserves the document',await editor.innerHTML()===styled);
+ await page.locator('#table-action').selectOption('customTable');await page.locator('#table-start-rows').fill('0');await page.locator('#table-start-rows').dispatchEvent('input');
+ record('invalid table sizes cannot apply',await page.locator('[data-start-table-apply]').isDisabled());
+ await page.locator('#table-start-rows').fill('4');await page.locator('#table-start-columns').fill('2');await page.locator('#table-start-header').uncheck();await page.locator('#table-start-rows').dispatchEvent('input');
+ await page.locator('[data-start-table-apply]').click();await page.locator('#table-insert-dialog').waitFor({state:'hidden'});
+ record('custom table preserves selected prose and uses the chosen size/header',await editor.textContent()===originalWords&&await editor.locator('table tr').count()===4&&await editor.locator('table td').count()===8&&await editor.locator('table th').count()===0);
+ await editor.focus();await page.keyboard.press('Tab');
+ record('inserted table retains keyboard cell navigation',await page.evaluate(()=>{const cell=getSelection()?.anchorNode?.parentElement?.closest('td');return cell&&[...document.querySelectorAll('#editor table td')].indexOf(cell)===1;}));
+ await page.keyboard.press('Shift+Tab');
+ record('Shift Tab returns to the first table cell',await page.evaluate(()=>{const cell=getSelection()?.anchorNode?.parentElement?.closest('td');return cell&&[...document.querySelectorAll('#editor table td')].indexOf(cell)===0;}));
+ const customized=await editor.innerHTML();await editor.focus();await page.keyboard.press('Control+z');record('table insertion Undo restores the full projection',await editor.innerHTML()===styled);
+ await page.keyboard.press('Control+Shift+z');record('table insertion Redo restores the full projection',await editor.innerHTML()===customized);
  await page.keyboard.press('Control+s');await page.waitForFunction(async id=>{
   const note=window.__TAURI_INTERNALS__?await window.__TAURI_INTERNALS__.invoke('load_note',{id}):await(await import('/src/api.ts')).api.load(id);
-  return JSON.stringify(note.content).includes('#13579b')&&JSON.stringify(note.content).includes('"fontSize":22');
+  return JSON.stringify(note.content).includes('#13579b')&&JSON.stringify(note.content).includes('"fontSize":22')&&JSON.stringify(note.content).includes('"type":"table"');
  },id);
  const saved=await load();
  await page.locator('#appearance-toggle').click();await page.locator('#writing-width').selectOption('comfortable');await page.keyboard.press('Escape');
  record('comfortable width centers the existing document',await page.locator('.workspace .document').evaluate(el=>{const r=el.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect();return r.width<=760.5&&r.width>700&&Math.abs((r.left-p.left)-(p.right-r.right))<2;}));
- record('width changes preserve document content and editor selection',await editor.innerHTML()===styled);
+ record('width changes preserve document content and editor selection',await editor.innerHTML()===customized);
  await page.reload();if(native)await page.evaluate(expected=>window.notedCachedFixture=expected,expected);
  await page.waitForFunction(id=>document.querySelector('#header-connection-handle button')?.dataset.connectSource===id,id);
  record('custom color persists after native save and reopen',JSON.stringify((await load()).content)===JSON.stringify(saved.content)&&await editor.locator('span[style*="color"]').count()>0);
  record('paragraph typography persists after native save and reopen',await editor.locator('[data-schema-style]').evaluateAll(els=>els.some(el=>JSON.parse(el.getAttribute('data-schema-style')).fontSize===22)));
+ record('custom table structure persists after native save and reopen',await editor.locator('table tr').count()===4&&await editor.locator('table td').count()===8);
  record('writing width persists after reopening the profile',await page.locator('#writing-width').inputValue()==='comfortable');
  const screenshotRoot=native?expected.workspace.replace(/[\\/]workspace$/,'/ui-evidence'):'output/playwright';
  for(const mode of ['light','dark']){
@@ -91,6 +108,11 @@ async page=>{
    record(mode+' '+width+' '+height+' paragraph dialog interface text meets AA',await interfaceContrast(typography)>=4.5);
    await page.screenshot({path:screenshotRoot+'/paragraph-appearance-'+mode+'-'+width+'-'+height+(large?'-large':'')+'.png'});
    await page.keyboard.press('Escape');await typography.waitFor({state:'hidden'});
+   await page.locator('#table-action').selectOption('customTable');const tableDialog=page.locator('#table-insert-dialog');await tableDialog.waitFor({state:'visible'});
+   record(mode+' '+width+' '+height+' table dialog fits and keeps accessible targets',await tableDialog.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight+.5&&[...el.querySelectorAll('button,input:not([type=checkbox]),label.table-header-choice')].every(e=>e.getBoundingClientRect().height>=44);}));
+   record(mode+' '+width+' '+height+' table dialog interface text meets AA',await interfaceContrast(tableDialog)>=4.5);
+   await page.screenshot({path:screenshotRoot+'/custom-table-'+mode+'-'+width+'-'+height+(large?'-large':'')+'.png'});
+   await page.keyboard.press('Escape');await tableDialog.waitFor({state:'hidden'});
   }
  }
  await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize({width:1400,height:900});

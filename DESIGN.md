@@ -25,6 +25,12 @@ inline marks; blank fields mean Keep current. Show an example before Apply,
 keep automatic schema rules authoritative, and isolate each accepted change in
 Undo. Use the same fields, native controls, theme and spacing as custom color.
 
+Custom tables live in the existing Table actions menu. Their dialog reuses the
+same quiet authoring treatment, visible labels and 44px targets. The grid is a
+literal empty-table preview, not a background pattern. Insertion goes after the
+selected prose to protect words and moves the caret into the first cell. Keep
+the existing quick 3x3 action, with the same word-preserving insertion behavior.
+
 ## Progressive explorer, November 11
 
 This direction supersedes the older persistent expanded tree below. Keep the
