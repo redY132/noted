@@ -214,3 +214,10 @@ All 343 frontend tests and 87 browser writing checks pass after batching. The
 real browser fixture now has two paragraphs so Apply/Undo/Redo and native-format
 roundtrip exercise the multi-paragraph path. Matching native revalidation is
 pending for this optimization.
+
+Review refinement: the one-mapping edit is restricted to the changed paragraph
+span, including valid nested slices. Replacing the entire document could cause
+automatic schema processing in unselected paragraphs. Added regressions verify
+automatic rules affect selected paragraphs only, nested container attributes
+remain intact, and later content is untouched. This preserves scope as well as
+selection/history and still avoids thousands of mapping steps.

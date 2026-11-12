@@ -7,6 +7,7 @@ import { editingMarkup, initializeEditingUI } from './editing-ui.ts';
 import { applyParagraphTypography, paragraphTargets } from './paragraph-typography.ts';
 import { insertStartingTable, tableInsertionTarget } from './table-insert.ts';
 import { AllSelection } from '@tiptap/pm/state';
+import { bindSchemaRegistry, SchemaRegistry } from './document-schema.ts';
 
 function harness(content: JSONContent[]) {
   const dom = new JSDOM(`<!doctype html><body>${editingMarkup}<div id="editor"></div></body>`, { pretendToBeVisual: true, url: 'http://localhost/' });
@@ -18,7 +19,7 @@ function harness(content: JSONContent[]) {
     HTMLElement: { value: dom.window.HTMLElement, configurable: true },
     Element: { value: dom.window.Element, configurable: true },
     MutationObserver: { value: dom.window.MutationObserver, configurable: true },
-    ResizeObserver: { value: class { observe() {} }, configurable: true },
+    ResizeObserver: { value: class { observe() {} unobserve() {} disconnect() {} }, configurable: true },
     getComputedStyle: { value: dom.window.getComputedStyle.bind(dom.window), configurable: true },
     requestAnimationFrame: { value: () => 0, configurable: true },
     cancelAnimationFrame: { value: () => {}, configurable: true },
@@ -161,6 +162,32 @@ test('bulk typography preserves full selection and exact history without thousan
   assert.equal(applyParagraphTypography(h.editor,{fontSize:20}),200);
   assert.deepEqual(h.editor.state.selection.toJSON(),selection);assert.ok(steps.length>0&&steps.every(count=>count===1));
   h.editor.state.doc.forEach((node,_offset,index)=>{assert.equal(node.attrs.id,'bulk-'+index);assert.equal(node.attrs.schemaStyle.fontSize,20);assert.equal(node.textContent,'Generated words '+index);});
+  h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
+test('batched paragraph typography does not trigger automatic schema changes outside the selection',()=>{
+ const h=harness([paragraph(text('First')),{type:'paragraph',attrs:{id:'second'},content:[text('Second')]},{type:'paragraph',attrs:{id:'third'},content:[text('Third')]}]);
+ try{
+  bindSchemaRegistry(h.editor,new SchemaRegistry());
+  h.editor.view.dispatch(h.editor.state.tr.setDocAttribute('schemaReference',{id:'default',version:1}).setDocAttribute('schemaPolicy',{mode:'automatic',enabledRules:['fontSize']}));
+  h.editor.commands.setTextSelection({from:1,to:14});assert.equal(h.editor.state.doc.child(2).attrs.schemaStyle,null);
+  applyParagraphTypography(h.editor,{spacing:18});
+  assert.equal(h.editor.state.doc.child(0).attrs.schemaStyle.spacing,18);assert.equal(h.editor.state.doc.child(1).attrs.schemaStyle.spacing,18);
+  assert.equal(h.editor.state.doc.child(0).attrs.schemaStyle.fontSize,16);
+  assert.equal(h.editor.state.doc.child(2).attrs.schemaStyle,null,'an unselected paragraph must not be normalized by the batch');
+ }finally{h.dispose();}
+});
+
+test('batched typography across nested paragraph boundaries preserves container attributes and later content',()=>{
+ const inside:JSONContent={type:'paragraph',attrs:{id:'inside'},content:[text('Inside')]};
+ const h=harness([paragraph(text('First')),{type:'notePanel',attrs:{id:'box',width:640,layoutKind:'column',padding:24},content:[inside]},{type:'paragraph',attrs:{id:'after'},content:[text('After')]}]);
+ try{
+  let end=0;h.editor.state.doc.descendants((node,pos)=>{if(node.attrs.id==='inside')end=pos+node.nodeSize-1;});
+  h.editor.commands.setTextSelection({from:1,to:end});const before=h.editor.getJSON();
+  assert.equal(applyParagraphTypography(h.editor,{fontSize:22}),2);
+  assert.equal(h.editor.state.doc.child(1).attrs.padding,24);assert.equal(h.editor.state.doc.child(1).firstChild!.attrs.id,'inside');
+  assert.equal(h.editor.state.doc.child(1).firstChild!.attrs.schemaStyle.fontSize,22);assert.equal(h.editor.state.doc.child(2).attrs.schemaStyle,null);
   h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
  }finally{h.dispose();}
 });

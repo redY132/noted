@@ -65,7 +65,9 @@ export function applyParagraphTypography(editor:Editor,change:TypographyChange|n
    return changed?node.copy(Fragment.from(children)):node;
   };
   const next=replace(editor.state.doc,-1);
-  tr.replaceWith(0,editor.state.doc.content.size,next.content);
+  let from=editor.state.doc.content.size,to=0;
+  for(const [position,node]of replacements){from=Math.min(from,position);to=Math.max(to,position+node.nodeSize);}
+  tr.replace(from,to,next.slice(from,to));
   tr.setSelection(Selection.fromJSON(tr.doc,editor.state.selection.toJSON()));
  }
  editor.view.dispatch(tr);editor.view.dispatch(closeHistory(editor.state.tr));
