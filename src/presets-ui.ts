@@ -10,7 +10,7 @@ export function initializePresets(host:HTMLElement,o:Options){
  host.innerHTML=`<dialog class="document-tool-dialog authoring-dialog presets-dialog" aria-labelledby="preset-title" inert><form>
  <header class="tool-heading"><h2 id="preset-title">Note presets</h2><button type="button" data-close-preset>Close</button></header>
  <div class="authoring-dialog-body" role="region" aria-label="Preset choices and preview" tabindex="0">
- <p>Choose a style and layout for your existing words. Preview checks light and dark themes at three widths. Apply is one step in Undo.</p>
+ <p>Choose a style and layout for your existing words. Preview checks light and dark themes at different widths. Apply is one step in Undo.</p>
  <fieldset><legend>Choose a preset</legend><div class="preset-gallery">${NOTE_PRESETS.map(p=>`<label class="preset-card"><input type="radio" name="note-preset" value="${p.id}" ${p.id==='lecture'?'checked':''}><strong>${p.name}</strong><span>${p.description}</span></label>`).join('')}</div></fieldset>
  <div class="rendered-proposal-preview" data-preset-render role="region" aria-label="Checked preset preview" tabindex="0"></div></div>
  <p role="status" aria-live="polite" tabindex="0" data-preset-status></p><footer><button type="button" data-preset-preview>Preview</button><button type="submit" data-preset-apply disabled>Apply preview</button></footer></form></dialog>`;

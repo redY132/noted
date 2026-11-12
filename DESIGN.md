@@ -13,6 +13,9 @@ This serves dependable customization rather than adding another setting or
 navigation area. ENERGY 1 / RHYTHM 2 / MOTION 2; no new assets or animation.
 Use the real checked document instead of decorative miniature skeletons, keeping
 the three plain named choices compact enough for short and enlarged-text views.
+Completed tasks keep the existing strike-through and checked state with opaque
+inherited text. Whole-paragraph opacity weakened readability and made ordinary
+checked tasks fail the strict preset validator; no authored color is replaced.
 
 ## Overnight writing refinement, November 12
 

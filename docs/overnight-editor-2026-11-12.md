@@ -751,3 +751,35 @@ three real rendered presets, exact Undo/Redo, native persistence, immediate
 Close, stale viewport rejection and ten Light/Dark/viewport/text-size profiles.
 No expired deadline is used by the new owned checkpoint helper. This checkpoint
 is local; no remote push was attempted.
+
+The first new native gate at `88cdc0c` passed all existing 405 checks, then
+rejected the first real preset preview with `A container clips authored text`.
+This full gate is a failure, retained in
+`output/resume-presets-failed-native-state.json`; its owned app closed. It is
+not a validated replacement for the prior accepted package.
+
+A separate fresh generated browser fixture reproduced it and recorded only
+scalar geometry. The offending one-pixel hidden span is Tiptap's assistive
+checkbox label, confirmed in the installed task-item source, not authored text.
+Validation now derives ranges from every nonblank document text run and checks
+that each DOM range exactly matches its source string. Every existing contrast,
+visibility, opacity, clipping, reachability and overlap check remains in place.
+Checkbox accessibility labels stay intact. Added regressions require a changed
+DOM projection to fail closed, and native negative cases deliberately hide and
+clip authored text and require rejection without content changes. The browser
+diagnostic wrappers are scoped and restored; no production tracing is added.
+
+The same positive browser check then exposed the existing completed-task
+paragraph opacity of 0.7, which correctly violates the validator's authored-text
+opacity requirement. Removed that inherited display fade, retaining the checked
+box, strike-through, words and authored colors. No note data changes. Added a
+third deliberate translucent-authored-text negative case; the strict opacity
+rule remains unchanged rather than excluding completed task bodies.
+
+The generated browser recheck now passes Lecture, Project and Journal across
+their four distinct Light/Dark width profiles (the current width equals the
+wide reference, so duplicate widths are deduplicated). All three deliberate
+hidden/clipped/translucent authored-text cases are rejected. Original content
+is unchanged. UI copy now describes different widths rather than claiming every
+run necessarily has three distinct widths. Matching native acceptance is still
+pending and the failed `88cdc0c` artifact remains unaccepted.

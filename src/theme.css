@@ -141,7 +141,7 @@ dialog form select, #connection-query { background:var(--ui-surface); border-col
 .tiptap th { background:var(--ui-subtle); }
 .tiptap .selectedCell:after, .tiptap ::selection { background:var(--accent-selection); }
 .tiptap li[data-checked]>label input { accent-color:var(--accent); }
-.tiptap li[data-checked=true]>div>p { color:inherit; opacity:.7; }
+.tiptap li[data-checked=true]>div>p { color:inherit; }
 .tiptap mark { background:var(--note-highlight); color:inherit; }
 .document[data-schema=outline] .tiptap h2 { border-color:var(--ui-border); }
 .tiptap.has-free-components {

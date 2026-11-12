@@ -30,11 +30,18 @@ async page=>{
   const baseline=await projection(),baselineHTML=await editor.innerHTML(),words=await editor.evaluate(el=>el.editor.state.doc.textContent);
   await open();await page.evaluate(()=>{document.querySelector('[data-preset-preview]').click();document.querySelector('[data-close-preset]').click();});await dialog.waitFor({state:'hidden'});
   record('immediate Close during preview save preserves content and clears the owned view',await projection()===baseline&&await page.locator('[data-preset-render]').evaluate(el=>el.childElementCount===0));
+  for(const [name,rule,reason]of [['hidden','visibility:hidden!important','hides authored text'],['clipped','height:1px!important;overflow:hidden!important','clips authored text'],['translucent','opacity:.5!important','makes authored text translucent']]){
+   await open();await dialog.locator('input[value=lecture]').check();await page.evaluate(rule=>{const style=document.createElement('style');style.id='generated-preset-negative-style';style.textContent='.tiptap [data-id="preset-linked"]{'+rule+'}';document.head.append(style);},rule);
+   await page.locator('[data-preset-preview]').click();await page.waitForFunction(()=>document.querySelector('[data-preset-render]').getAttribute('aria-busy')==='false');
+   record(name+' authored text remains rejected by real rendered validation',await page.locator('[data-preset-apply]').isDisabled()&&(await page.locator('[data-preset-status]').textContent()).includes(reason));
+   await page.evaluate(()=>document.querySelector('#generated-preset-negative-style').remove());await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});record(name+' rejection preserves exact original content',await projection()===baseline);await reload();
+  }
   for(const preset of ['lecture','project','journal']){
    await open();await dialog.locator('input[value='+preset+']').check();await checked(preset==='lecture');record(preset+' real preview leaves original words and content unchanged',await projection()===baseline);
    record(preset+' real checked document is visible and selectable',await page.locator('[data-preset-render]').evaluate(el=>el.textContent.trim()===''&&Boolean(el.querySelector('div')?.firstElementChild?.shadowRoot)&&getComputedStyle(el).userSelect==='text'));
    if(preset==='lecture'){await page.locator('[data-preset-apply]').focus();await page.keyboard.press('Enter');}else await page.locator('[data-preset-apply]').click();await dialog.waitFor({state:'hidden'});const applied=await projection();
    record(preset+' Apply preserves words, links and checked tasks',await editor.evaluate(el=>el.editor.state.doc.textContent)===words&&await editor.locator('a[href="https://example.invalid/preset"]').count()===1&&await editor.locator('[data-type=taskItem][data-checked=true]').count()===1);
+   record(preset+' task checkbox retains its accessible label',Boolean(await editor.locator('[data-type=taskItem] input').getAttribute('aria-label')));
    await page.keyboard.press('Control+z');record(preset+' Apply has one exact Undo',await projection()===baseline&&await editor.innerHTML()===baselineHTML);
    await page.keyboard.press('Control+Shift+z');record(preset+' Apply has one exact Redo',await projection()===applied);await page.keyboard.press('Control+z');
   }

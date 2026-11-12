@@ -34,6 +34,19 @@ function projectionCheck(editor:Editor,candidate:NotedDocumentV2,noteId:string) 
     node.children?.forEach(check);
   };check(candidate.layout);
 }
+/** Measure authored text, not a node view's assistive labels or editing controls. */
+export function* authoredTextRanges(editor:Editor){
+  const texts:{position:number;text:string}[]=[];
+  editor.state.doc.descendants((node,position)=>{if(node.isText&&node.text?.trim())texts.push({position,text:node.text});});
+  for(const {position,text} of texts){
+    const from=editor.view.domAtPos(position,1),to=editor.view.domAtPos(position+text.length,-1),range=editor.view.dom.ownerDocument.createRange();
+    range.setStart(from.node,from.offset);range.setEnd(to.node,to.offset);
+    if(range.toString()!==text)throw Error('The editor cannot faithfully render this authored text.');
+    const parent=range.startContainer.nodeType===3?range.startContainer.parentElement:range.startContainer;
+    if(!(parent instanceof HTMLElement))throw Error('Authored text has no measurable container.');
+    yield{range,parent,text};
+  }
+}
 function measure(editor:Editor,host:HTMLElement,root:ShadowRoot):number {
   const regions:Region[]=[],origin=editor.view.dom.getBoundingClientRect(),canvas={left:origin.left,top:origin.top,right:origin.left+100000,bottom:origin.top+100000};
   const canvasElement=document.createElement('canvas');canvasElement.width=canvasElement.height=1;
@@ -63,12 +76,9 @@ function measure(editor:Editor,host:HTMLElement,root:ShadowRoot):number {
       if(node.type.name==='localImage'||rgba(getComputedStyle(element).backgroundColor)[3]>0)add({box,element,kind:'surface',owner:node.attrs.id});
     }
   });
-  const walker=document.createTreeWalker(editor.view.dom,NodeFilter.SHOW_TEXT);
-  let text:Node|null,textBoxes=0;
-  while((text=walker.nextNode())){
-    if(!text.textContent?.trim())continue;
-    const parent=text.parentElement!;if(parent.closest('.component-move,.component-resize,.image-status'))continue;
-    const style=getComputedStyle(parent),range=document.createRange();range.selectNodeContents(text);
+  let textBoxes=0;
+  for(const {range,parent,text} of authoredTextRanges(editor)){
+    const style=getComputedStyle(parent);
     const boxes=[...range.getClientRects()].filter(box=>box.width>.1&&box.height>.1);
     if(!boxes.length||style.visibility!=='visible'||style.display==='none')throw new Error('The proposal hides authored text.');
     let opacity=1;
@@ -76,7 +86,7 @@ function measure(editor:Editor,host:HTMLElement,root:ShadowRoot):number {
     if(opacity<.99)throw new Error('The proposal makes authored text translucent.');
     const foreground=rgba(style.color),back=background(parent),color=blend(foreground,back);
     const size=parseFloat(style.fontSize),threshold=minimumTextContrast(size,Number(style.fontWeight)||400);
-    if(size<10||contrastRatio(hex(color),hex(back))<threshold)throw new Error(`Unreadable text contrast or size near “${text.textContent.trim().slice(0,50)}”. Use at least ${threshold}:1 contrast and 10 px text.`);
+    if(size<10||contrastRatio(hex(color),hex(back))<threshold)throw new Error(`Unreadable text contrast or size near "${text.trim().slice(0,50)}". Use at least ${threshold}:1 contrast and 10 px text.`);
     for(const box of boxes){
       if(outside(box,canvas))throw new Error('Authored text extends outside the reachable canvas.');
       for(let ancestor:Element|null=parent;ancestor&&ancestor!==editor.view.dom;ancestor=ancestor.parentElement){
