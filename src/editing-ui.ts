@@ -12,7 +12,7 @@ import { insertStartingTable, tableInsertionTarget } from './table-insert.ts';
 import { canClearTextFormatting, clearTextFormatting } from './text-formatting.ts';
 import { captureEditorSelection, restoreEditorSelection, type EditorSelectionSnapshot } from './editor-selection.ts';
 
-const button = (action: string, label: string, content: string, shortcut = '') => `<button type="button" data-edit="${action}" aria-label="${label}" title="${label}${shortcut ? ` (${shortcut})` : ''}">${content}</button>`;
+const button = (action: string, label: string, content: string, shortcut = '') => `<button type="button" data-edit="${action}" aria-label="${label}" title="${label}${shortcut ? ` (${shortcut})` : ''}"${action==='url'?' aria-haspopup="dialog" aria-controls="url-dialog"':''}>${content}</button>`;
 export const editingMarkup = `
 <div class="formatbar" role="toolbar" aria-label="Formatting">
  <div class="format-row">
@@ -48,7 +48,7 @@ export const editingMarkup = `
  <div><input id="find-query" aria-label="Find in note" placeholder="Find in this note" /><label><input type="checkbox" id="find-case" /> Match case</label><button id="find-prev" aria-label="Previous match">↑</button><button id="find-next" aria-label="Next match">↓</button><span id="find-count" role="status" aria-live="polite"></span><button id="find-close" aria-label="Close find">×</button></div>
  <div><input id="replace-text" aria-label="Replacement text" placeholder="Replace with" /><button id="replace-one">Replace</button><button id="replace-all">Replace all</button></div>
 </section>
-<dialog id="url-dialog"><form id="url-form"><span class="eyebrow">LINK TO A WEB PAGE</span><h2>Add or edit link</h2><label>URL<input id="url-value" type="url" required placeholder="https://example.com" /></label><label id="url-label-row">Link text<input id="url-label" placeholder="Use URL as text" /></label><p class="dialog-description">Links are stored locally. Click a web link to open it in your browser; no linked content is fetched until you follow it.</p><div class="dialog-actions"><button type="button" id="url-cancel">Cancel</button><button type="submit" class="primary">Apply link</button></div></form></dialog>
+<dialog id="url-dialog" class="authoring-dialog" aria-labelledby="url-dialog-title"><form id="url-form"><header><h2 id="url-dialog-title">Add or edit link</h2><button type="button" id="url-cancel">Cancel</button></header><div class="authoring-dialog-body" role="region" aria-label="Web link options" tabindex="0"><label>URL<input id="url-value" type="url" required maxlength="2048" placeholder="https://example.com" aria-describedby="url-help" /></label><label id="url-label-row">Link text<input id="url-label" placeholder="Use URL as text" /></label><p class="dialog-description" id="url-help">Links are stored locally. Click a web link to open it in your browser; no linked content is fetched until you follow it.</p></div><footer><button type="submit">Apply link</button></footer></form></dialog>
 ${textColorMarkup}${typographyMarkup}${tableInsertMarkup}`;
 
 type Options = { getEditor: () => Editor | null; getSchema: () => SchemaId; error: (message: unknown) => void };

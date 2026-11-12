@@ -146,6 +146,12 @@ async page=>{
    profile.tableActions=await pinnedActions(tableDialog);record(mode+' '+width+' '+height+' table actions stay visible with local keyboard scrolling',actionsPass(profile.tableActions));
    await page.screenshot({path:screenshotRoot+'/custom-table-'+mode+'-'+width+'-'+height+(large?'-large':'')+'.png'});
    await page.keyboard.press('Escape');await tableDialog.waitFor({state:'hidden'});
+   await page.locator('[data-edit=url]').click();const urlDialog=page.getByRole('dialog',{name:'Add or edit link',exact:true});await urlDialog.waitFor({state:'visible'});
+   record(mode+' '+width+' '+height+' named web-link dialog fits and keeps 44px controls',await urlDialog.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight+.5&&[...el.querySelectorAll('input,button')].filter(e=>e.getClientRects().length).every(e=>e.getBoundingClientRect().height>=44)&&document.documentElement.scrollWidth<=innerWidth+1;}));
+   record(mode+' '+width+' '+height+' web-link dialog interface text meets AA',await interfaceContrast(urlDialog)>=4.5);
+   profile.urlActions=await pinnedActions(urlDialog);record(mode+' '+width+' '+height+' web-link actions stay visible with local keyboard scrolling',actionsPass(profile.urlActions));
+   await page.screenshot({path:screenshotRoot+'/web-link-'+mode+'-'+width+'-'+height+(large?'-large':'')+'.png'});
+   await page.keyboard.press('Escape');await urlDialog.waitFor({state:'hidden'});
   }
  }
  await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize({width:1400,height:900});

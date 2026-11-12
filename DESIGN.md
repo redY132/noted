@@ -240,6 +240,15 @@ columns and an offscreen screen-reader label escaped its scroll boundary.
 Prevent column wrapping and make the bar the label's positioning owner; keep
 row wrapping, accessible names and real controls rather than clipping content.
 
+## Web-link dialog consistency
+
+The existing web-link dialog has no accessible name and its Apply button falls
+below its short-window viewport. Give it the same named options region and
+visible Cancel/Apply layout as the other authoring dialogs, tied to its heading.
+Keep URL validation, selected-cell targets, current typing style, cancellation,
+Undo and external-link behavior unchanged. Use the existing neutral controls
+and type; remove the redundant uppercase label. No network action is added.
+
 # Workspace recovery refinement
 
 Preserve the existing local Create → Inspect → Restore as a new workspace flow and separate-copy opening. Prevent late default paths from replacing a chosen path, disable operations during initial setup, release the form for manual paths if defaults fail, and invalidate inspection after every restore attempt. Ignore UI continuations after disposal without claiming to cancel a native copy already underway. Make the named Workspace dialog's Close stay reachable while scrolling; use existing plain controls, text-relative sizes, 44px targets, visible focus and 3:1 field boundaries. Check asynchronous failure/disposal with fake APIs, then actual Create/Inspect/Restore in guarded native fixtures and responsive themes/200% text. No changes to archive format, source workspaces, imported data, permissions or AI. ENERGY 1, RHYTHM 2, MOTION 2; no new assets or decorative sections.

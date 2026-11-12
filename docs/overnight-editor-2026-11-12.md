@@ -438,3 +438,28 @@ validation and Apply stay within the dialog while the document's own scroll
 position remains unchanged. Browser screenshots were inspected at short and
 large-text sizes. The final workflow also exercises each real Cancel button,
 native color-input events, keyboard Enter submission and Escape closing.
+
+The completed authoring-actions checkpoint is
+`5def74c03e3bf09f685169c26b3fff06a000fc4f`. It passed all 368 frontend tests
+and matching native checks: 81 explorer, ten cached proposals, 170 writing over
+twelve profiles, 58 reading and 26 formatting-selection checks. Archive
+`Noted-alpha-20261112-041920-5def74c.zip` verified all 36 payloads with SHA-256
+`195c6d569a8d8d3d575444a34fae0b3d712b12c3b98f59022db66d7efdced2fc`.
+The owned fixture app closed. Native color input events are tested; the OS
+picker popup itself remains outside the supported automation route.
+
+The same rendered review found the older web-link dialog had no accessible
+name and Apply at y=363..396 outside its y=17..343 viewport at 800x360.
+It now uses a heading-bound accessible name and the same visible-action layout
+and named options region. The redundant uppercase label is removed; URL
+validation, selected-cell scope, typing-style inheritance and cancellation are
+preserved. A separate generated long-note probe measured zero reading drift for
+both the old Cancel and Escape paths, so no cancellation behavior change was
+made or claimed. The web-link dialog joins the twelve responsive/theme/text-size
+profiles, with every field reached by Tab and no external links followed.
+
+Web-link preflight passes all 368 frontend tests, strict typecheck and production
+build. The maintained browser workflow passes 206 writing checks across twelve
+profiles, including its accessible dialog name, interface AA contrast, visible
+actions, local keyboard scrolling and no document scroll changes. The short
+geometry probe now places Apply at y=283..327 inside y=12..348.
