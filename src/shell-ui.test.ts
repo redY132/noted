@@ -17,7 +17,7 @@ test('one navigation control owns folders and notes without recreating note cont
  assert.equal(document.querySelector<HTMLElement>('#formatting-tools')!.hidden,true);assert.equal(document.querySelector('#connections-toggle'),null);assert.equal(document.querySelector('[data-panel-choice=connections]'),null);
  h.ui.setPanel('navigation',false);assert.equal(h.ui.isOpen('notes'),false);h.ui.setPanel('notes',true);assert.equal(h.ui.isOpen('navigation'),true);h.ui.setPanel('formatting',true);
  assert.equal(document.querySelector('#editor'),editor);assert.equal(editor!.textContent,'Original words');
- assert.deepEqual(readLayout(),h.ui.getPanels());assert.equal(document.querySelector('[data-panel-toggle="formatting"]')!.getAttribute('aria-controls'),'formatting-tools');
+ assert.deepEqual(readLayout(),h.ui.getPanels());assert.equal(document.querySelector('#toolbox-toggle')!.getAttribute('aria-controls'),'toolbox-dialog');
  h.appearance.destroy();h.dom.window.close();
 });
 test('focus mode restores the normal layout and does not overwrite persisted panel choices',()=>{
@@ -70,8 +70,8 @@ test('legacy layout preferences preserve unrelated panels and discard obsolete c
  h.ui.setPanel('details',true);const saved=JSON.parse(localStorage.getItem(layoutKey)!);assert.equal(saved.version,3);assert.equal('connections' in saved.panels,false);
  h.appearance.destroy();h.dom.window.close();
 });
-test('formatting toggle preserves mouse selection and exiting popovers become inert during motion',()=>{
- const h=setup(),button=document.querySelector<HTMLElement>('[data-panel-toggle=formatting]')!;
+test('tools toggle preserves mouse selection and exiting popovers become inert during motion',()=>{
+ const h=setup(),button=document.querySelector<HTMLElement>('#toolbox-toggle')!;
  const mouse=new window.MouseEvent('mousedown',{bubbles:true,cancelable:true});button.dispatchEvent(mouse);assert.equal(mouse.defaultPrevented,true);
  document.querySelector<HTMLElement>('#appearance-toggle')!.click();assert.equal(document.querySelector<HTMLElement>('#appearance-popover')!.inert,false);
  document.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));

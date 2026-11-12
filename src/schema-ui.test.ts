@@ -67,6 +67,17 @@ test('schema UI rejects stale previews and automatic mode without selected rules
     s.ui.close(); assert.equal(s.$<HTMLDialogElement>('dialog').open, false);
   } finally { s.destroy(); }
 });
+test('choosing schemas renders a generated example without touching the note, its guide, selection or history',()=>{
+ const s=setup();try{
+  const before=s.editor.getJSON(),selection=s.editor.state.selection.toJSON();s.ui.open();
+  const picker=s.$<HTMLSelectElement>('[data-schema-version]');picker.value='test@1';picker.dispatchEvent(new dom.window.Event('change'));
+  assert.match(s.$('[data-schema-example]').textContent!,/Sample body text/);
+  assert.equal(s.$('[data-schema-example] .tiptap p').getAttribute('style')!.includes('18px'),true);
+  assert.deepEqual(s.editor.getJSON(),before);assert.deepEqual(s.editor.state.selection.toJSON(),selection);assert.equal(s.editor.can().undo(),false);
+  const previous=s.$('[data-schema-example] .tiptap');picker.value='compact@1';picker.dispatchEvent(new dom.window.Event('change'));
+  assert.equal(previous.isConnected,false);s.ui.close();assert.equal(s.$('[data-schema-example]').childElementCount,0);
+ }finally{s.destroy();}
+});
 
 test('browser schema library persists exact versions separately from note content', async () => {
   const data = new Map<string, string>();

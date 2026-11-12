@@ -15,9 +15,9 @@ Object.defineProperties(globalThis, {
   cancelAnimationFrame: { value: dom.window.cancelAnimationFrame.bind(dom.window), configurable: true },
 });
 const paragraph = (text: string): JSONContent => ({ type: 'paragraph', attrs: { id: text }, content: [{ type: 'text', text }] });
-function make(content: JSONContent[], resolveAsset?: (assetId: string) => Promise<string>) {
+function make(content: JSONContent[], resolveAsset?: (assetId: string) => Promise<string>, attrs?:JSONContent['attrs']) {
   const element = document.createElement('div'); document.body.append(element);
-  return new Editor({ element, content: { type: 'doc', content }, extensions: createEditorExtensions(() => 'default', { resolveAsset }) });
+  return new Editor({ element, content: { type: 'doc', content, ...(attrs?{attrs}:{}) }, extensions: createEditorExtensions(() => 'default', { resolveAsset }) });
 }
 
 test('resizing the note surface updates flow bounds without changing content or history', async () => {
@@ -307,6 +307,28 @@ test('free dragging previews coordinates, commits once, supports keyboard and ca
     window.dispatchEvent(new dom.window.MouseEvent('pointercancel'));
     assert.equal(panel.style.left, '50px'); assert.equal(editor.state.doc.firstChild!.attrs.x, 50);
   } finally { editor.destroy(); }
+});
+test('a freshly inserted flow panel moves on its first gesture and cancels or undoes to flow', () => {
+  const editor=make([paragraph('Keep original')]);
+  try {
+    editor.commands.setTextSelection(2); assert.equal(insertPanel(editor),true);
+    assert.ok(editor.state.doc.attrs.readingOrder.includes(selectedComponent(editor)!.node.firstChild!.attrs.id),'new panel content joins logical order in the insertion transaction');
+    const before=editor.getJSON(),panel=editor.view.dom.querySelector<HTMLElement>('.note-panel')!;
+    const handle=panel.querySelector<HTMLButtonElement>('.component-move')!;
+    const down=()=>handle.dispatchEvent(new dom.window.MouseEvent('pointerdown',{clientX:100,clientY:100,button:0,bubbles:true}));
+    const move=()=>window.dispatchEvent(new dom.window.MouseEvent('pointermove',{clientX:180,clientY:160}));
+    down();move();assert.deepEqual(editor.getJSON(),before);assert.equal(panel.dataset.placement,'free');
+    window.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Escape'}));
+    assert.equal(panel.dataset.placement,'flow');assert.deepEqual(editor.getJSON(),before);
+    down();move();window.dispatchEvent(new dom.window.MouseEvent('pointerup',{clientX:180,clientY:160}));
+    assert.equal(selectedComponent(editor)!.node.attrs.placement,'free');assert.equal(selectedComponent(editor)!.node.attrs.x,80);
+    const saved=editor.getJSON(),reopened=make(saved.content!,undefined,saved.attrs);try{assert.deepEqual(reopened.getJSON(),saved);}finally{reopened.destroy();}
+    editor.commands.undo();assert.deepEqual(editor.getJSON(),before);
+    handle.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+    assert.equal(selectedComponent(editor)!.node.attrs.placement,'free');assert.equal(selectedComponent(editor)!.node.attrs.x,10);
+    handle.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}));assert.deepEqual(editor.getJSON(),before);
+    editor.commands.undo();assert.equal(editor.state.doc.textContent,'Keep original');assert.equal(editor.getJSON().content!.some(n=>n.type==='notePanel'),false);
+  }finally{editor.destroy();}
 });
 
 test('component placement, motion and image-link properties reject malformed programmatic values', () => {

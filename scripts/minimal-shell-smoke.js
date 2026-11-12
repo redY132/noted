@@ -27,11 +27,11 @@ async page => {
   await content.fill('Words and formatting stay intact.');
   await content.press('Control+a');
   await page.evaluate(() => { window.__shellEditor = document.querySelector('#editor .tiptap'); });
-  await page.locator('[data-panel-toggle="formatting"]').click();
+  await page.locator('#view-toggle').click();await page.locator('[data-panel-choice=formatting]').check();await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Bold',exact:true}).click();
   assert(await content.locator('strong').innerText() === 'Words and formatting stay intact.', 'Opening formatting lost selection');
   await page.getByRole('combobox',{name:'Text color',exact:true}).selectOption('#275c98');
-  await page.locator('[data-panel-toggle="formatting"]').click();
+  await page.locator('#view-toggle').click();await page.locator('[data-panel-choice=formatting]').uncheck();await page.keyboard.press('Escape');
   await content.press('Control+f');
   assert(await visible('#find-panel') && !await visible('#formatting-tools'), 'Find expanded formatting or stayed hidden');
   await page.locator('#find-query').fill('formatting');

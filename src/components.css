@@ -40,6 +40,10 @@
 .note-component:hover > .component-resize, .note-component:focus-within > .component-resize, .note-component.ProseMirror-selectednode > .component-resize { opacity: 1; }
 .component-move { position: absolute; top: 0; left: 0; display: none; border: 0; border-radius: 5px 0 5px 0; background: #dce6d0; color: #45603a; font: 18px/1 sans-serif; width: 26px; height: 24px; cursor: grab; touch-action: none; opacity: .65; }
 .note-component[data-placement="free"] > .component-move { display: block; }
+.note-panel > .component-move { display: block; top: -12px; left: 8px; width: 32px; height: 24px; opacity: 0; }
+.note-panel:hover > .component-move, .note-panel:focus-within > .component-move, .note-panel.ProseMirror-selectednode > .component-move { opacity: 1; }
+.component-move:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+.tiptap[contenteditable="false"] :is(.component-move,.component-resize) { display: none; }
 .component-move:hover, .component-move:focus-visible { opacity: 1; }
 .component-move:active { cursor: grabbing; }
 .image-link { display: block; }

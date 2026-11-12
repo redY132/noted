@@ -1,5 +1,22 @@
 # Navigation direction
 
+## Writing hotbar and tool discovery
+
+Antislop active: during (session override). Reading this as Noted's writing
+workspace for people who need frequent editing nearby and occasional tools
+discoverable. Preserve the neutral shell and continuous explorer; ENERGY 1 /
+RHYTHM 2 / MOTION 2. One shallow hotbar reserves writing space. Familiar editing
+glyphs/semantic line icons name real operations; hover and focus reveal labels,
+while touch retains readable pinned names. No decorative icon library or asset.
+Local search groups controls by task/frequency; advanced mechanisms live under
+clear tool/settings names, with purpose text rather than unexplained buttons.
+Customization uses explicit pin and Move earlier/later controls so pointer and
+keyboard users share one ordering model. Keep destructive actions deliberate.
+Generated schema examples explain a rule set without reading or editing a
+personal example note. Clamp graph camera reachability, not authored graph data.
+Dragging a text panel must work on its first gesture and remain undoable and
+cancelable. Motion supports feedback without delaying edits or reduced motion.
+
 ## Preset review reliability, November 12 continuation
 
 Keep the three existing preset choices and the real inert rendered preview.

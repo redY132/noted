@@ -98,7 +98,7 @@ async page => {
         result.switches++;
         if(options.navigationSoak && result.switches%8===0){
           await open(text);const writer=document.querySelector('#editor .tiptap'),before=JSON.stringify(writer.editor.getJSON());
-          for(const selector of ['[data-panel-toggle=navigation]','[data-panel-toggle=formatting]']){const b=document.querySelector(selector);b.click();b.click();}
+          for(const selector of ['[data-panel-toggle=navigation]','[data-panel-choice=formatting]']){const b=document.querySelector(selector);b.click();b.click();}
           document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true}));
           const q=document.querySelector('#find-query');q.value='observation';q.dispatchEvent(new Event('input',{bubbles:true}));await sleep(200);
           document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true}));

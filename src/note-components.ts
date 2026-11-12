@@ -5,6 +5,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { attachComponentMotion, attachImagePlayback } from './component-motion.ts';
 import { normalizeNoteLink } from './note-links.ts';
 import { retainLogicalOrder } from './document-editor.ts';
+import { documentFromEditor } from './document-model.ts';
 
 export const MIN_COMPONENT_WIDTH = 160;
 export const MAX_COMPONENT_WIDTH = 1200;
@@ -150,9 +151,11 @@ export function insertPanel(editor: Editor): boolean {
   const position = resolved.depth ? resolved.after(1) : editor.state.selection.to;
   const free = selected?.node.attrs.placement === 'free';
   const attrs = free ? { placement: 'free', x: Math.min(MAX_COMPONENT_POSITION, selected.node.attrs.x + 40), y: Math.min(MAX_COMPONENT_POSITION, selected.node.attrs.y + 40), z: Math.min(MAX_COMPONENT_LAYER, selected.node.attrs.z + 1) } : {};
-  const panel = editor.state.schema.nodes.notePanel.createAndFill(attrs);
+  const body = editor.state.schema.nodes.paragraph.createAndFill({id:crypto.randomUUID()});
+  const panel = editor.state.schema.nodes.notePanel.createAndFill({...attrs,id:crypto.randomUUID()},body);
   if (!panel) return false;
   const tr = closeHistory(editor.state.tr).insert(position, panel);
+  tr.setDocAttribute('readingOrder',documentFromEditor(tr.doc.toJSON(),'editor').readingOrder);
   tr.setSelection(TextSelection.near(tr.doc.resolve(position + 2)));
   editor.view.dispatch(tr); return true;
 }
@@ -245,25 +248,40 @@ export function moveHandle(editor: Editor, dom: HTMLElement, getPos: () => numbe
   handle.type = 'button'; handle.className = 'component-move'; handle.contentEditable = 'false'; handle.textContent = '✥';
   handle.setAttribute('aria-label', 'Move freely'); handle.title = 'Drag to position; arrow keys move 10 px (Alt: 1 px)';
   let cleanup: (() => void) | undefined;
+  const movable = () => getNode().attrs.placement === 'free' || getNode().type.name === 'notePanel';
+  const coordinates = () => {
+    const node = getNode();
+    if (node.attrs.placement === 'free') return { x: node.attrs.x as number, y: node.attrs.y as number };
+    const rect = dom.getBoundingClientRect(), root = dom.parentElement!.getBoundingClientRect();
+    return { x: Math.max(0, Math.round(rect.left - root.left)), y: Math.max(0, Math.round(rect.top - root.top)) };
+  };
   handle.addEventListener('keydown', event => {
+    if(editor.isEditable&&!event.isComposing&&(event.ctrlKey||event.metaKey)&&!event.altKey&&['z','y'].includes(event.key.toLowerCase())){
+      event.preventDefault();event.stopPropagation();if(event.key.toLowerCase()==='y'||event.shiftKey)editor.commands.redo();else editor.commands.undo();changed();return;
+    }
     const directions: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    if (!directions[event.key] || !editor.isEditable || getNode().attrs.placement !== 'free') return;
+    if (!directions[event.key] || !editor.isEditable || !movable()) return;
     const position = getPos(); if (position === undefined) return;
     event.preventDefault(); event.stopPropagation();
     editor.commands.setNodeSelection(position);
     const [dx, dy] = directions[event.key]; const step = event.altKey ? 1 : 10;
-    updateComponent(editor, { x: Math.max(0, Math.min(MAX_COMPONENT_POSITION, getNode().attrs.x + dx * step)), y: Math.max(0, Math.min(MAX_COMPONENT_POSITION, getNode().attrs.y + dy * step)) });
+    const initial = coordinates();
+    updateComponent(editor, { placement: 'free', x: Math.max(0, Math.min(MAX_COMPONENT_POSITION, initial.x + dx * step)), y: Math.max(0, Math.min(MAX_COMPONENT_POSITION, initial.y + dy * step)) });
   });
   handle.addEventListener('pointerdown', event => {
-    if (!editor.isEditable || event.button !== 0 || getNode().attrs.placement !== 'free') return;
+    if (!editor.isEditable || event.button !== 0 || !movable()) return;
     event.preventDefault(); event.stopPropagation(); cleanup?.();
     const position = getPos(); if (position === undefined) return;
     editor.commands.setNodeSelection(position);
     const scroll = dom.closest<HTMLElement>('.document-scroll');
     const initialScroll = { x: scroll?.scrollLeft ?? 0, y: scroll?.scrollTop ?? 0 };
-    const initial = { x: getNode().attrs.x as number, y: getNode().attrs.y as number, px: event.clientX, py: event.clientY };
-    let x = initial.x, y = initial.y;
+    const initialNode = getNode(), pointerId = event.pointerId;
+    const initial = { ...coordinates(), px: event.clientX, py: event.clientY };
+    let x = initial.x, y = initial.y, moved = false;
     const move = (event: PointerEvent) => {
+      if (event.pointerId !== pointerId) return;
+      if (!moved && Math.hypot(event.clientX-initial.px,event.clientY-initial.py)<3) return;
+      moved = true;
       if (scroll) {
         const bounds = scroll.getBoundingClientRect();
         if (event.clientY > bounds.bottom - 24) scroll.scrollTop += 16;
@@ -273,18 +291,21 @@ export function moveHandle(editor: Editor, dom: HTMLElement, getPos: () => numbe
       }
       x = Math.max(0, Math.min(MAX_COMPONENT_POSITION, Math.round(initial.x + event.clientX - initial.px + (scroll?.scrollLeft ?? 0) - initialScroll.x)));
       y = Math.max(0, Math.min(MAX_COMPONENT_POSITION, Math.round(initial.y + event.clientY - initial.py + (scroll?.scrollTop ?? 0) - initialScroll.y)));
-      dom.style.left = `${x}px`; dom.style.top = `${y}px`; changed();
+      dom.dataset.placement = 'free'; dom.style.left = `${x}px`; dom.style.top = `${y}px`; changed();
     };
-    const finish = (event: PointerEvent) => {
+    const finish = (event: Event) => {
+      if (event instanceof window.MouseEvent && (event as PointerEvent).pointerId !== pointerId) return;
       cleanup?.();
       const pos = getPos();
-      if (event.type === 'pointerup' && !editor.isDestroyed && editor.isEditable && pos !== undefined) {
+      if (moved && event.type === 'pointerup' && !editor.isDestroyed && editor.isEditable && pos !== undefined) {
         const node = editor.state.doc.nodeAt(pos);
-        if (node?.type === getNode().type) editor.view.dispatch(closeHistory(editor.state.tr).setNodeMarkup(pos, undefined, { ...node.attrs, x, y }));
-      } else { applyLayout(dom, getNode()); changed(); }
+        if (node === initialNode) editor.view.dispatch(closeHistory(editor.state.tr).setNodeMarkup(pos, undefined, { ...node.attrs, placement: 'free', x, y }));
+      }
+      if (!editor.isDestroyed) { applyLayout(dom, getNode()); changed(); }
     };
-    cleanup = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', finish); window.removeEventListener('pointercancel', finish); cleanup = undefined; };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', finish); window.addEventListener('pointercancel', finish);
+    const escape = (event: KeyboardEvent) => { if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(event);} };
+    cleanup = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', finish); window.removeEventListener('pointercancel', finish); window.removeEventListener('blur', finish); window.removeEventListener('keydown', escape, true); cleanup = undefined; };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', finish); window.addEventListener('pointercancel', finish); window.addEventListener('blur', finish); window.addEventListener('keydown', escape, true);
   });
   dom.append(handle); return () => cleanup?.();
 }

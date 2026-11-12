@@ -70,6 +70,8 @@ import './writing-width.css';
 import './paragraph-typography.css';
 import './table-insert.css';
 import './authoring-dialog.css';
+import { initializeToolbox } from './toolbox-ui';
+import './toolbox.css';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const escape = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -144,6 +146,12 @@ async function refreshLibrary(){const page=await api.pageNotes('',undefined,0,80
 const library=initializeLibrary($('#library-ui-host'),{activityHost:$('#ai-activity-host'),schema:()=>schemaRegistry.get(editor?.state.doc.attrs.schemaReference??{id:session?.note.presentation.schemaId??'default',version:1}),note:()=>session?.note??null,editor:()=>editor,folders:()=>folders,flush,open:openNote,adopt:note=>{clearTimeout(saveTimer);captureCurrentVisit();showNote(note);noteHistory.record(note);historyUI?.sync();resetReadingPosition();$('#error-banner').hidden=true;},closed:()=>{clearTimeout(saveTimer);clearTimeout(countTimer);captureCurrentVisit();if(session)noteHistory.unavailable(session.note.id);editor?.destroy();editor=null;componentRuntime?.destroy();componentRuntime=null;releaseAssets();session=null;saveError=false;$('#note-pane').hidden=true;$('#empty-state').hidden=false;updateSaveState();historyUI?.sync();},restored:note=>{noteHistory.restored(note);historyUI?.sync();},refresh:refreshLibrary,error,proposal:(ops,settings)=>documentTools.openProposal(ops,settings)});
 $('#manage-folders').onclick=()=>library.open('folders');$('#open-trash').onclick=()=>library.open('trash');$('#open-review').onclick=()=>library.open('review');$('#open-agent').onclick=()=>library.open('agent');$('#recover-draft').onclick=()=>library.open('conflict');$('#open-presets').onclick=()=>presets.open();$('#open-ai-formatting').onclick=()=>library.open('ai');$('#trash-current').onclick=()=>library.trashCurrent();
 
+const trashConfirmation=document.createElement('dialog');trashConfirmation.className='authoring-dialog';trashConfirmation.id='trash-confirmation';trashConfirmation.setAttribute('aria-labelledby','trash-confirmation-title');
+trashConfirmation.innerHTML='<form method="dialog"><header><h2 id="trash-confirmation-title">Move note to Trash?</h2><button value="cancel">Cancel</button></header><div class="authoring-dialog-body"><p id="trash-confirmation-note"></p><p>The saved note and its assets remain recoverable from Tools → Trash. This does not permanently delete them.</p></div><footer><button type="button" id="confirm-trash-note">Move to Trash</button></footer></form>';document.body.append(trashConfirmation);
+let trashTarget:string|null=null;
+$('#trash-current').onclick=()=>{if(!session||navigating||document.querySelector('dialog[open]'))return;trashTarget=session.note.id;$('#trash-confirmation-note').textContent=session.note.title||'Untitled';trashConfirmation.showModal();trashConfirmation.querySelector<HTMLButtonElement>('[value=cancel]')!.focus();};
+$('#confirm-trash-note').onclick=()=>{const target=trashTarget;trashConfirmation.close();if(target&&session?.note.id===target&&!navigating)void library.trashCurrent();};
+trashConfirmation.addEventListener('close',()=>{trashTarget=null;});
 initializeBackupUI($('#workspace-backup-host'),{native:!browserPreview,api,flush,error});
 initializeMigrationUI($('#workspace-migration-host'),{native:!browserPreview,api,flush,error});
 const shell = initializeShell({appearance,getEditor:()=>editor,newNote:()=>void newNote(),quickOpen:()=>{if(!navigating)quickOpenUI?.show($('#view-toggle'));},workspace:()=>$<HTMLDialogElement>('#workspace-dialog').showModal(),closeTransient:()=>connectionsUI.close(),navigationChanged:open=>navigationUI?.setOpen(open)},initialLayout);
@@ -184,6 +192,7 @@ previousSaveUI = initializePreviousSave($('#previous-save-host'), {
   open: async id => { await openNote(id); return session?.note.id === id; }, focusEditor: () => editor?.view.focus(),
 });
 initializeHelp($('#help-host'), { menu: $('#view-popover'), focusEditor: () => editor?.view.focus() });
+initializeToolbox({setPanel:(panel,open)=>shell.setPanel(panel,open),beforeChange:writingPosition.capture,afterChange:writingPosition.restore});
 $('#customize-folder').onclick = () => library.open('folders', selectedFolder && selectedFolder !== 'all' ? selectedFolder : undefined);
 initializeSemanticControls({current:()=>session?.note.id??null,changed:()=>void connectionsUI.refresh(),error});
 let releaseAssets = () => {};
@@ -491,7 +500,7 @@ $('#editor').addEventListener('click', interceptEditorLink, { capture: true });
 $('#editor').addEventListener('auxclick', interceptEditorLink, { capture: true });
 
 $('#copy-block-link').onmousedown=e=>e.preventDefault();
-$('#copy-block-link').onclick=()=>{const id=editor&&currentBlockId(editor),note=session?.note;if(!id||!note||!noteLinkTarget(`noted://note/${note.id}#block=${id}`)){error('Place the caret in a saved block to copy its link.');return;}void flush().then(()=>navigator.clipboard.writeText(`noted://note/${note.id}#block=${id}`)).then(()=>{const button=$('#copy-block-link');button.textContent='Link copied';setTimeout(()=>button.textContent='Copy block link',1200);}).catch(error);};
+$('#copy-block-link').onclick=()=>{const id=editor&&currentBlockId(editor),note=session?.note;if(!id||!note||!noteLinkTarget(`noted://note/${note.id}#block=${id}`)){error('Place the caret in a saved block to copy its link.');return;}void flush().then(()=>navigator.clipboard.writeText(`noted://note/${note.id}#block=${id}`)).then(()=>{$('#hotbar-status').textContent='Block link copied.';}).catch(error);};
 $('#new-note').onclick = () => { void newNote(); };
 $('#empty-new').onclick = () => { void newNote(); };
 $('#daily-note').onclick = () => { void dailyNote().catch(error); };

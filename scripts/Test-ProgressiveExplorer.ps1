@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PlaywrightCLI,[switch]$WritingCustomization,[switch]$LargeWriting)
+param([Parameter(Mandatory=$true)][string]$PlaywrightCLI,[switch]$WritingCustomization,[switch]$LargeWriting,[switch]$Toolbox)
 $ErrorActionPreference='Stop'
 $notedRepo=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $notedNode=(Get-Command node -ErrorAction Stop).Source
@@ -99,6 +99,15 @@ try {
   if($presetExit -ne 0 -or -not $presetJSON){throw 'PRESET_GALLERY_CHECK_INCOMPLETE'}
   $presetChecked=$presetJSON|ConvertFrom-Json;if(-not $presetChecked.passed -or -not $presetChecked.native){throw 'PRESET_GALLERY_CHECK_FAILED'}
   $notedState.presetPassed=$true;$notedState.presetChecks=$presetChecked.checks.Count;$notedState.presetProfiles=$presetChecked.profiles.Count
+ }
+ if($Toolbox){
+  Push-Location -LiteralPath $notedRepo
+  try{$toolboxResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\toolbox-editor-smoke.js 2>&1;$toolboxExit=$LASTEXITCODE}finally{Pop-Location}
+  $toolboxLog=Join-Path $notedTrial 'toolbox-editor.log';$toolboxResult|Set-Content -LiteralPath $toolboxLog -Encoding utf8;$notedState.toolboxLog=$toolboxLog
+  $toolboxJSON=$toolboxResult|Where-Object {$_ -match '^\{"passed":'}|Select-Object -First 1
+  if($toolboxExit -ne 0 -or -not $toolboxJSON){$toolboxResult|Select-Object -First 12|Write-Output;throw 'TOOLBOX_EDITOR_CHECK_INCOMPLETE'}
+  $toolboxChecked=$toolboxJSON|ConvertFrom-Json;if(-not $toolboxChecked.passed -or -not $toolboxChecked.native){throw 'TOOLBOX_EDITOR_CHECK_FAILED'}
+  $notedState.toolboxPassed=$true;$notedState.toolboxChecks=$toolboxChecked.checks.Count;$notedState.toolboxProfiles=$toolboxChecked.profiles.Count
  }
  if($LargeWriting){
   Push-Location -LiteralPath $notedRepo

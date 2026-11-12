@@ -13,6 +13,20 @@ export function revealGraphPoint(camera:GraphCamera,point:GraphPoint):GraphCamer
   const x=point.x*camera.k+camera.x,y=point.y*camera.k+camera.y;
   return{...camera,x:camera.x+Math.max(95,Math.min(625,x))-x,y:camera.y+Math.max(42,Math.min(285,y))-y};
 }
+/** Keep an actual node reachable, even when a sparse graph spans the viewport. */
+export function constrainGraphCamera(camera:GraphCamera,nodes:GraphPoint[]):GraphCamera {
+  const finite=nodes.filter(n=>Number.isFinite(n.x)&&Number.isFinite(n.y));
+  if(!finite.length)return{x:0,y:0,k:1};
+  const safe=Number.isFinite(camera.x)&&Number.isFinite(camera.y)&&Number.isFinite(camera.k)&&camera.k>0?camera:fitGraphCamera(finite);
+  let nearest=finite[0],distance=Infinity;
+  for(const node of finite){
+    const x=node.x*safe.k+safe.x,y=node.y*safe.k+safe.y;
+    const d=Math.hypot(Math.max(95-x,0,x-625),Math.max(42-y,0,y-285));
+    if(d===0)return safe;
+    if(d<distance){distance=d;nearest=node;}
+  }
+  return revealGraphPoint(safe,nearest);
+}
 /** SVG uses xMidYMid meet, so pointer coordinates must account for letterboxing. */
 export function graphScreenPoint(x:number,y:number,rect:{left:number;top:number;width:number;height:number}):GraphPoint {
   const width=rect.width||720,height=rect.height||370,scale=Math.min(width/720,height/370);

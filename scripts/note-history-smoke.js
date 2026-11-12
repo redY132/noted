@@ -44,7 +44,7 @@ async page => {
   const rows = await page.locator('[data-history-list]').innerText(); record('history keeps repeated visits and labels the current note', rows.includes(fixture[2].title) && rows.includes('Current note'));
   await page.keyboard.press('Alt+ArrowLeft'); record('history shortcut cannot navigate behind a modal', await page.locator('#note-title').inputValue() === fixture[2].title);
   await page.keyboard.press('Escape'); record('one Escape removes history from the accessibility tree', await page.locator('.note-history-dialog').evaluate(el => !el.open && el.inert));
-  await open(fixture[1]); await page.locator('#trash-current').click(); await page.locator(`[data-restore="${fixture[1].id}"]`).waitFor(); await page.keyboard.press('Escape');
+  await open(fixture[1]); await page.locator('#trash-current').click(); await page.locator('#confirm-trash-note').click(); await page.locator(`[data-restore="${fixture[1].id}"]`).waitFor(); await page.keyboard.press('Escape');
   record('moving the current note to Trash leaves no editable deleted note', await page.locator('#note-pane').isHidden());
   await history(); record('trashed history entries remain visible and unavailable', (await page.locator('[data-history-list]').innerText()).includes('In Trash'));
   await page.keyboard.press('Escape'); await page.keyboard.press('Alt+ArrowLeft'); await current(fixture[2].id);

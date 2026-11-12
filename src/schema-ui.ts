@@ -1,5 +1,6 @@
 import {applyEditorProjection} from './document-editor.ts';
 import {documentFromEditor} from './document-model.ts';
+import {renderSchemaExample} from './schema-example.ts';
 import type { JSONContent } from '@tiptap/core';
 import type {Note} from './model.ts';
 import type { Editor } from '@tiptap/core';
@@ -11,6 +12,7 @@ export const schemaEditorMarkup = `<button type="button" data-schema-open aria-h
  <form method="dialog"><div class="schema-editor-heading"><strong>Note schemas</strong><button type="submit" aria-label="Close schema editor">×</button></div></form>
  <p>Choose a saved version for this note. Suggestions preserve explicit formatting; automatic rules are optional.</p>
  <div class="schema-fields"><label>Saved version<select data-schema-version aria-label="Saved schema version"></select></label><button type="button" data-schema-pin>Use this version</button><button type="button" data-schema-new>New schema</button></div>
+ <section class="schema-example"><h3>Example document</h3><p>Generated sample text, using this definition’s formal rules. Choosing a version here does not change your note. Whole-document guidance is descriptive and is not shown in this sample.</p><div data-schema-example role="region" aria-label="Schema example document" tabindex="0"></div></section>
  <div class="schema-fields"><label>Name<input data-schema-name maxlength="100" /></label><label>Rule<select data-schema-target aria-label="Schema rule">${SCHEMA_TARGETS.map(target => `<option value="${target}">${target === 'body' ? 'Body text' : `Heading ${target.slice(-1)}`}</option>`).join('')}</select></label></div>
  <div class="schema-fields schema-style-fields">
   <label>Typeface<select data-style="fontFamily"><option value="">Inherit</option><option value="system">System sans serif</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
@@ -55,7 +57,8 @@ export function initializeSchemaUI(host: HTMLElement, options: Options) {
   const dialog = $<HTMLDialogElement>('dialog'), picker = $<HTMLSelectElement>('[data-schema-version]');
   let draft = structuredClone(BUILTIN_SCHEMAS[0]), target: SchemaTarget = 'body';
   let sourceDirty = false, preview: { doc: PMNode; editor: Editor; schema: DocumentSchema; policy: SchemaPolicy;content:JSONContent;count:number } | null = null;
-  let previewEpoch=0;
+  let previewEpoch=0,disposeExample:(()=>void)|undefined;
+  function example(){disposeExample?.();disposeExample=undefined;if(dialog.open)disposeExample=renderSchemaExample($('[data-schema-example]'),draft);}
   let boundEditor: Editor | null = null;
   const status = (message: string) => { $('[data-schema-status]').textContent = message; };
   const run = (fn: () => void | Promise<void>) => Promise.resolve().then(fn).catch(options.error);
@@ -65,7 +68,7 @@ export function initializeSchemaUI(host: HTMLElement, options: Options) {
     ? editor.state.doc.attrs.schemaPolicy : { mode: 'suggest', enabledRules: [] };
   let renderedPreview:{dispose:()=>void}|void;
   function invalidatePreview() { renderedPreview?.dispose();renderedPreview=undefined; previewEpoch++;preview = null; $<HTMLButtonElement>('[data-schema-apply]').disabled = true; $('[data-schema-preview-content]').replaceChildren(); }
-  function writeSource() { $<HTMLTextAreaElement>('[data-schema-source]').value = JSON.stringify(draft, null, 2); sourceDirty = false; invalidatePreview(); }
+  function writeSource() { $<HTMLTextAreaElement>('[data-schema-source]').value = JSON.stringify(draft, null, 2); sourceDirty = false; invalidatePreview(); example(); }
   function readSource() {
     if (sourceDirty) { const value: unknown = JSON.parse($<HTMLTextAreaElement>('[data-schema-source]').value); validateDocumentSchema(value); draft = structuredClone(value); fillForm(); sourceDirty = false; }
     draft.name = $<HTMLInputElement>('[data-schema-name]').value.trim();
@@ -97,14 +100,14 @@ export function initializeSchemaUI(host: HTMLElement, options: Options) {
     for (const input of host.querySelectorAll<HTMLInputElement>('[data-enforce]')) input.checked = selectedPolicy.enabledRules.includes(input.dataset.enforce as SchemaStyleKey);
     const pinned = options.registry.get(ref);
     $('[data-schema-pin-label]').textContent = pinned ? `This note: ${pinned.name} v${pinned.version}` : `Unavailable schema: ${ref.id} v${ref.version}. Saved formatting is preserved.`;
-    status(''); dialog.showModal();
+    status(''); dialog.showModal();example();dialog.scrollTop=0;
   }
   function selectedPolicy(): SchemaPolicy {
     return { mode: $<HTMLInputElement>('[data-schema-auto]').checked ? 'automatic' : 'suggest', enabledRules: [...host.querySelectorAll<HTMLInputElement>('[data-enforce]:checked')].map(input => input.dataset.enforce as SchemaStyleKey) };
   }
   $('[data-schema-open]').addEventListener('mousedown', event => event.preventDefault());
   $('[data-schema-open]').addEventListener('click', () => run(show));
-  dialog.addEventListener('close', () => { invalidatePreview(); options.getEditor()?.view.focus(); });
+  dialog.addEventListener('close', () => { disposeExample?.();disposeExample=undefined;invalidatePreview(); options.getEditor()?.view.focus(); });
   picker.addEventListener('change', chooseDraft);
   $('[data-schema-target]').addEventListener('change', () => run(() => { if (sourceDirty) readSource(); target = $<HTMLSelectElement>('[data-schema-target]').value as SchemaTarget; fillForm(); }));
   $('[data-schema-name]').addEventListener('input', () => { draft.name = $<HTMLInputElement>('[data-schema-name]').value; writeSource(); });
@@ -168,6 +171,6 @@ export function initializeSchemaUI(host: HTMLElement, options: Options) {
     open: show,
     sync() { const editor = options.getEditor(); if (editor !== boundEditor) { boundEditor = editor; if (editor) bindSchemaRegistry(editor, options.registry); if (dialog.open) dialog.close(); } },
     close() { if (dialog.open) dialog.close(); },
-    destroy() { if (dialog.open) dialog.close(); host.replaceChildren(); },
+    destroy() { if (dialog.open) dialog.close();disposeExample?.();disposeExample=undefined;host.replaceChildren(); },
   };
 }
