@@ -709,3 +709,45 @@ The pre-existing production bundle-size warning remains open.
 At this checkpoint there is no demonstrated remaining defect in the completed
 writing flow that warrants another speculative feature or repeated soak. Keep a
 stable checkpoint and the existing privacy boundary for the morning handoff.
+
+## Reconnection recovery and next bounded pass, 16:10 UTC
+
+The resumed checkout is clean at `cf7c99f`. Contrary to the incomplete handoff,
+the saved final build/native reports record a completed run, not an uncertain
+export or build. Independently reverified the existing 36-payload archive and
+SHA-256 `6fa248b1445a95b853fcb196174c169cdc2ac75c5bd9b154e3f659d8484693a6`.
+The matching final native report confirms 426 passed checks and owned-app
+cleanup. No uncertain mutation or generation was repeated. The former report
+timer is no longer running, and the expired deadline is not reused.
+
+The next concrete source finding is in Note presets: closing while flush is
+pending still starts rendering; superseded render attempts share one host and
+can overwrite a newer preview; stale completions surface irrelevant errors.
+Apply also ignores the false return from a newly read-only editor. Scope the
+continuation to this existing customization workflow: own and invalidate each
+preview, suppress duplicate work, preserve error/retry and original content,
+and keep the named dialog's actions reachable while options/preview scroll.
+Use real-editor deferred-controller regressions, then actual preset
+Preview/Cancel/Apply/Undo/Redo/save/reopen and responsive keyboard checks in a
+new guarded native fixture. Keep all prior assertions and privacy boundaries.
+Remote push remains denied and has not been retried.
+
+Preset controller evidence: six of seven new real-editor tests failed before
+the behavioral fix (`output/resume-presets-before.log`), including close during
+flush, duplicate work, stale host replacement, success-status invalidation,
+read-only Apply and late errors. All seven passed after the fix; three further
+tests cover note switching while saving, edits during render and successful
+retry. The controller now captures the starting note and preset, gives each
+render an isolated host, drops superseded continuations silently and checks
+editability/content/view again before accepting or applying a result. Closing
+does not claim to abort a native save or an already-running renderer; its late
+result is disposed rather than accepted. No live renderer behavior or geometry
+is inferred from jsdom. Matching native checks remain pending.
+
+Preset preflight passes all 386 frontend tests, TypeScript and production build,
+all ten deferred real-editor controller tests, JS/PowerShell syntax checks and
+all 20 curated portable fixtures. The matching Windows gate now includes all
+three real rendered presets, exact Undo/Redo, native persistence, immediate
+Close, stale viewport rejection and ten Light/Dark/viewport/text-size profiles.
+No expired deadline is used by the new owned checkpoint helper. This checkpoint
+is local; no remote push was attempted.

@@ -1,0 +1,11 @@
+.presets-dialog.document-tool-dialog { width:min(46rem,calc(100vw - 24px)); max-height:calc(100dvh - 24px); font:.875rem/1.5 system-ui,sans-serif; overflow:hidden; }
+.presets-dialog.document-tool-dialog h2 { font:600 1.25rem/1.4 system-ui,sans-serif; }
+.presets-dialog :is(button,input,label,legend) { font:inherit; }
+.presets-dialog button { min-height:44px; }
+.presets-dialog.document-tool-dialog fieldset { border:0; padding:0; margin:0; min-width:0; }
+.presets-dialog .preset-card { font:inherit; min-width:0; }
+.presets-dialog .preset-card input { width:20px; height:20px; margin:0; flex-shrink:0; }
+.presets-dialog [data-preset-render] { min-width:0; overflow:auto; overscroll-behavior:contain; }
+.presets-dialog [data-preset-status] { overflow-wrap:anywhere; max-height:6lh; overflow:auto; }
+.presets-dialog [data-preset-status]:empty { display:none; }
+.presets-dialog :is([role=status],[data-preset-render]):focus-visible { outline:2px solid var(--accent-text); outline-offset:-2px; }

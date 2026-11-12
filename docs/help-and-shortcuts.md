@@ -1,5 +1,12 @@
 # Help and shortcuts
 
+**Note presets** keeps Close, Preview and Apply visible while its choices and
+checked document scroll. It saves your current draft before checking a preset,
+shows progress, and lets you close or choose another preset while that check is
+pending. Only the latest unchanged, editable note/view can accept a checked
+preview. Failed checks can be retried; closing never applies a preset. Apply is
+one Undo step and Redo restores it.
+
 **Text formatting > Table actions > Insert custom table** chooses starting
 rows/columns and an optional header row, with a cancelable empty-table preview.
 Both custom insertion and quick 3x3 insert after the chosen paragraph instead of

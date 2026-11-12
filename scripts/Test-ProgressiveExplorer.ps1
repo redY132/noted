@@ -92,6 +92,13 @@ try {
   if($selectionExit -ne 0 -or -not $selectionJSON){throw 'FORMAT_SELECTION_CHECK_INCOMPLETE'}
   $selectionChecked=$selectionJSON|ConvertFrom-Json;if(-not $selectionChecked.passed -or -not $selectionChecked.native){throw 'FORMAT_SELECTION_CHECK_FAILED'}
   $notedState.selectionPassed=$true;$notedState.selectionChecks=$selectionChecked.checks.Count;$notedState.selectionProfiles=$selectionChecked.profiles.Count
+  Push-Location -LiteralPath $notedRepo
+  try{$presetResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\preset-gallery-smoke.js 2>&1;$presetExit=$LASTEXITCODE}finally{Pop-Location}
+  $presetLog=Join-Path $notedTrial 'preset-gallery.log';$presetResult|Set-Content -LiteralPath $presetLog -Encoding utf8;$notedState.presetLog=$presetLog
+  $presetJSON=$presetResult|Where-Object {$_ -match '^\{"passed":'}|Select-Object -First 1
+  if($presetExit -ne 0 -or -not $presetJSON){throw 'PRESET_GALLERY_CHECK_INCOMPLETE'}
+  $presetChecked=$presetJSON|ConvertFrom-Json;if(-not $presetChecked.passed -or -not $presetChecked.native){throw 'PRESET_GALLERY_CHECK_FAILED'}
+  $notedState.presetPassed=$true;$notedState.presetChecks=$presetChecked.checks.Count;$notedState.presetProfiles=$presetChecked.profiles.Count
  }
  if($LargeWriting){
   Push-Location -LiteralPath $notedRepo

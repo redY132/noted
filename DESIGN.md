@@ -1,5 +1,19 @@
 # Navigation direction
 
+## Preset review reliability, November 12 continuation
+
+Keep the three existing preset choices and the real inert rendered preview.
+One named dialog uses the current authoring surface: Close and Preview/Apply
+remain visible while choices and the checked document scroll. Status names
+saving, checking, stale and failed states. Each attempt owns its preview host;
+closing or changing a choice invalidates only that attempt, so a late result
+cannot replace the current preview or report an irrelevant error. Suppress
+duplicate work, recheck editability before Apply, and retain one-step Undo.
+This serves dependable customization rather than adding another setting or
+navigation area. ENERGY 1 / RHYTHM 2 / MOTION 2; no new assets or animation.
+Use the real checked document instead of decorative miniature skeletons, keeping
+the three plain named choices compact enough for short and enlarged-text views.
+
 ## Overnight writing refinement, November 12
 
 Antislop active: during (session override). Reading this as a document editor
