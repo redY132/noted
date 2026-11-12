@@ -21,6 +21,11 @@ paper, with measured contrast labels. Apply changes the chosen text, or what you
 type next at the caret. Cancel keeps the note unchanged. Apply and Use default
 color participate in editor Undo/Redo; saved colors reopen with the note.
 
+**Clear text formatting** removes inline appearance from selected text while
+retaining web/note links, words, paragraph typography, indentation and structure.
+At the caret it clears the style for subsequent typing. Use **Unlink** to remove
+a destination deliberately; both actions preserve normal editor Undo.
+
 **Appearance > Writing width** chooses Full, Narrow, Comfortable or Wide on this
 device. A bounded column is centered and adapts to small windows. This reading
 preference does not rewrite note layout or history. Free-placement content stays

@@ -263,3 +263,32 @@ Reading-continuity preflight: all 352 frontend tests, strict typecheck,
 production frontend build and native-wrapper syntax checks pass. The browser
 reading gate passes all 45 checks. The production bundle still emits its
 existing large-chunk warning; no warning threshold was changed.
+
+## Verified reading checkpoint and link-preserving cleanup
+
+`b461531bb98222c8b2ced312bc5b07216a6152d1` passed its matching native
+gate: 81 explorer checks, ten cached-proposal checks, 87 writing checks and all
+45 reading checks across four profiles. Native passage drift was -0.20px in
+the 1280px profile and zero in the other three. The owned fixture app closed.
+Archive `Noted-alpha-20261112-031000-b461531.zip` has 36 verified payloads,
+SHA-256 `8efd16664335aa28b2dc61c677d35f3f3bf830b9be5140d864050c80d36c7e62`;
+GUI SHA-256 `c1241daa57226e903c17d498cfd6d22cf731e0455d742ae2d24aa1c17465877c`.
+
+The next concrete editor issue was reproduced on a new synthetic linked note:
+Clear text formatting removed its URL destination as well as bold. A regression
+with both a web link and a native note/block link failed with an empty link list.
+This contradicts the separate Unlink action and the product's link-preservation
+goal. Clear now targets only presentation marks, retaining destinations, words,
+block styles and structure. It handles disjoint table-cell selections and stored
+marks at the caret; no visual marks means the control is disabled. The command
+has a separate Undo boundary and keyboard activation returns to note content.
+Native verification of this refinement is pending.
+
+The Clear refinement passes all 356 frontend tests, strict typecheck and
+production build, plus 97 writing browser checks over eight profiles. Four new
+unit regressions cover links/full projection, caret/stored marks, prior typing
+and disjoint table cells. The table fixture was corrected to provide stable
+generated table/row/cell IDs before its Undo baseline; the exact comparison was
+not relaxed. The native/browser selection-state check waits for the actual
+selection-change event before testing Unlink availability, rather than assuming
+the asynchronous browser event has already reached the editor.

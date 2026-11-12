@@ -134,6 +134,30 @@ async page=>{
  record('narrow writing width preserves horizontal access to free-placement content',reachable);
  await page.locator('.document-scroll').evaluate(el=>el.scrollLeft=0);
  await page.locator('#appearance-toggle').click();await page.locator('#reset-appearance').click();await page.keyboard.press('Escape');
+ const clearId=await page.evaluate(async()=>{
+  const invoke=window.__TAURI_INTERNALS__?.invoke,api=invoke?null:(await import('/src/api.ts')).api,fixture=JSON.parse(localStorage.getItem('noted-sidebar-fixture'));
+  const note=invoke?await invoke('create_note',{title:'Synthetic link-preserving formatting',folderId:null}):await api.createNote('Synthetic link-preserving formatting',null);
+  note.content={type:'doc',content:[{type:'paragraph',attrs:{id:'clear-links',indent:2,schemaStyle:{fontSize:20}},content:[{type:'text',text:'Synthetic web link',marks:[{type:'bold'},{type:'textStyle',attrs:{color:'#13579b'}},{type:'link',attrs:{href:'https://example.invalid/synthetic'}}]},{type:'text',text:' and '},{type:'text',text:'Synthetic note link',marks:[{type:'italic'},{type:'link',attrs:{href:'noted://note/'+fixture.notes[0]}}]}]}]};
+  if(invoke)await invoke('save_note',{note,expectedRevision:note.revision});else await api.save(note,note.revision);
+  fixture.notes=[...fixture.notes.slice(0,107),note.id];localStorage.setItem('noted-sidebar-fixture',JSON.stringify(fixture));return note.id;
+ });
+ await page.reload();if(native)await page.evaluate(expected=>window.notedCachedFixture=expected,expected);
+ await page.waitForFunction(id=>document.querySelector('#header-connection-handle button')?.dataset.connectSource===id,clearId);
+ await editor.focus();await page.keyboard.press('Control+a');const beforeClear=await editor.innerHTML(),linkTargets=await editor.locator('a').evaluateAll(els=>els.map(el=>el.getAttribute('href')));
+ await page.locator('[data-edit=clear]').focus();await page.keyboard.press('Enter');const cleared=await editor.innerHTML();
+ record('keyboard Clear returns focus to note content',await editor.evaluate(el=>el===document.activeElement));
+ record('Clear text formatting preserves web and note destinations',JSON.stringify(await editor.locator('a').evaluateAll(els=>els.map(el=>el.getAttribute('href'))))===JSON.stringify(linkTargets)&&linkTargets.length===2);
+ record('Clear removes inline appearance while retaining block typography and indent',await editor.locator('strong,em,span[style*="color"]').count()===0&&await editor.locator('[data-indent="2"]').count()===1&&await editor.locator('[data-schema-style]').count()===1);
+ record('link-only text leaves Clear unavailable and Unlink explicit',await page.locator('[data-edit=clear]').isDisabled());
+ await editor.focus();await page.keyboard.press('Control+z');record('Clear has one exact Undo step',await editor.innerHTML()===beforeClear);
+ await page.keyboard.press('Control+Shift+z');record('Clear has one exact Redo step',await editor.innerHTML()===cleared);
+ await page.keyboard.press('Control+s');await page.waitForFunction(()=>document.querySelector('#save-state').textContent.includes('Saved on this device'));
+ await page.reload();if(native)await page.evaluate(expected=>window.notedCachedFixture=expected,expected);
+ await page.waitForFunction(id=>document.querySelector('#header-connection-handle button')?.dataset.connectSource===id,clearId);
+ record('link-preserving Clear persists after save and reopen',JSON.stringify(await editor.locator('a').evaluateAll(els=>els.map(el=>el.getAttribute('href'))))===JSON.stringify(linkTargets)&&await editor.innerHTML()===cleared);
+ await editor.focus();await page.keyboard.press('Control+Home');await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>!document.querySelector('[data-edit=unlink]').disabled);record('Unlink remains available at the retained link',await page.locator('[data-edit=unlink]').isEnabled());
+ await page.locator('[data-edit=unlink]').click();record('explicit Unlink removes only the chosen destination',await editor.locator('a').count()===1);
+ await editor.focus();await page.keyboard.press('Control+z');record('Unlink Undo restores the original destinations',await editor.innerHTML()===cleared);await page.keyboard.press('Control+s');
  record('no uncaught rendering errors',errors.length===0);
  return{passed:true,native,syntheticOnly:true,noGenerationRequested:true,checks,profiles,errors};
  }catch(error){return{passed:false,native,syntheticOnly:true,checks,profiles,errors,error:String(error)};}

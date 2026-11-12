@@ -184,6 +184,15 @@ unchanged. A changed revision must not reuse an old logical position. Explicit
 scrolling, typing, destination jumps and navigation supersede deferred reflow.
 No new UI, preference, saved-note field, motion or content cache is needed.
 
+## Formatting cleanup and destinations
+
+Clear text formatting removes visual marks; the separate Unlink control owns
+destination removal. Keep both native note/block links and web URLs, words,
+paragraph styles, indentation and table structure intact. Disable Clear when
+there is no visual formatting to remove. Preserve keyboard return to writing,
+stored marks at the caret and an independent Undo boundary. This is a behavior
+correction within existing controls; no new surface, color, icon or animation.
+
 # Workspace recovery refinement
 
 Preserve the existing local Create → Inspect → Restore as a new workspace flow and separate-copy opening. Prevent late default paths from replacing a chosen path, disable operations during initial setup, release the form for manual paths if defaults fail, and invalidate inspection after every restore attempt. Ignore UI continuations after disposal without claiming to cancel a native copy already underway. Make the named Workspace dialog's Close stay reachable while scrolling; use existing plain controls, text-relative sizes, 44px targets, visible focus and 3:1 field boundaries. Check asynchronous failure/disposal with fake APIs, then actual Create/Inspect/Restore in guarded native fixtures and responsive themes/200% text. No changes to archive format, source workspaces, imported data, permissions or AI. ENERGY 1, RHYTHM 2, MOTION 2; no new assets or decorative sections.

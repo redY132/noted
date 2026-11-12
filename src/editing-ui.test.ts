@@ -7,6 +7,7 @@ import { editingMarkup, initializeEditingUI } from './editing-ui.ts';
 import { applyParagraphTypography, paragraphTargets } from './paragraph-typography.ts';
 import { insertStartingTable, tableInsertionTarget } from './table-insert.ts';
 import { AllSelection } from '@tiptap/pm/state';
+import { CellSelection } from '@tiptap/pm/tables';
 import { bindSchemaRegistry, SchemaRegistry } from './document-schema.ts';
 
 function harness(content: JSONContent[]) {
@@ -59,6 +60,48 @@ function harness(content: JSONContent[]) {
 }
 const text = (value: string, marks?: JSONContent['marks']): JSONContent => ({ type: 'text', text: value, ...(marks ? { marks } : {}) });
 const paragraph = (...content: JSONContent[]): JSONContent => ({ type: 'paragraph', attrs: { id: 'paragraph' }, content });
+
+test('Clear text formatting preserves web and note links, words, block styles and exact Undo',()=>{
+ const hrefs=['https://example.invalid/synthetic','noted://note/11111111-1111-4111-8111-111111111111#block=synthetic'];
+ const h=harness([{type:'paragraph',attrs:{id:'clear-links',indent:2,schemaStyle:{fontSize:20}},content:[text('Web words',[{type:'link',attrs:{href:hrefs[0]}},{type:'bold'},{type:'textStyle',attrs:{color:'#13579b'}}]),text(' and '),text('Note words',[{type:'link',attrs:{href:hrefs[1]}},{type:'italic'}])]}]);
+ try{
+  h.editor.commands.selectAll();const before=h.editor.getJSON(),selection=h.editor.state.selection.toJSON();h.button('clear').click();
+  const after=h.editor.getJSON(),links:string[]=[];h.editor.state.doc.descendants(node=>{if(node.isText){links.push(...node.marks.filter(mark=>mark.type.name==='link').map(mark=>mark.attrs.href));assert.equal(node.marks.some(mark=>['bold','italic','textStyle'].includes(mark.type.name)),false);}});
+  assert.deepEqual(links,hrefs);assert.equal(h.editor.state.doc.textContent,'Web words and Note words');assert.equal(h.editor.state.doc.firstChild!.attrs.indent,2);assert.deepEqual(h.editor.state.doc.firstChild!.attrs.schemaStyle,{fontSize:20});assert.deepEqual(h.editor.state.selection.toJSON(),selection);
+  assert.equal(h.editor.commands.undo(),true);assert.deepEqual(h.editor.getJSON(),before);assert.equal(h.editor.commands.redo(),true);assert.deepEqual(h.editor.getJSON(),after);
+ }finally{h.dispose();}
+});
+
+test('Clear text formatting at the caret changes future formatting while preserving its link',()=>{
+ const href='https://example.invalid/synthetic';const h=harness([paragraph(text('Linked words',[{type:'link',attrs:{href}},{type:'bold'}]))]);
+ try{
+  h.editor.commands.setTextSelection(5);const before=h.editor.getJSON();assert.equal(h.button('clear').disabled,false);h.button('clear').click();
+  assert.deepEqual(h.editor.getJSON(),before);assert.equal(h.button('clear').disabled,true);h.editor.commands.insertContent('new ');
+  let found=false;h.editor.state.doc.descendants(node=>{if(node.isText&&node.text?.includes('new ')){found=true;assert.deepEqual(node.marks.map(mark=>mark.type.name),['link']);assert.equal(node.marks[0].attrs.href,href);}});assert.equal(found,true);
+  h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+  h.editor.setEditable(false);h.ui.sync();assert.equal(h.button('clear').disabled,true);h.button('clear').click();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
+test('Clear text formatting is isolated from prior typing and stays unavailable on link-only text',()=>{
+ const h=harness([paragraph(text('Linked words',[{type:'link',attrs:{href:'https://example.invalid/synthetic'}}]))]);
+ try{
+  h.editor.commands.setTextSelection(5);assert.equal(h.button('clear').disabled,true);assert.equal(h.button('unlink').disabled,false);
+  h.button('bold').click();h.editor.commands.insertContent('typed ');const typed=h.editor.getJSON();h.editor.commands.selectAll();h.button('clear').click();
+  h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),typed);h.editor.commands.undo();assert.equal(h.editor.state.doc.textContent,'Linked words');
+ }finally{h.dispose();}
+});
+
+test('Clear text formatting respects disjoint table cell ranges and preserves every destination',()=>{
+ const cell=(i:number)=>({type:'tableCell',attrs:{id:'clear-table-cell-'+i},content:[{type:'paragraph',attrs:{id:'clear-cell-'+i},content:[text('Cell '+i,[{type:'bold'},{type:'link',attrs:{href:'https://example.invalid/cell-'+i}}])]}]});
+ const h=harness([{type:'table',attrs:{id:'clear-table'},content:[{type:'tableRow',attrs:{id:'clear-row-0'},content:[0,1,2].map(cell)},{type:'tableRow',attrs:{id:'clear-row-1'},content:[3,4,5].map(cell)}]}]);
+ try{
+  const positions:number[]=[];h.editor.state.doc.descendants((node,pos)=>{if(node.type.name==='tableCell')positions.push(pos);});
+  h.editor.view.dispatch(h.editor.state.tr.setSelection(CellSelection.create(h.editor.state.doc,positions[1],positions[4])));const before=h.editor.getJSON();h.button('clear').click();
+  let i=0;h.editor.state.doc.descendants(node=>{if(node.isText){assert.equal(node.marks.some(mark=>mark.type.name==='bold'),![1,4].includes(i));assert.equal(node.marks.find(mark=>mark.type.name==='link')!.attrs.href,'https://example.invalid/cell-'+i);i++;}});assert.equal(i,6);
+  h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
 
 test('toolbar follows caret marks, stored marks before typing, and mixed selections', () => {
   const h = harness([paragraph(text('Bold', [{ type: 'bold' }]), text(' plain')), { type: 'codeBlock', content: [text('Code')] }]);

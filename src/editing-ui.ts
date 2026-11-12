@@ -9,6 +9,7 @@ import { initializeTypography, typographyMarkup } from './paragraph-typography-u
 import { paragraphTargets } from './paragraph-typography.ts';
 import { initializeTableInsert, tableInsertMarkup } from './table-insert-ui.ts';
 import { insertStartingTable, tableInsertionTarget } from './table-insert.ts';
+import { canClearTextFormatting, clearTextFormatting } from './text-formatting.ts';
 
 const button = (action: string, label: string, content: string, shortcut = '') => `<button type="button" data-edit="${action}" aria-label="${label}" title="${label}${shortcut ? ` (${shortcut})` : ''}">${content}</button>`;
 export const editingMarkup = `
@@ -173,7 +174,7 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
     case 'blockquote': chain.toggleBlockquote().run(); break;
     case 'codeBlock': chain.toggleCodeBlock().run(); break;
     case 'rule': chain.setHorizontalRule().run(); break;
-    case 'clear': chain.unsetAllMarks().run(); break;
+    case 'clear': if(clearTextFormatting(editor))editor.view.focus(); break;
     case 'undo': chain.undo().run(); break;
     case 'redo': chain.redo().run(); break;
     case 'url': openURL(); break;
@@ -257,6 +258,7 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
     if(action==='outdent') enabled &&= editor.can().outdent();
     if(action==='unlink') enabled &&= editor.isActive('link');
     if(action==='url') enabled &&= linkAllowed;
+    if(action==='clear') enabled &&= canClearTextFormatting(editor);
     if(marks.includes(action)) enabled &&= editor.can().toggleMark(action);
     b.disabled=!enabled;
    }
