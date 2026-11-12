@@ -4,6 +4,42 @@ Requested window: November 12, 2026, until 14:00 UTC (9 AM Eastern).
 Starting revision: 6ac7a24, clean checkout. No user-facing progress messages
 before the requested morning report; progress is recorded here instead.
 
+## Morning change list
+
+- Added custom text colors with hex/picker input, light/dark contrast examples,
+  Cancel, default-color reset and exact Undo/Redo.
+- Added Paragraph appearance: system/serif/monospace typeface, size, line height,
+  paragraph spacing and named/custom backgrounds. Blank fields keep current
+  values; typography and background reset independently. Enabled automatic
+  schema rules remain authoritative.
+- Added configurable starting table dimensions and header choice. Both custom
+  and quick 3x3 insertion preserve selected prose and place the caret in the
+  first new cell.
+- Added device-only Full/Narrow/Comfortable/Wide writing columns, independent
+  persistence/reset and horizontal access to free-placement content.
+- Preserved the visible reading passage through width changes, repeated window
+  resizing and Back/Forward, without remounting the editor or changing history.
+- Made Clear text formatting retain web/note links and paragraph structure;
+  Unlink remains the explicit destination-removal action.
+- Fixed exact dialog selection, including disjoint table cells, whole-document
+  selection and deliberate future typing marks. Paragraph/table dialogs now
+  retain their original target even when a pending Find result moves selection.
+- Kept Cancel/Apply reachable while dialog options scroll; named the web-link
+  dialog; fixed compact toolbar wrapping/sideways overflow in short windows.
+- Kept graph DOM targets stable through asynchronous link updates and resize,
+  preserving the delivered progressive explorer, graph gestures and chrome
+  selection behavior.
+- Replaced quadratic bulk paragraph restyling with a bounded-span transaction;
+  added real native large-document editing, save/reopen and typing measurements.
+- Updated local Help, specification and portable usage instructions. No account,
+  model access, sharing permission, private import or note-format migration was
+  added or changed.
+
+The latest accepted application checkpoint is `8521382` (details below).
+Local commits after `15d3835` have not been pushed: automatic approval review
+rejected that action, and it has not been retried. A final documentation/package
+checkpoint is recorded separately once independently verified.
+
 Privacy and delivery: only generated fixtures, no private sources or imported
 note contents, no models/sign-in, no AI-visibility changes. Preserve current
 explorer, graph, editor-space and selection behavior. Follow ordinary verified
@@ -555,3 +591,121 @@ require the original target, independent typing Undo and exact content Undo.
 The writing fixture now includes accented, Japanese, emoji and combining-mark
 text in its existing exact preservation/save/reopen assertions. Matching full
 checks and native acceptance remain pending for this change.
+
+## Captured-target acceptance, 10:42 UTC
+
+`85213824a75c6678c7ef005e0749efbd6f9f3698` passed all 376 frontend tests,
+strict TypeScript and production build. Both updated JS harnesses pass syntax
+checks; the changed package script parses; all 20 portable fixtures pass,
+including actual curated documents and rejection of their missing dependency.
+The existing >500kB bundle warning remains visible and its limit was unchanged.
+
+The complete matching native gate passed 405 checks: 81 explorer over ten
+profiles, ten cached-proposal over six, 206 writing over twelve, 74 reading over
+four and 34 exact-selection checks over two. The last eight selection checks
+exercise actual pending Find timers, correct original targets, retained bold,
+separate typing Undo and exact appearance/table Undo. The Unicode fixture also
+passes native exact-content preservation and save/reopen. An additional 21
+large-writing assertions passed at 300 and 1,500 paragraphs (426 total).
+The owned app closed and no live model was run.
+
+Matching archive: `Noted-alpha-20261112-053950-8521382.zip`, 36 payloads,
+SHA-256 `9981a7d64548a9a7b24eae0aa88a1a78b7fd3a3c94969ea4f30b85fac0fa3431`.
+GUI SHA-256 `11ab1a048e43672919a145dd28acb59e3621f75a388f543edbb2998cf5693979`.
+Durable results: `output/overnight-modal-target-status.json`, its build/native
+logs and `output/overnight-modal-target-native-state.json`.
+
+On this final application checkpoint the single native 300 / 1,500 paragraph
+assay measured Apply-to-two-frame completion at 77.5 / 180.8ms, native save at
+66.6 / 265.1ms and same-profile reload at 178.1 / 238.8ms. The 24-key burst took
+566 / 700.9ms, with keydown-to-two-frame p95 18.5 / 19ms. These retain the method
+and limitations stated above; no performance budget or hardware acceptance is
+inferred. No repeated memory soak was added.
+
+## Design delivery gate
+
+Scope: overnight writing controls and their existing shell integrations.
+Evidence: the 376-test frontend suite, matching 405-check native workflow and
+21-check large-writing assay above, plus generated screenshot inspection at
+Light/Dark desktop, short and narrow/200%-text sizes. This is an application
+DOM/UI gate, not native OS-popup, physical IME or screen-reader certification.
+User-authored colors are previewed honestly with contrast warnings; arbitrary
+note presentation is not claimed to meet interface AA.
+
+- R-02 PASS: new authoring copy has no em dashes; source/help copy reviewed.
+- R-03 PASS: twelve native authoring profiles enforce viewport bounds and no root overflow, including 390px/200% text and 800x360.
+- R-17 PASS: performance numbers identify the actual generated assay and method; no invented adoption or uptime statistics.
+- R-18 PASS: no testimonials, people, avatars or endorsements added.
+- R-23 PASS: no visual assets or navigation structure invented; existing controls and authorized writing routes reused.
+- R-24 PASS: help/spec links resolve through actual-curated-documents packaging fixtures and independent archive verification.
+- R-25 PASS: authoring interface text meets 4.5:1 in every native Light/Dark profile; deliberately chosen text-color examples display measured warnings.
+- R-26 PASS: custom color, typography/background, table, reset, Cancel, Apply and Undo routes exercised; no dead controls added.
+- R-27 PASS: invalid hex/range, unchanged/closed editor, unsupported code/table and automatic-rule states have validation or disabled controls, covered in real-editor tests.
+- R-28 PASS: no FAQ or generic filler added; Help describes actual local workflows.
+- R-32 PASS: native Tab/Enter/Escape, scroll-region focus, visible focus, exact editor selection and Undo checks pass.
+- R-33 PASS: production edits use source patches; no external rewriting or generated CSS injection scripts.
+- R-34 PASS: all four authoring dialogs pass Light and Dark at six viewport/text configurations each.
+- R-35 PASS: production app built and native application controls exercised with recorded guarded fixtures; OS picker popup remains explicitly outside this DOM automation coverage.
+- R-36 PASS: no security/hardware certification or unmeasured speed claims; resource budgets remain unresolved.
+- R-37 PASS: DESIGN.md declares the existing Noted direction and During rules before implementation.
+- R-38 PASS: all test content is explicitly generated; no invented product proof or realistic customer content.
+- R-39 PASS: labeled native fields/buttons, 44px targets, named dialogs/regions and disabled/error states verified; retained shell reduced-motion checks pass.
+- R-40 PASS: no new media or third-party rendering scripts; reported timings come from the guarded native assay.
+- R-01 PASS: no gradient/glow added; neutral surfaces keep attention on authored text (DESIGN.md).
+- R-04 PASS: no generic decorative icons added; existing editing controls keep their semantic names.
+- R-06 PASS: system interface type retained; serif/monospace are explicit authored choices, not decorative interface labels.
+- R-07 PASS: only the literal empty table uses a grid; no background pattern added.
+- R-08 PASS: no decorative arrows added; existing Find/history arrows retain navigation functions.
+- R-09 PASS: no promotional badges or capsules added.
+- R-10 PASS: no glass/translucent layers added; one native dialog is open at a time.
+- R-12 PASS: existing dialog elevation retained; no per-control shadow treatment added.
+- R-13 PASS: no glow effects added.
+- R-14 PASS: controls follow editing tasks rather than repeated feature cards; no card grid added.
+- R-19 PASS: no new authoring animation; explorer motion retains interruption and reduced-motion coverage.
+- R-22 PASS: no generic illustration added.
+- Dials PASS: DESIGN.md fixes ENERGY 1 / RHYTHM 2 / MOTION 2 for sustained writing.
+- Dial consistency PASS: quiet authoring dialogs reuse the shell; only existing navigation uses fluid motion.
+- Focal point PASS: the document is primary; when editing a setting, the single named dialog becomes the focus.
+- Whitespace PASS: centered writing widths and separated option/action areas serve reading and keyboard access.
+- Accent PASS: the existing interface accent marks interaction; extra colors appear only as deliberate authored content/examples.
+- Motif PASS: continuous explorer-to-document surface and authored page typography remain intact in native screenshots.
+- Design Read PASS: DESIGN.md's opening overnight section records audience, visual language and dials.
+- C-1 PASS: type, layout, spacing, selection and reset decisions have written task-specific reasons in DESIGN.md.
+- C-2 PASS: every new route has functional native/real-editor assertions and an explicit outcome.
+- C-3 PASS: dialogs contain only editing controls, literal examples and relevant guidance; no template sections added.
+- C-4 PASS: native theme/viewport/200%-text, keyboard, stale-context and cancellation checks pass; unsupported OS-popup conditions remain listed separately.
+- C-5 PASS: all claimed counts/timings reference actual logs; no fabricated proof.
+- R-05 PASS: existing application composition preserved; no landing-page or feature-card template added.
+- R-11 PASS: existing field/button/dialog shapes retained; no uniform pill styling added.
+- R-15 PASS: concrete actions name Apply appearance, Insert table, Use inherited typography and Use default color.
+- R-16 PASS: new controls/help describe behavior without AI marketing slogans.
+- R-20 PASS: Noted's continuous dock, saved-link graph and expressive document remain the product structure; no replacement visual identity.
+- R-21 PASS: existing System/Light/Dark choices retained and both explicit modes tested.
+- R-29 PASS: neutral chrome plus existing accent retained; custom colors are authored note data rather than competing interface accents.
+- R-30 PASS: no other product's layout, assets or branding copied.
+- R-31 PASS: DESIGN.md records one-line reasons for width, typography, table preview, contrast examples, actions and selection/reading ownership.
+
+## Preview and remaining acceptance gates
+
+Extract the entire latest accepted archive into a local folder and run
+`noted.exe`; keep its companion executables beside it. There is no launcher
+script or installer. Windows x64 and WebView2 are required. A normal launch uses
+the ordinary workspace; all automated validation instead used a fresh generated
+workspace and separate profile with runner/sharing disabled. Do not run two
+writers on one workspace. The portable README explains the explicit disposable
+workspace/profile environment options. No public deployment or automatic update
+was performed.
+
+Still unverified: actual inexpensive reference hardware and agreed whole-app
+resource budgets; native OS dialog cancellation/destination/write failure and
+the platform color-picker popup (mandated node_repl route unavailable); physical
+IME/screen-reader behavior; live model/account/hosted integration. No private
+source import or private-note behavior was accessed or certified. Rust core
+tests have not been rerun in this writing-only pass; matching Rust companions
+were rebuilt and native editing/persistence flows passed. Earlier failed gates
+remain recorded above and are superseded only by the specified complete passes.
+The pre-existing production bundle-size warning remains open.
+
+At this checkpoint there is no demonstrated remaining defect in the completed
+writing flow that warrants another speculative feature or repeated soak. Keep a
+stable checkpoint and the existing privacy boundary for the morning handoff.

@@ -16,6 +16,11 @@ while preserving inline marks, color and indentation. Automatic schema rules
 remain in control. Table and code selections are intentionally excluded from
 this workflow rather than being partially changed.
 
+Paragraph appearance and Insert custom table keep the selection chosen when the
+dialog opened, even if a pending Find result moves the editor selection. Apply
+checks that the same note is still editable and unchanged. Paragraph styling
+also keeps deliberate bold/color for subsequent typing.
+
 The same dialog can keep, clear or choose a paragraph background, using a named
 color or hex value. Its example uses an automatically readable default foreground;
 authored inline colors remain unchanged and may need adjustment. Typography and
