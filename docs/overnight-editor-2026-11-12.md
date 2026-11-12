@@ -783,3 +783,15 @@ hidden/clipped/translucent authored-text cases are rejected. Original content
 is unchanged. UI copy now describes different widths rather than claiming every
 run necessarily has three distinct widths. Matching native acceptance is still
 pending and the failed `88cdc0c` artifact remains unaccepted.
+
+The corrected `00ef963` native run again passed the existing 405 assertions,
+immediate Close and all six authored-text negative assertions, then completed a
+real Lecture preview. Its next composite Apply assertion failed because the
+test searched for `data-type=taskItem`; the installed live node view exposes
+`li[data-checked]` and does not add that serializer-only `data-type`. Saved the
+exact failed run in `output/resume-preset-render-failed-native-state.json`.
+The owned app closed. This is a harness defect, not evidence of changed words.
+The corrected assertion now requires the exact stable task ID and checked model
+state plus the actual checked input and its accessible label. No word/link or
+history assertion is removed. Responsive profiles now load a real checked
+preview before inspecting scrolling/actions instead of only the empty gallery.

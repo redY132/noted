@@ -14,7 +14,7 @@ function setup(){
 }
 test('render validation maps every authored text run without mistaking task accessibility labels for content',()=>{
  const h=setup();try{
-  const label=h.editor.view.dom.querySelector('label span')!;assert.match(label.textContent!,/Task item checkbox/);
+  const label=h.editor.view.dom.querySelector('label span')!;assert.match(label.textContent!,/Task item checkbox/);assert.equal(h.editor.view.dom.querySelector<HTMLInputElement>('li[data-checked=true] input[type=checkbox]')!.checked,true);
   const ranges=[...authoredTextRanges(h.editor)];assert.deepEqual(ranges.map(({range})=>range.toString()),['Café 日本語 🙂 ','linked',' words','Generated task body']);assert.equal(ranges.map(({text})=>text).join(''),h.editor.state.doc.textContent);assert.equal(ranges.some(({parent})=>label.contains(parent)),false);assert.match(h.editor.view.dom.querySelector('input')!.getAttribute('aria-label')!,/Generated task body/);
  }finally{h.close();}
 });
