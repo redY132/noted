@@ -304,3 +304,35 @@ This is stronger content evidence and does not assume an asynchronous browser
 selection event completed at a particular location. The failed state is retained
 in `output/overnight-clear-links-failed-native-state.json`; the owned app closed.
 No application change was made in response to this harness assertion.
+
+## Next bounded customization improvement
+
+The existing safe `noteBackground` attribute is rendered by the editor and
+accepted by native storage, but has no ordinary manual authoring control.
+Make it available in the existing Paragraph appearance dialog, alongside type
+settings: keep/inherit, named colors and normalized hex. Preview/cancel remains
+non-mutating; Apply changes selected paragraphs/headings atomically and shares
+the existing scoped batching/Undo path. Typography reset must preserve the
+background. This uses the existing document format and renderer, without
+imports, private notes, model access or new account/permission changes.
+
+The corrected Redo harness checkpoint `40672d85d8cebd9f2fc59b59a0ac0481bc20532a`
+passed the complete native gate: 81 explorer, ten cached-proposal, 97 writing
+and 46 reading checks. Archive `Noted-alpha-20261112-032232-40672d8.zip` has
+36 verified payloads and SHA-256
+`bb5b757c46585b50966161ea87b8b070780e08182d43b6ade0f9d09ab365bba8`.
+The owned fixture app closed. The earlier failed gate remains recorded and
+superseded; no remote push was retried.
+
+Paragraph backgrounds are now implemented through that existing model. Four
+added real-editor regressions cover combined changes/exact Undo, preview/cancel
+and short-hex normalization, independent inheritance/reset, invalid inputs and
+automatic-rule boundaries. All 42 editor-UI tests and typecheck pass. The first
+browser pass passed 100 writing checks across eight profiles, including saved
+backgrounds and custom fields in Light/Dark/narrow/200% text. The maintained
+workflow now additionally verifies each reset and its exact Undo/Redo.
+
+Background preflight completed: all 360 frontend tests, strict typecheck and
+production build pass. All 105 browser writing checks pass, retaining the prior
+97 assertions and exercising independent background/typography resets. Matching
+native packaging and UI validation are the next gate.

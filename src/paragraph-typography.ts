@@ -3,10 +3,12 @@ import { Fragment, type Node as PMNode } from '@tiptap/pm/model';
 import { Selection } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
 import { validSchemaStyle, validSchemaPolicy, type SchemaStyle } from './document-schema.ts';
+import { normalizeBackground } from './note-background.ts';
 
 export const TYPOGRAPHY_KEYS=['fontFamily','fontSize','lineHeight','spacing'] as const;
 export type TypographyKey=typeof TYPOGRAPHY_KEYS[number];
 export type TypographyChange={fontFamily?:SchemaStyle['fontFamily']|null;fontSize?:number|null;lineHeight?:number|null;spacing?:number|null};
+export type ParagraphAppearanceChange={typography?:TypographyChange|null;background?:string|null};
 
 export function paragraphTargets(editor:Editor){
  const targets:{node:PMNode;position:number}[]=[];let unsupported=false;
@@ -34,10 +36,16 @@ export function controlledTypography(editor:Editor):TypographyKey[]{
 
 /** Manual typography shares the existing document schema attributes and history. */
 export function applyParagraphTypography(editor:Editor,change:TypographyChange|null,expectedDoc?:PMNode){
+ return applyParagraphAppearance(editor,{typography:change},expectedDoc);
+}
+
+export function applyParagraphAppearance(editor:Editor,change:ParagraphAppearanceChange,expectedDoc?:PMNode){
  if(!editor.isEditable)throw Error('The note is no longer editable.');
  if(expectedDoc&&!editor.state.doc.eq(expectedDoc))throw Error('The note changed. Select the paragraphs and reopen Paragraph appearance.');
- const properties=change===null?Object.fromEntries(TYPOGRAPHY_KEYS.map(key=>[key,null])):change;
+ if(!change||typeof change!=='object'||Array.isArray(change)||Object.keys(change).some(key=>!['typography','background'].includes(key)))throw Error('Choose supported paragraph appearance settings.');
+ const properties=change.typography===null?Object.fromEntries(TYPOGRAPHY_KEYS.map(key=>[key,null])):change.typography??{};
  if(!properties||typeof properties!=='object'||Array.isArray(properties)||Object.keys(properties).some(key=>!TYPOGRAPHY_KEYS.includes(key as TypographyKey))||!validSchemaStyle(Object.fromEntries(Object.entries(properties).filter(([,value])=>value!==null))))throw Error('Use supported typefaces, size 10–96, line height 1–3 and spacing 0–96.');
+ if(Object.hasOwn(change,'background')&&change.background!==null&&!normalizeBackground(change.background))throw Error('Choose a named background or a six-digit hex color.');
  if(controlledTypography(editor).some(key=>Object.hasOwn(properties,key)))throw Error('Automatic schema rules control this typography. Change those rules in Schemas & layout first.');
  const {targets,unsupported}=paragraphTargets(editor);
  if(unsupported||!targets.length)throw Error('Choose paragraphs or headings outside tables and code blocks.');
@@ -49,8 +57,10 @@ export function applyParagraphTypography(editor:Editor,change:TypographyChange|n
   for(const [key,value]of Object.entries(properties)){
    if(value===null)delete style[key as TypographyKey];else Object.assign(style,{[key]:value});
   }
-  if(JSON.stringify(style)===JSON.stringify(original))continue;
-  replacements.set(position,node.type.create({...node.attrs,schemaStyle:Object.keys(style).length?style:null},node.content,node.marks));
+  const styleChanged=JSON.stringify(style)!==JSON.stringify(original),background=change.background===null?null:normalizeBackground(change.background);
+  const backgroundChanged=Object.hasOwn(change,'background')&&background!==(node.attrs.noteBackground??null);
+  if(!styleChanged&&!backgroundChanged)continue;
+  replacements.set(position,node.type.create({...node.attrs,...(styleChanged?{schemaStyle:Object.keys(style).length?style:null}:{}),...(backgroundChanged?{noteBackground:background}:{})},node.content,node.marks));
  }
  if(!replacements.size)return 0;
  const tr=closeHistory(editor.state.tr);

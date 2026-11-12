@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { Editor, type JSONContent } from '@tiptap/core';
 import { createEditorExtensions } from './editor-extensions.ts';
 import { editingMarkup, initializeEditingUI } from './editing-ui.ts';
-import { applyParagraphTypography, paragraphTargets } from './paragraph-typography.ts';
+import { applyParagraphAppearance, applyParagraphTypography, paragraphTargets } from './paragraph-typography.ts';
 import { insertStartingTable, tableInsertionTarget } from './table-insert.ts';
 import { AllSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
@@ -100,6 +100,49 @@ test('Clear text formatting respects disjoint table cell ranges and preserves ev
   h.editor.view.dispatch(h.editor.state.tr.setSelection(CellSelection.create(h.editor.state.doc,positions[1],positions[4])));const before=h.editor.getJSON();h.button('clear').click();
   let i=0;h.editor.state.doc.descendants(node=>{if(node.isText){assert.equal(node.marks.some(mark=>mark.type.name==='bold'),![1,4].includes(i));assert.equal(node.marks.find(mark=>mark.type.name==='link')!.attrs.href,'https://example.invalid/cell-'+i);i++;}});assert.equal(i,6);
   h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
+test('paragraph appearance applies background and typography together with exact selection and Undo',()=>{
+ const h=harness([paragraph(text('Original words',[{type:'bold'},{type:'link',attrs:{href:'https://example.invalid/synthetic'}}])),{type:'heading',attrs:{id:'background-heading',level:2},content:[text('Original heading')]}, {type:'paragraph',attrs:{id:'background-untouched'},content:[text('Later content')]}]);
+ try{
+  h.editor.commands.setTextSelection({from:1,to:h.editor.state.doc.child(0).nodeSize+h.editor.state.doc.child(1).nodeSize-1});const before=h.editor.getJSON(),selection=h.editor.state.selection.toJSON(),later=h.editor.state.doc.child(2);
+  assert.equal(applyParagraphAppearance(h.editor,{typography:{fontSize:22},background:'#aabbcc'}),2);const after=h.editor.getJSON();
+  for(let i=0;i<2;i++){assert.equal(h.editor.state.doc.child(i).attrs.noteBackground,'#aabbcc');assert.equal(h.editor.state.doc.child(i).attrs.schemaStyle.fontSize,22);}
+  assert.equal(h.editor.state.doc.child(2),later);assert.equal(h.editor.state.doc.textContent,'Original wordsOriginal headingLater content');assert.deepEqual(h.editor.state.selection.toJSON(),selection);
+  assert.equal(h.editor.state.doc.firstChild!.firstChild!.marks.find(mark=>mark.type.name==='link')!.attrs.href,'https://example.invalid/synthetic');
+  h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);h.editor.commands.redo();assert.deepEqual(h.editor.getJSON(),after);
+ }finally{h.dispose();}
+});
+
+test('paragraph background preview cancels, rejects invalid hex and normalizes short hex on Apply',()=>{
+ const h=harness([paragraph(text('Unchanged words',[{type:'textStyle',attrs:{color:'#123456'}}]))]);
+ try{
+  h.editor.commands.selectAll();const before=h.editor.getJSON();h.element('#paragraph-typography-open').click();const background=h.element<HTMLSelectElement>('[data-paragraph-background]'),hex=h.element<HTMLInputElement>('[data-background-hex]');
+  background.value='custom';background.dispatchEvent(new h.dom.window.Event('change'));hex.value='#abc';hex.dispatchEvent(new h.dom.window.Event('input'));
+  assert.equal(h.element<HTMLButtonElement>('[data-typography-apply]').disabled,false);assert.deepEqual(h.editor.getJSON(),before);h.element('[data-typography-close]').click();assert.deepEqual(h.editor.getJSON(),before);
+  h.element('#paragraph-typography-open').click();background.value='custom';background.dispatchEvent(new h.dom.window.Event('change'));hex.value='nope';hex.dispatchEvent(new h.dom.window.Event('input'));assert.equal(h.element<HTMLButtonElement>('[data-typography-apply]').disabled,true);assert.equal(hex.getAttribute('aria-invalid'),'true');
+  hex.value='#abc';hex.dispatchEvent(new h.dom.window.Event('input'));h.element('#paragraph-typography-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));
+  assert.equal(h.editor.state.doc.firstChild!.attrs.noteBackground,'#aabbcc');assert.equal(h.editor.state.doc.firstChild!.firstChild!.marks[0].attrs.color,'#123456');
+  h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
+test('inherited typography and inherited background clear their own overrides independently',()=>{
+ const h=harness([{type:'paragraph',attrs:{id:'background-inheritance',indent:2,noteBackground:'yellow',schemaStyle:{fontSize:20,color:'#123456'}},content:[text('Original words')]}]);
+ try{
+  h.editor.commands.setTextSelection(3);const before=h.editor.getJSON();applyParagraphAppearance(h.editor,{background:null});assert.equal(h.editor.state.doc.firstChild!.attrs.noteBackground,null);assert.deepEqual(h.editor.state.doc.firstChild!.attrs.schemaStyle,{fontSize:20,color:'#123456'});h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+  applyParagraphTypography(h.editor,null);assert.equal(h.editor.state.doc.firstChild!.attrs.noteBackground,'yellow');assert.deepEqual(h.editor.state.doc.firstChild!.attrs.schemaStyle,{color:'#123456'});assert.equal(h.editor.state.doc.firstChild!.attrs.indent,2);h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
+test('background validation and automatic typography rules reject atomically without partial changes',()=>{
+ const h=harness([paragraph(text('Original words'))]);
+ try{
+  h.editor.commands.setTextSelection(2);const original=h.editor.getJSON();assert.equal(applyParagraphAppearance(h.editor,{}),0);assert.equal(h.editor.can().undo(),false);
+  for(const background of ['url(https://example.invalid/asset)','rgb(1,2,3)','#abc','constructor']){assert.throws(()=>applyParagraphAppearance(h.editor,{typography:{fontSize:20},background}),/background/);assert.deepEqual(h.editor.getJSON(),original);}
+  h.editor.view.dispatch(h.editor.state.tr.setDocAttribute('schemaPolicy',{mode:'automatic',enabledRules:['fontSize']}));const automatic=h.editor.getJSON();assert.throws(()=>applyParagraphAppearance(h.editor,{typography:{fontSize:22},background:'yellow'}),/Automatic/);assert.deepEqual(h.editor.getJSON(),automatic);
+  h.element('#paragraph-typography-open').click();const background=h.element<HTMLSelectElement>('[data-paragraph-background]');assert.equal(background.disabled,false);assert.equal(h.element<HTMLInputElement>('[data-typography=fontSize]').disabled,true);background.value='blue';background.dispatchEvent(new h.dom.window.Event('change'));h.element('#paragraph-typography-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));assert.equal(h.editor.state.doc.firstChild!.attrs.noteBackground,'blue');
  }finally{h.dispose();}
 });
 

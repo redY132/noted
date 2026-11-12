@@ -16,6 +16,12 @@ while preserving inline marks, color and indentation. Automatic schema rules
 remain in control. Table and code selections are intentionally excluded from
 this workflow rather than being partially changed.
 
+The same dialog can keep, clear or choose a paragraph background, using a named
+color or hex value. Its example uses an automatically readable default foreground;
+authored inline colors remain unchanged and may need adjustment. Typography and
+background changes apply together in one Undo step. **Use inherited typography**
+leaves backgrounds alone; **Use document background** leaves typography alone.
+
 **Text formatting > Custom color** previews a hex text color on light and dark
 paper, with measured contrast labels. Apply changes the chosen text, or what you
 type next at the caret. Cancel keeps the note unchanged. Apply and Use default
