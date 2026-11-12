@@ -96,7 +96,7 @@ async page => {
     record('repeat navigation keeps one transient snapshot '+cycle,await page.locator('.explorer-ghost').count()<=1);
   }
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.waitForFunction(()=>document.querySelector('#list-count').textContent==='95'&&document.querySelectorAll('[data-folder-graph-note]').length>0&&document.querySelector('#folder-graph-canvas').dataset.simulating==='false');
+  await page.waitForFunction(()=>document.querySelector('#list-count').textContent==='95'&&document.querySelectorAll('[data-folder-graph-note]').length>0&&document.querySelector('#folder-graph').getAttribute('aria-busy')==='false'&&document.querySelector('#folder-graph-canvas').dataset.simulating==='false');
   const node=page.locator('[data-folder-graph-note]').first();await node.waitFor({state:'visible'});
   const box=await node.boundingBox(),titleBefore=await page.locator('#note-title').inputValue();
   if(!box)throw new Error('Graph node not visible');

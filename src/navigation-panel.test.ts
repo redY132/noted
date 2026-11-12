@@ -20,6 +20,36 @@ function setup(edges: (ids: string[]) => Promise<PairState[]> = async () => [], 
   ui.setOpen(true); ui.choose('all');
   return { dom, ui, root, selected, close() { ui.destroy(); dom.window.close(); } };
 }
+test('edge arrival and canvas resize preserve existing graph hit targets',async()=>{
+ const pending:Array<(pairs:PairState[])=>void>=[];const h=setup(()=>new Promise(resolve=>pending.push(resolve)));
+ try{
+  h.ui.setNotes([note(100),note(101)],2,null);await waitUntil(()=>pending.length>0);
+  const target=document.querySelector(`[data-folder-graph-note="${id(100)}"]`)!;
+  pending[0]([{a:id(100),b:id(101),connected:true,dismissed:false,revision:1,strength:1}]);await delay();
+  assert.equal(document.querySelector(`[data-folder-graph-note="${id(100)}"]`),target,'an async link update must not replace an unchanged hit target');
+  Object.defineProperty(document.querySelector('#folder-graph-canvas'),'clientWidth',{value:420,configurable:true});
+  window.dispatchEvent(new window.Event('resize'));await delay();
+  assert.equal(document.querySelector(`[data-folder-graph-note="${id(100)}"]`),target,'resizing must not replace an unchanged hit target');
+ }finally{h.close();}
+});
+
+test('an arriving edge update preserves a running node drag and suppresses its click',async()=>{
+ const pending:Array<(pairs:PairState[])=>void>=[];let opened=0;
+ const h=setup(()=>new Promise(resolve=>pending.push(resolve)),async()=>{opened++;return true;});
+ try{
+  h.ui.setNotes([note(100),note(101)],2,null);await waitUntil(()=>pending.length>0);
+  const canvas=document.querySelector<HTMLElement>('#folder-graph-canvas')!,target=document.querySelector<HTMLElement>(`[data-folder-graph-note="${id(100)}"]`)!;
+  assert.equal(document.querySelector('#folder-graph')!.getAttribute('aria-busy'),'true');
+  target.dispatchEvent(new window.MouseEvent('pointerdown',{bubbles:true,clientX:10,clientY:10,button:0}));
+  canvas.dispatchEvent(new window.MouseEvent('pointermove',{bubbles:true,clientX:50,clientY:60}));
+  pending[0]([{a:id(100),b:id(101),connected:true,dismissed:false,revision:1,strength:1}]);await delay(20);
+  canvas.dispatchEvent(new window.MouseEvent('pointermove',{bubbles:true,clientX:100,clientY:100}));
+  assert.equal(target.style.left,'100px');assert.equal(document.querySelector('#folder-graph')!.getAttribute('aria-busy'),'false');
+  canvas.dispatchEvent(new window.MouseEvent('pointerup',{bubbles:true}));target.dispatchEvent(new window.MouseEvent('click',{bubbles:true,detail:1}));await delay(10);
+  assert.equal(opened,0);h.ui.setOpen(false);assert.equal(document.querySelector('#folder-graph')!.getAttribute('aria-busy'),'false');
+ }finally{h.close();}
+});
+
 test('hierarchy expands at the selected branch and has a keyboard path back to its parent', () => {
   const h = setup();
   try {

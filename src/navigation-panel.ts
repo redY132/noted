@@ -81,6 +81,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const animations = new Set<Animation>(), ghosts = new Set<HTMLElement>(), cleanup: (()=>void)[] = [];
   let transitionEpoch = 0;
+  let nodeMarkupKey='';
   let restoringFolderFocus = false;
   type DirectoryPage = {folder: string; items: NoteSummary[]; total: number; nextCursor: number | null; loading: boolean; failed: boolean};
   let parentPage: DirectoryPage | null = null, currentCursor: number | null = null, currentLoaded = false;
@@ -143,12 +144,20 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
     const width=canvas.clientWidth||300,height=canvas.clientHeight||300;
     const key=JSON.stringify([width,height,shown.map(n=>[n.id,n.title]),edges.filter(e=>e.connected).map(e=>[e.a,e.b])]);
     if(layoutKey!==key) {
+      const gesture=drag;
       stopGraph();layoutKey=key;
       const old=new Map(nodes.map(n=>[n.id,n]));
       nodes=shown.map((n,i)=>({id:n.id,x:old.get(n.id)?.x??width/2+Math.cos(i*2.39996)*Math.sqrt(i)*24,y:old.get(n.id)?.y??height/2+Math.sin(i*2.39996)*Math.sqrt(i)*24}));
+      drag=gesture&&nodes.some(n=>n.id===gesture.id)?gesture:null;
+      const dragged=drag?.moved?nodes.find(n=>n.id===drag!.id):null;
+      if(dragged){dragged.fx=dragged.x;dragged.fy=dragged.y;}
+      const nextMarkupKey=JSON.stringify(shown.map(n=>[n.id,n.title]));
+      if(nodeMarkupKey!==nextMarkupKey){
+      nodeMarkupKey=nextMarkupKey;
       const focused=(document.activeElement as HTMLElement)?.dataset.folderGraphNote;
       $('#folder-graph-nodes').innerHTML=shown.map(n=>'<button type="button" class="folder-graph-node" data-folder-graph-note="'+escape(n.id)+'" data-note-target="'+escape(n.id)+'" aria-label="Open '+escape(n.title||'Untitled')+'" title="'+escape(n.title||'Untitled')+'"><span aria-hidden="true"></span></button>').join('');
       if(focused) root.querySelector<HTMLElement>('[data-folder-graph-note="'+focused+'"]')?.focus({preventScroll:true});
+      }
       const ids=new Set(nodes.map(n=>n.id));
       simulation=forceSimulation(nodes).stop().alphaDecay(.07)
         .force('collision',forceCollide(25).iterations(3)).force('charge',forceManyBody().strength(-35))
@@ -158,6 +167,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
       else {canvas.dataset.simulating='true';simulation.on('tick',draw).on('end',()=>{canvas.dataset.simulating='false';}).restart();}
     }
     draw();paintHighlight();
+    graph.setAttribute('aria-busy',String(loading));
     const count=edges.filter(e=>e.connected&&shown.some(n=>n.id===e.a)&&shown.some(n=>n.id===e.b)).length;
     text('#folder-graph-summary',edgeError?'Connections could not load. Refresh to retry.':!notes.length?'This collection has no notes yet.':shown.length+' of '+total+' notes · '+count+' saved connections'+(loading?' · Updating':''));
   }
@@ -325,7 +335,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(layout);observer?.observe(canvas);observer?.observe(directory);
   showNotes();
   return {
-    setOpen(value:boolean){open=value;if(!value){browsing=false;++epoch;clearTimeout(edgeTimer);edgeKey='';layoutKey='';stopGraph();stopMotion();}else{directory.scrollTop=0;renderFolders();}showNotes();},
+    setOpen(value:boolean){open=value;if(!value){browsing=false;loading=false;graph.setAttribute('aria-busy','false');++epoch;clearTimeout(edgeTimer);edgeKey='';layoutKey='';stopGraph();stopMotion();}else{directory.scrollTop=0;renderFolders();}showNotes();},
     setFolders(value:Folder[],collection:Collection){folders=value;selected=collection;renderFolders();},
     choose,showNotes,
     setNotes(value:NoteSummary[],count:number,current:string|null,nextCursor:number|null=null){notes=value;total=count;currentCursor=nextCursor;currentLoaded=true;active=current;highlighted=null;popup.removeAttribute('aria-busy');$('#collection-status').hidden=true;layout();updateGraph(true);},

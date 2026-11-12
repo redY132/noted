@@ -153,3 +153,27 @@ The final browser table pass also verifies Tab and Shift Tab in the inserted
 table: 87 checks pass over the same eight profiles. Screenshot inspection found
 an inherited column direction on the header checkbox label; its explicit row
 direction was corrected before the native checkpoint.
+
+## Native table checkpoint and graph stability finding
+
+The `c570e33` package built and passed archive integrity, but its native gate
+stopped before the writing stage: an explorer graph node disappeared between
+visibility and hit-box inspection while async links arrived. This was a failed
+gate, not a passed table acceptance. The owned native fixture app closed and its
+exact log remains in `output/overnight-tables-native.log` / the generated trial.
+
+A deterministic regression reproduced replacement of unchanged graph buttons
+when links arrived or the canvas resized. The controller now separates graph
+physics changes from node markup changes, retaining hit targets and an active
+drag when the same nodes remain. A second regression verifies dragging survives
+link arrival and does not turn into a note-opening click. Graph data loading now
+sets aria-busy; the native interaction waits for completed data as well as settled
+physics. Existing drag/open assertions remain unchanged. All 13 graph unit tests
+pass, including the two new regressions. Full frontend/browser and matching
+native revalidation are pending at this exact work-log checkpoint.
+
+Graph-fix preflight: all 342 frontend tests and the unchanged 80-check browser
+explorer gate now pass. The two new graph tests demonstrated the prior DOM
+replacement failure and verify stable hit targets, retained dragging and no
+accidental opening. The source is ready for matching native revalidation;
+publication remains blocked and has not been retried.
