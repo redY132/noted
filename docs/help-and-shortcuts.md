@@ -26,6 +26,9 @@ leaves backgrounds alone; **Use document background** leaves typography alone.
 paper, with measured contrast labels. Apply changes the chosen text, or what you
 type next at the caret. Cancel keeps the note unchanged. Apply and Use default
 color participate in editor Undo/Redo; saved colors reopen with the note.
+Selected table cells stay scoped to those cells. Choosing a custom color at the
+caret retains your other typing styles. New URL labels also inherit the current
+inline formatting.
 
 **Clear text formatting** removes inline appearance from selected text while
 retaining web/note links, words, paragraph typography, indentation and structure.

@@ -206,6 +206,15 @@ authored inline colors remain unchanged. Use the existing plain dialog, 44px
 fields and internal scroll at short/large-text sizes. No new assets, surface,
 animation, saved format or model call. ENERGY 1 / RHYTHM 2 / MOTION 2.
 
+## Exact formatting targets
+
+Color and URL dialogs must retain the editor's actual selection, including
+whole-document and disjoint table-cell selections, and deliberate styling for
+subsequent typing. Do not reduce a selection to its outer numeric bounds.
+Restore its bookmark and stored marks only after checking the same editor and
+unchanged document. New link labels inherit the current inline presentation.
+Keep existing Apply/Cancel, one-step Undo, controls and visual direction.
+
 # Workspace recovery refinement
 
 Preserve the existing local Create → Inspect → Restore as a new workspace flow and separate-copy opening. Prevent late default paths from replacing a chosen path, disable operations during initial setup, release the form for manual paths if defaults fail, and invalidate inspection after every restore attempt. Ignore UI continuations after disposal without claiming to cancel a native copy already underway. Make the named Workspace dialog's Close stay reachable while scrolling; use existing plain controls, text-relative sizes, 44px targets, visible focus and 3:1 field boundaries. Check asynchronous failure/disposal with fake APIs, then actual Create/Inspect/Restore in guarded native fixtures and responsive themes/200% text. No changes to archive format, source workspaces, imported data, permissions or AI. ENERGY 1, RHYTHM 2, MOTION 2; no new assets or decorative sections.

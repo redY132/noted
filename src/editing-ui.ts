@@ -10,6 +10,7 @@ import { paragraphTargets } from './paragraph-typography.ts';
 import { initializeTableInsert, tableInsertMarkup } from './table-insert-ui.ts';
 import { insertStartingTable, tableInsertionTarget } from './table-insert.ts';
 import { canClearTextFormatting, clearTextFormatting } from './text-formatting.ts';
+import { captureEditorSelection, restoreEditorSelection, type EditorSelectionSnapshot } from './editor-selection.ts';
 
 const button = (action: string, label: string, content: string, shortcut = '') => `<button type="button" data-edit="${action}" aria-label="${label}" title="${label}${shortcut ? ` (${shortcut})` : ''}">${content}</button>`;
 export const editingMarkup = `
@@ -54,7 +55,7 @@ type Options = { getEditor: () => Editor | null; getSchema: () => SchemaId; erro
 export function initializeEditingUI({getEditor, getSchema, error}: Options) {
  const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-edit]')];
- let linkRange: {from:number;to:number;editor:Editor;doc:Editor['state']['doc']} | null = null;
+ let linkRange: {from:number;to:number;editor:Editor;doc:Editor['state']['doc'];selection:EditorSelectionSnapshot} | null = null;
  let matches: Match[] = []; let current = -1; let truncated = false;
  let searchTimer: ReturnType<typeof setTimeout> | undefined;
  const marks = ['bold','italic','underline','strike','highlight','code','subscript','superscript'];
@@ -90,7 +91,7 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
    const editor = getEditor(); if (!editor || editor.isDestroyed || !editor.isEditable) return;
    if(!editor.can().setMark('link')){error('Choose ordinary text to add a link.');return;}
    if (editor.isActive('link')) editor.commands.extendMarkRange('link');
-   linkRange = {from:editor.state.selection.from,to:editor.state.selection.to,editor,doc:editor.state.doc};
+   linkRange = {from:editor.state.selection.from,to:editor.state.selection.to,editor,doc:editor.state.doc,selection:captureEditorSelection(editor)};
    const href = normalizeNoteLink(editor.getAttributes('link').href) ?? '';
    $('#url-label-row').hidden = linkRange.from !== linkRange.to;
    $<HTMLInputElement>('#url-value').value = /^https?:/.test(href) ? href : '';
@@ -206,8 +207,11 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
      const value=$<HTMLInputElement>('#url-value').value.trim(), href=normalizeNoteLink(value);
      if(!href || !/^https?:/.test(href)) throw new Error('Enter an http:// or https:// address of at most 2,048 characters, without a username or password.');
      editor.view.dispatch(closeHistory(editor.state.tr));
-     const chain=editor.chain().focus().setTextSelection({from:context.from,to:context.to});
-     if(context.from===context.to) chain.insertContent({type:'text',text:$<HTMLInputElement>('#url-label').value || value,marks:[{type:'link',attrs:{href}}]}).run();
+     const chain=editor.chain().focus().command(({tr})=>{restoreEditorSelection(tr,context.selection);return true;});
+     if(context.from===context.to) {
+       const selection=context.selection.bookmark.resolve(editor.state.doc),marks=(context.selection.storedMarks??selection.$from.marks()).filter(mark=>mark.type.name!=='link').map(mark=>mark.toJSON());
+       chain.insertContent({type:'text',text:$<HTMLInputElement>('#url-label').value || value,marks:[...marks,{type:'link',attrs:{href}}]}).run();
+     }
      else chain.setLink({href}).run();
      editor.view.dispatch(closeHistory(editor.state.tr));
      closeURL();sync();

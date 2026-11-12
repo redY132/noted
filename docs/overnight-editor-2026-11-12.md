@@ -336,3 +336,37 @@ Background preflight completed: all 360 frontend tests, strict typecheck and
 production build pass. All 105 browser writing checks pass, retaining the prior
 97 assertions and exercising independent background/typography resets. Matching
 native packaging and UI validation are the next gate.
+
+## Verified background checkpoint and exact formatting selections
+
+`c369aab4c5f86e231f8f36428e3dc8f7a232f84a` passed the matching native gate:
+81 explorer checks, ten cached-proposal checks, 105 writing checks and 46 reading
+checks. The 36-payload archive `Noted-alpha-20261112-033154-c369aab.zip` verified
+with SHA-256 `05d9532ad33406072eb0a43639989f2c5b2b0a9f4a226c715273901e858e1954`;
+GUI SHA-256 `771b2a53e19e690d2c1352ef484c58dc82229ae928d0175122df47458893423f`.
+The owned fixture app closed. Backgrounds, independent resets, exact Undo/Redo
+and saved native reopen are verified, not merely browser-adapter behavior.
+
+Three new real-editor regressions exposed a concrete custom-color problem:
+the dialog converted whole-document and disjoint table-cell selections to one
+text range, and dropped deliberate stored bold/link marks before future typing.
+All three failed before the fix; the table case also emitted a TextSelection
+endpoint warning. The URL dialog used the same outer-bounds restoration.
+
+Both dialogs now retain a selection bookmark and stored marks, restoring them
+only for the same editor and unchanged document. Custom color/default affects
+only chosen cells; URL formatting retains the same scope. A newly inserted URL
+label inherits current bold/color and other supported inline marks. Five added
+unit regressions cover full selection, selected cells, stored marks, selected
+URL cells and new-link-label inheritance. All 47 editor-UI tests pass.
+
+The guarded browser workflow passes 26 checks across Light/Dark, using actual
+pointer plus Shift selection of a table's middle column. It checks Cancel,
+Apply/default color, unchanged outside cells, exact independent Undo/Redo,
+selected-cell URL scope, native-format save/reopen and styled label insertion.
+Matching native validation remains pending for this selection refinement.
+
+Selection preflight completed: all 365 frontend tests, strict typecheck,
+production build and native-wrapper syntax check pass. The pointer-driven
+26-check browser selection workflow passes. Previous writer/reading assertions
+are retained for the matching native gate.

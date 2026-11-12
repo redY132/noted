@@ -222,6 +222,49 @@ test('custom color at the caret affects new typing only and code blocks cannot o
   }finally{h.dispose();}
 });
 
+test('custom color preserves full-document selection instead of converting it into a text range',()=>{
+ const h=harness([paragraph(text('Original words'))]);
+ try{
+  h.editor.commands.selectAll();const selection=h.editor.state.selection.toJSON();h.element('#custom-color-open').click();h.element<HTMLInputElement>('#custom-color-value').value='#2468ac';h.element('#text-color-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));assert.deepEqual(h.editor.state.selection.toJSON(),selection);
+ }finally{h.dispose();}
+});
+
+test('custom color respects disjoint table selections and never colors the cells between them',()=>{
+ const cell=(i:number)=>({type:'tableCell',attrs:{id:'color-cell-'+i},content:[{type:'paragraph',attrs:{id:'color-paragraph-'+i},content:[text('Cell '+i,[{type:'textStyle',attrs:{color:'#111111'}}])]}]});
+ const h=harness([{type:'table',attrs:{id:'color-table'},content:[{type:'tableRow',attrs:{id:'color-row-0'},content:[0,1,2].map(cell)},{type:'tableRow',attrs:{id:'color-row-1'},content:[3,4,5].map(cell)}]}]);
+ try{
+  const positions:number[]=[];h.editor.state.doc.descendants((node,pos)=>{if(node.type.name==='tableCell')positions.push(pos);});h.editor.view.dispatch(h.editor.state.tr.setSelection(CellSelection.create(h.editor.state.doc,positions[1],positions[4])));const selection=h.editor.state.selection.toJSON(),before=h.editor.getJSON();
+  h.element('#custom-color-open').click();h.element<HTMLInputElement>('#custom-color-value').value='#2468ac';h.element('#text-color-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));
+  let i=0;h.editor.state.doc.descendants(node=>{if(node.isText){assert.equal(node.marks.find(mark=>mark.type.name==='textStyle')!.attrs.color,[1,4].includes(i)?'#2468ac':'#111111');i++;}});assert.equal(i,6);assert.deepEqual(h.editor.state.selection.toJSON(),selection);h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
+test('custom color preserves deliberate stored emphasis and links for the next typed text',()=>{
+ const h=harness([paragraph(text('Original'))]);
+ try{
+  h.editor.commands.setTextSelection(9);h.editor.commands.setBold();h.editor.commands.setLink({href:'https://example.invalid/synthetic'});const before=h.editor.getJSON();h.element('#custom-color-open').click();h.element<HTMLInputElement>('#custom-color-value').value='#2468ac';h.element('#text-color-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));assert.deepEqual(h.editor.getJSON(),before);
+  h.editor.commands.insertContent(' new');let found=false;h.editor.state.doc.descendants(node=>{if(node.isText&&node.text===' new'){found=true;assert.deepEqual(node.marks.map(mark=>mark.type.name).sort(),['bold','link','textStyle']);assert.equal(node.marks.find(mark=>mark.type.name==='textStyle')!.attrs.color,'#2468ac');}});assert.equal(found,true);
+ }finally{h.dispose();}
+});
+
+test('URL formatting keeps disjoint selected cells and existing emphasis without touching other cells',()=>{
+ const cell=(i:number)=>({type:'tableCell',attrs:{id:'link-cell-'+i},content:[{type:'paragraph',attrs:{id:'link-paragraph-'+i},content:[text('Cell '+i,[{type:'bold'}])]}]});
+ const h=harness([{type:'table',attrs:{id:'link-table'},content:[{type:'tableRow',attrs:{id:'link-row-0'},content:[0,1,2].map(cell)},{type:'tableRow',attrs:{id:'link-row-1'},content:[3,4,5].map(cell)}]}]);
+ try{
+  const positions:number[]=[];h.editor.state.doc.descendants((node,pos)=>{if(node.type.name==='tableCell')positions.push(pos);});h.editor.view.dispatch(h.editor.state.tr.setSelection(CellSelection.create(h.editor.state.doc,positions[1],positions[4])));const selection=h.editor.state.selection.toJSON(),before=h.editor.getJSON();
+  h.button('url').click();h.element<HTMLInputElement>('#url-value').value='https://example.invalid/selection';h.element('#url-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));
+  let i=0;h.editor.state.doc.descendants(node=>{if(node.isText){assert.equal(node.marks.some(mark=>mark.type.name==='link'),[1,4].includes(i));assert.equal(node.marks.some(mark=>mark.type.name==='bold'),true);i++;}});assert.equal(i,6);assert.deepEqual(h.editor.state.selection.toJSON(),selection);h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
+test('a new URL label inherits deliberate stored bold and color at the caret',()=>{
+ const h=harness([paragraph(text('Original'))]);
+ try{
+  h.editor.commands.setTextSelection(9);h.editor.commands.setBold();h.editor.commands.setColor('#13579b');const before=h.editor.getJSON();h.button('url').click();h.element<HTMLInputElement>('#url-value').value='https://example.invalid/selection';h.element<HTMLInputElement>('#url-label').value=' synthetic link';h.element('#url-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));
+  let found=false;h.editor.state.doc.descendants(node=>{if(node.isText&&node.text===' synthetic link'){found=true;assert.deepEqual(node.marks.map(mark=>mark.type.name).sort(),['bold','link','textStyle']);assert.equal(node.marks.find(mark=>mark.type.name==='textStyle')!.attrs.color,'#13579b');}});assert.equal(found,true);h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
 test('manual paragraph typography preserves words, inline marks, IDs and unrelated style through Undo/Redo',()=>{
  const h=harness([paragraph(text('Original', [{type:'bold'}]),text(' words')),{type:'heading',attrs:{id:'heading',level:2},content:[text('Heading')]}]);
  try{

@@ -85,6 +85,13 @@ try {
   if($readingExit -ne 0 -or -not $readingJSON){throw 'READING_CHECK_INCOMPLETE'}
   $readingChecked=$readingJSON|ConvertFrom-Json;if(-not $readingChecked.passed -or -not $readingChecked.native){throw 'READING_CHECK_FAILED'}
   $notedState.readingPassed=$true;$notedState.readingChecks=$readingChecked.checks.Count;$notedState.readingProfiles=$readingChecked.profiles.Count
+  Push-Location -LiteralPath $notedRepo
+  try{$selectionResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\format-selection-smoke.js 2>&1;$selectionExit=$LASTEXITCODE}finally{Pop-Location}
+  $selectionLog=Join-Path $notedTrial 'format-selection.log';$selectionResult|Set-Content -LiteralPath $selectionLog -Encoding utf8;$notedState.selectionLog=$selectionLog
+  $selectionJSON=$selectionResult|Where-Object {$_ -match '^\{"passed":'}|Select-Object -First 1
+  if($selectionExit -ne 0 -or -not $selectionJSON){throw 'FORMAT_SELECTION_CHECK_INCOMPLETE'}
+  $selectionChecked=$selectionJSON|ConvertFrom-Json;if(-not $selectionChecked.passed -or -not $selectionChecked.native){throw 'FORMAT_SELECTION_CHECK_FAILED'}
+  $notedState.selectionPassed=$true;$notedState.selectionChecks=$selectionChecked.checks.Count;$notedState.selectionProfiles=$selectionChecked.profiles.Count
  }
  $notedState.status='completed';$notedState.passed=$true;$notedState.log=$notedLog;$notedState.checks=$notedChecked.checks.Count;$notedState.profiles=$notedChecked.profiles.Count
  @{passed=$true;syntheticOnly=$true;native=$true;noModelFuse=$true;sourceCommit=$notedLatest.sourceCommit;cacheChecks=$notedChecked.checks.Count;explorerChecks=$notedExplorerChecked.checks.Count;explorerProfiles=$notedExplorerChecked.profiles.Count;log=$notedExplorerLog} | ConvertTo-Json -Compress
