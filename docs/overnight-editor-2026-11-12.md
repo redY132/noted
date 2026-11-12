@@ -292,3 +292,15 @@ generated table/row/cell IDs before its Undo baseline; the exact comparison was
 not relaxed. The native/browser selection-state check waits for the actual
 selection-change event before testing Unlink availability, rather than assuming
 the asynchronous browser event has already reached the editor.
+
+The `dee52b5` native gate passed 81 explorer, ten cached-proposal and all 97
+writing checks, including link preservation and explicit Unlink after reopening.
+It failed in the separate reading harness's final Redo assertion after 42
+checks; every measured reading profile and exact Undo passed. The assertion
+assumed Control+Home had put the synthetic insertion at the document start.
+The maintained check now captures the actual edited projection and requires
+Redo to restore it exactly, plus an explicit generated-insertion assertion.
+This is stronger content evidence and does not assume an asynchronous browser
+selection event completed at a particular location. The failed state is retained
+in `output/overnight-clear-links-failed-native-state.json`; the owned app closed.
+No application change was made in response to this harness assertion.

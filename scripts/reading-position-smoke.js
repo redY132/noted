@@ -69,9 +69,10 @@ async page=>{
    profiles.push({mode,motion,width:w,height:h,widthDrift:after-before,historyDrift:historyAfter-historyBefore});
   }
   await page.setViewportSize({width:1280,height:900});await editor.focus();await page.keyboard.press('Control+Home');const original=await editor.innerHTML();
-  await page.keyboard.type('Synthetic reading undo ');await width('comfortable');await page.keyboard.press('Escape');await editor.focus();await page.keyboard.press('Control+z');
+  await page.keyboard.type('Synthetic reading undo ');const typed=await editor.innerHTML();record('reading Undo probe inserts generated text',typed!==original&&(await editor.textContent()).includes('Synthetic reading undo '));
+  await width('comfortable');await page.keyboard.press('Escape');await editor.focus();await page.keyboard.press('Control+z');
   record('width changes do not add a document Undo step',await editor.innerHTML()===original);
-  await page.keyboard.press('Control+Shift+z');record('document Redo survives width changes',(await editor.textContent()).startsWith('Synthetic reading undo '));
+  await page.keyboard.press('Control+Shift+z');record('document Redo survives width changes',await editor.innerHTML()===typed);
   await page.keyboard.press('Control+z');await page.keyboard.press('Control+s');
   await page.waitForFunction(async({id,saved})=>{const note=window.__TAURI_INTERNALS__?await window.__TAURI_INTERNALS__.invoke('load_note',{id}):await(await import('/src/api.ts')).api.load(id);return JSON.stringify(note.content)===saved&&document.querySelector('#save-state').textContent.includes('Saved on this device');},{id:notes.long,saved});
   record('all reading tests restore the exact saved generated content',JSON.stringify((await load(notes.long)).content)===saved);
