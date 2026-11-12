@@ -28,6 +28,20 @@ async page=>{
   const background=el=>{for(let p=el;p;p=p.parentElement){const c=rgb(getComputedStyle(p).backgroundColor);if(c.length===3||c[3]===1)return c;}return[255,255,255];};
   return Math.min(...[...root.querySelectorAll('*')].filter(el=>el.getClientRects().length&&!el.closest('[data-color-sample],:disabled')&&(el.textContent.trim()||el.matches('input,select'))).map(el=>{const a=lum(rgb(getComputedStyle(el).color)),b=lum(background(el));return(Math.max(a,b)+.05)/(Math.min(a,b)+.05);}));
  });
+ const pinnedActions=async dialog=>{
+  const body=dialog.locator('.authoring-dialog-body'),before=await page.locator('.document-scroll').evaluate(el=>({top:el.scrollTop,left:el.scrollLeft}));await body.focus();await page.keyboard.press('End');
+  const id=await dialog.getAttribute('id');await page.waitForFunction(id=>{const el=document.querySelector('#'+id+' .authoring-dialog-body');return el.scrollHeight<=el.clientHeight+1||Math.abs(el.scrollTop-(el.scrollHeight-el.clientHeight))<2;},id);
+  const scrollable=await body.evaluate(el=>el.scrollHeight>el.clientHeight+1),scrolled=await body.evaluate(el=>el.scrollTop>0),fields=await body.locator('input:not(:disabled),select:not(:disabled),button:not(:disabled)').count();
+  for(let i=0;i<fields;i++){
+   await page.keyboard.press('Tab');await page.waitForFunction(id=>{const body=document.querySelector('#'+id+' .authoring-dialog-body'),focus=document.activeElement,rect=focus.getBoundingClientRect(),area=body.getBoundingClientRect();return body.contains(focus)&&focus.matches('input,select,button')&&rect.top>=area.top-1&&rect.bottom<=area.bottom+1;},id);
+  }
+  return dialog.evaluate((el,{before,scrollable,scrolled})=>{
+   const bounds=el.getBoundingClientRect(),body=el.querySelector('.authoring-dialog-body'),area=body.getBoundingClientRect(),focus=document.activeElement,rect=focus.getBoundingClientRect(),documentScroll=document.querySelector('.document-scroll');
+   const visible=[...el.querySelectorAll('header,footer,[role=status]')].every(node=>{const r=node.getBoundingClientRect();return r.top>=bounds.top&&r.bottom<=bounds.bottom;});
+   return{visible,scrollable,keyboardScrolled:!scrollable||scrolled,focusedFieldVisible:body.contains(focus)&&rect.top>=area.top-1&&rect.bottom<=area.bottom+1,documentStable:documentScroll.scrollTop===before.top&&documentScroll.scrollLeft===before.left};
+  },{before,scrollable,scrolled});
+ };
+ const actionsPass=value=>value.visible&&value.keyboardScrolled&&value.focusedFieldVisible&&value.documentStable;
  try{
  await page.setViewportSize({width:1400,height:900});await page.emulateMedia({reducedMotion:'reduce'});
  if(await page.locator('[data-panel-toggle=navigation]').getAttribute('aria-expanded')==='true')await page.locator('[data-panel-toggle=navigation]').click();
@@ -37,12 +51,14 @@ async page=>{
  await page.locator('#custom-color-open').click();await page.locator('#custom-color-value').fill('#abc');await page.locator('#custom-color-value').dispatchEvent('input');
  record('live color preview does not edit the document',await editor.innerHTML()===original);
  record('short hex synchronizes the native picker',await page.locator('#custom-color-picker').inputValue()==='#aabbcc');
- await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+ await page.locator('#custom-color-picker').evaluate(el=>{el.value='#2468ac';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ record('native color-input events update hex and preserve the document',await page.locator('#custom-color-value').inputValue()==='#2468ac'&&await editor.innerHTML()===original);
+ await page.locator('[data-color-close]').click();await dialog.waitFor({state:'hidden'});
  record('Cancel preserves content and restores its control',await editor.innerHTML()===original&&await page.locator('#custom-color-open').evaluate(el=>el===document.activeElement));
  await page.locator('#custom-color-open').click();await page.locator('#custom-color-value').fill('oops');await page.locator('#custom-color-value').dispatchEvent('input');
  record('invalid colors cannot apply',await page.locator('[data-color-apply]').isDisabled());
  await page.locator('#custom-color-value').fill('#13579b');await page.locator('#custom-color-value').dispatchEvent('input');
- await page.locator('[data-color-apply]').click();await dialog.waitFor({state:'hidden'});
+ await page.keyboard.press('Enter');await dialog.waitFor({state:'hidden'});
  const colored=await editor.innerHTML();record('custom color formats the chosen text',colored!==original&&await editor.locator('span[style*="color"]').count()>0);
  await page.keyboard.press('Control+z');record('custom color Undo restores the full projection',await editor.innerHTML()===original);
  await page.keyboard.press('Control+Shift+z');record('custom color Redo restores the full projection',await editor.innerHTML()===colored);
@@ -50,7 +66,7 @@ async page=>{
  await page.locator('[data-typography=fontSize]').fill('22');await page.locator('[data-typography=fontSize]').dispatchEvent('input');
  await page.locator('[data-paragraph-background]').selectOption('custom');await page.locator('[data-background-hex]').fill('#efe');await page.locator('[data-background-hex]').dispatchEvent('input');
  record('paragraph example preview leaves note content untouched',await editor.innerHTML()===colored);
- await page.keyboard.press('Escape');await page.locator('#paragraph-typography-dialog').waitFor({state:'hidden'});
+ await page.locator('[data-typography-close]').click();await page.locator('#paragraph-typography-dialog').waitFor({state:'hidden'});
  record('canceling paragraph appearance preserves existing formatting',await editor.innerHTML()===colored);
  await page.locator('#paragraph-typography-open').click();await page.locator('[data-typography=fontSize]').fill('999');await page.locator('[data-typography=fontSize]').dispatchEvent('input');
  record('invalid paragraph typography cannot apply',await page.locator('[data-typography-apply]').isDisabled());
@@ -74,7 +90,7 @@ async page=>{
  const originalWords=await editor.textContent();await editor.focus();await page.keyboard.press('Control+a');
  await page.locator('#table-action').selectOption('customTable');await page.locator('#table-start-rows').fill('4');await page.locator('#table-start-rows').dispatchEvent('input');
  record('custom table preview leaves existing prose unchanged',await editor.innerHTML()===styled);
- await page.keyboard.press('Escape');await page.locator('#table-insert-dialog').waitFor({state:'hidden'});
+ await page.locator('[data-table-close]').click();await page.locator('#table-insert-dialog').waitFor({state:'hidden'});
  record('canceling table insertion preserves the document',await editor.innerHTML()===styled);
  await page.locator('#table-action').selectOption('customTable');await page.locator('#table-start-rows').fill('0');await page.locator('#table-start-rows').dispatchEvent('input');
  record('invalid table sizes cannot apply',await page.locator('[data-start-table-apply]').isDisabled());
@@ -105,14 +121,15 @@ async page=>{
  const screenshotRoot=native?expected.workspace.replace(/[\\/]workspace$/,'/ui-evidence'):'output/playwright';
  for(const mode of ['light','dark']){
   await page.locator('#appearance-toggle').click();await page.locator('#appearance-mode').selectOption(mode);await page.keyboard.press('Escape');
-  for(const [width,height,large]of [[1200,800,false],[800,560,false],[390,840,false],[800,600,true]]){
+  for(const [width,height,large]of [[1200,800,false],[800,560,false],[390,840,false],[800,600,true],[800,360,false],[390,840,true]]){
    await page.setViewportSize({width,height});await page.evaluate(large=>document.documentElement.style.fontSize=large?'200%':'',large);
    await page.locator('#view-toggle').click();await page.locator('[data-panel-choice=formatting]').check();await page.keyboard.press('Escape');
    await page.locator('#custom-color-open').click();await dialog.waitFor({state:'visible'});
-   const measured=await dialog.evaluate(el=>{const r=el.getBoundingClientRect();return{fits:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight+.5,scrollable:el.scrollHeight>el.clientHeight,minimumControlHeight:Math.min(...[...el.querySelectorAll('button,input')].map(e=>e.getBoundingClientRect().height)),overflow:document.documentElement.scrollWidth>innerWidth+1};});
+   const measured=await dialog.evaluate(el=>{const r=el.getBoundingClientRect(),body=el.querySelector('.authoring-dialog-body');return{fits:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight+.5,scrollable:body.scrollHeight>body.clientHeight,minimumControlHeight:Math.min(...[...el.querySelectorAll('button,input')].map(e=>e.getBoundingClientRect().height)),overflow:document.documentElement.scrollWidth>innerWidth+1};});
    const minimumInterfaceContrast=await interfaceContrast(dialog);
-   profiles.push({mode,width,height,large,...measured,minimumInterfaceContrast});record(mode+' '+width+' '+height+' custom color fits, scrolls and keeps native targets',measured.fits&&!measured.overflow&&measured.minimumControlHeight>=44);
+   const profile={mode,width,height,large,...measured,minimumInterfaceContrast};profiles.push(profile);record(mode+' '+width+' '+height+' custom color fits, scrolls and keeps native targets',measured.fits&&!measured.overflow&&measured.minimumControlHeight>=44);
    record(mode+' '+width+' '+height+' color dialog interface text meets AA',minimumInterfaceContrast>=4.5);
+   profile.colorActions=await pinnedActions(dialog);record(mode+' '+width+' '+height+' color actions stay visible with local keyboard scrolling',actionsPass(profile.colorActions));
    await page.screenshot({path:screenshotRoot+'/custom-color-'+mode+'-'+width+'-'+height+(large?'-large':'')+'.png'});
    await page.keyboard.press('Tab');record(mode+' '+width+' '+height+' keyboard focus stays in the color dialog',await dialog.evaluate(el=>el.contains(document.activeElement)));
    await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
@@ -120,11 +137,13 @@ async page=>{
    await page.locator('[data-paragraph-background]').selectOption('custom');await page.locator('[data-background-hex]').fill('#fff2a5');await page.locator('[data-background-hex]').dispatchEvent('input');
    record(mode+' '+width+' '+height+' paragraph appearance fits and keeps 44px controls',await typography.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight+.5&&[...el.querySelectorAll('button,input,select')].every(e=>e.getBoundingClientRect().height>=44);}));
    record(mode+' '+width+' '+height+' paragraph dialog interface text meets AA',await interfaceContrast(typography)>=4.5);
+   profile.paragraphActions=await pinnedActions(typography);record(mode+' '+width+' '+height+' paragraph actions stay visible with local keyboard scrolling',actionsPass(profile.paragraphActions));
    await page.screenshot({path:screenshotRoot+'/paragraph-appearance-'+mode+'-'+width+'-'+height+(large?'-large':'')+'.png'});
    await page.keyboard.press('Escape');await typography.waitFor({state:'hidden'});
    await page.locator('#table-action').selectOption('customTable');const tableDialog=page.locator('#table-insert-dialog');await tableDialog.waitFor({state:'visible'});
    record(mode+' '+width+' '+height+' table dialog fits and keeps accessible targets',await tableDialog.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight+.5&&[...el.querySelectorAll('button,input:not([type=checkbox]),label.table-header-choice')].every(e=>e.getBoundingClientRect().height>=44);}));
    record(mode+' '+width+' '+height+' table dialog interface text meets AA',await interfaceContrast(tableDialog)>=4.5);
+   profile.tableActions=await pinnedActions(tableDialog);record(mode+' '+width+' '+height+' table actions stay visible with local keyboard scrolling',actionsPass(profile.tableActions));
    await page.screenshot({path:screenshotRoot+'/custom-table-'+mode+'-'+width+'-'+height+(large?'-large':'')+'.png'});
    await page.keyboard.press('Escape');await tableDialog.waitFor({state:'hidden'});
   }

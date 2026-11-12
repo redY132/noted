@@ -68,6 +68,7 @@ import { initializeReadingResize } from './reading-resize';
 import './writing-width.css';
 import './paragraph-typography.css';
 import './table-insert.css';
+import './authoring-dialog.css';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const escape = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

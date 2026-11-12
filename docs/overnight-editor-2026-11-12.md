@@ -404,3 +404,37 @@ Viewport preflight completed: all 368 frontend tests, strict typecheck and
 production build pass. The 58-check browser reading regression passes without
 relaxing earlier width/history/Undo assertions. Matching native revalidation
 is the next gate.
+
+## Verified viewport checkpoint and visible authoring actions
+
+`fa36c173e52f8da1c5f18c04ddcad885ce5eb988` passed the full matching native
+gate: 81 explorer, ten cached-proposal, 105 writing, 58 reading and 26
+format-selection checks. Archive `Noted-alpha-20261112-035736-fa36c17.zip`
+verified all 36 payloads with SHA-256
+`f2a6f82130c3a58f51792b8786ee25c4fe1cc53d6ab8c6854ae7a9c92a8e8491`.
+The owned fixture app closed; no models, sharing or personal workspace were used.
+
+Rendered native inspection found Paragraph appearance's Apply below the fold
+at 800x560. A browser geometry probe measured Apply at y=605..649 while the
+dialog ended at y=548. The three authoring dialogs now keep Cancel, validation
+and Apply visible while the named, keyboard-focusable options region scrolls.
+The repeat measured Apply at y=483..527 inside the same dialog. The controls,
+workflow, note content and Undo remain unchanged.
+
+The expanded keyboard test initially read End's scroll position before native
+smooth scrolling settled: it was 0 immediately and 327px after 300ms. The
+regression waits for the actual end position and visible focused field; it does
+not relax keyboard or document-position assertions. The new 800x360 profile
+also exposed real toolbar overflow: inherited flex-column wrapping put rows
+sideways and an uncontained screen-reader label extended the root to 819px.
+The bar now stays a vertical stack and owns absolute-label positioning. Row
+wrapping and all accessible labels remain. Full revalidation is pending.
+
+Authoring-dialog preflight passes all 368 frontend tests, strict typecheck,
+production build and 169 browser writing checks over twelve profiles. The
+expanded profiles include 800x360 and 390x840 at 200% text in both themes. Every
+enabled options field is traversed with Tab and must be fully visible; Cancel,
+validation and Apply stay within the dialog while the document's own scroll
+position remains unchanged. Browser screenshots were inspected at short and
+large-text sizes. The final workflow also exercises each real Cancel button,
+native color-input events, keyboard Enter submission and Escape closing.

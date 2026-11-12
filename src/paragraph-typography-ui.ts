@@ -4,8 +4,9 @@ import { NOTE_BACKGROUND_COLORS, backgroundColor } from './note-background.ts';
 import { normalizeTextColor } from './editor-extensions.ts';
 import { accentForeground, contrastRatio } from './appearance.ts';
 
-export const typographyMarkup=`<dialog id="paragraph-typography-dialog" aria-labelledby="paragraph-typography-title" inert>
+export const typographyMarkup=`<dialog id="paragraph-typography-dialog" class="authoring-dialog" aria-labelledby="paragraph-typography-title" inert>
  <form id="paragraph-typography-form" novalidate><header><h2 id="paragraph-typography-title">Paragraph appearance</h2><button type="button" data-typography-close>Cancel</button></header>
+ <div class="authoring-dialog-body" role="region" aria-label="Paragraph appearance options" tabindex="0">
  <p>Style the selected paragraphs and headings without changing your words or inline formatting. Only filled fields change; blank fields keep the current setting.</p>
  <p data-typography-scope></p>
  <div class="typography-fields"><label>Typeface<select data-typography="fontFamily"><option value="">Keep current</option><option value="inherit">Use inherited typeface</option><option value="system">System sans serif</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
@@ -16,7 +17,7 @@ export const typographyMarkup=`<dialog id="paragraph-typography-dialog" aria-lab
  <label data-background-custom hidden>Background hex color<input data-background-hex type="text" maxlength="7" placeholder="#fff0a3" spellcheck="false" autocomplete="off" aria-describedby="paragraph-background-help" /></label></div>
  <p id="paragraph-background-help">Backgrounds use a readable default text color. Existing inline text colors stay unchanged; check those against your background.</p>
  <section aria-label="Typography example" class="typography-preview"><h3>Example</h3><div><p data-typography-example>A paragraph with room for your ideas.</p></div><small>Example only. Apply keeps your original wording and inline formatting.</small><p data-background-contrast></p></section>
- <p data-typography-status role="status" aria-live="polite"></p>
+ </div><p data-typography-status role="status" aria-live="polite"></p>
  <footer><button type="button" data-typography-reset>Use inherited typography</button><button type="submit" data-typography-apply disabled>Apply appearance</button></footer>
  </form></dialog>`;
 

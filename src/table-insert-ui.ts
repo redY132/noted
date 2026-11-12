@@ -1,14 +1,15 @@
 import type { Editor } from '@tiptap/core';
 import { insertStartingTable, tableInsertionTarget, validStartingTable } from './table-insert.ts';
 
-export const tableInsertMarkup=`<dialog id="table-insert-dialog" aria-labelledby="table-insert-title" inert><form id="table-insert-form" novalidate>
+export const tableInsertMarkup=`<dialog id="table-insert-dialog" class="authoring-dialog" aria-labelledby="table-insert-title" inert><form id="table-insert-form" novalidate>
  <header><h2 id="table-insert-title">Insert table</h2><button type="button" data-table-close>Cancel</button></header>
+ <div class="authoring-dialog-body" role="region" aria-label="Table insertion options" tabindex="0">
  <p>Insert after the current paragraph or selected paragraphs in their container. Your existing words stay in place.</p>
  <div class="table-size-fields"><label>Starting rows<input type="number" id="table-start-rows" min="1" max="20" step="1" value="3" /></label><label>Starting columns<input type="number" id="table-start-columns" min="1" max="12" step="1" value="3" /></label></div>
  <label class="table-header-choice"><input type="checkbox" id="table-start-header" checked /> Use the first row as a header</label>
  <p>Start with up to 20 rows and 12 columns. Add or remove rows and columns later using Table actions.</p>
  <div class="starting-table-preview" role="region" aria-label="Empty table preview" tabindex="0"><table><caption data-start-table-caption></caption><tbody data-start-table-body></tbody></table></div>
- <p data-start-table-status role="status" aria-live="polite"></p><footer><button type="submit" data-start-table-apply>Insert table</button></footer>
+ </div><p data-start-table-status role="status" aria-live="polite"></p><footer><button type="submit" data-start-table-apply>Insert table</button></footer>
  </form></dialog>`;
 
 export function initializeTableInsert(o:{getEditor():Editor|null;sync():void;error(reason:unknown):void}){

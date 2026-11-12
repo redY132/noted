@@ -1,4 +1,4 @@
-#text-color-dialog { width:min(36rem,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:20px; color:var(--ui-text); background:var(--ui-surface); border:1px solid var(--ui-border); font: .875rem/1.5 system-ui,sans-serif; }
+#text-color-dialog { width:min(36rem,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:hidden; padding:20px; color:var(--ui-text); background:var(--ui-surface); border:1px solid var(--ui-border); font: .875rem/1.5 system-ui,sans-serif; }
 #text-color-dialog header, #text-color-dialog footer, .text-color-fields { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
 #text-color-dialog header { justify-content:space-between; }
 #text-color-dialog h2 { font-size:1.125rem; margin:0; }

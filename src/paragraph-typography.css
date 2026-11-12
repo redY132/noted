@@ -1,4 +1,4 @@
-#paragraph-typography-dialog { width:min(38rem,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:20px; color:var(--ui-text); background:var(--ui-surface); border:1px solid var(--ui-border); font:.875rem/1.5 system-ui,sans-serif; }
+#paragraph-typography-dialog { width:min(38rem,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:hidden; padding:20px; color:var(--ui-text); background:var(--ui-surface); border:1px solid var(--ui-border); font:.875rem/1.5 system-ui,sans-serif; }
 #paragraph-typography-dialog :is(header,footer) { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
 #paragraph-typography-dialog header { justify-content:space-between; }
 #paragraph-typography-dialog h2 { font-size:1.125rem; margin:0; }

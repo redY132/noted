@@ -4,13 +4,14 @@ import { normalizeTextColor } from './editor-extensions.ts';
 import { contrastRatio } from './appearance.ts';
 import { captureEditorSelection, restoreEditorSelection, type EditorSelectionSnapshot } from './editor-selection.ts';
 
-export const textColorMarkup = `<dialog id="text-color-dialog" aria-labelledby="text-color-title" inert>
+export const textColorMarkup = `<dialog id="text-color-dialog" class="authoring-dialog" aria-labelledby="text-color-title" inert>
  <form id="text-color-form" novalidate><header><h2 id="text-color-title">Custom text color</h2><button type="button" data-color-close>Cancel</button></header>
+ <div class="authoring-dialog-body" role="region" aria-label="Custom color options" tabindex="0">
  <p>Apply to selected text, or choose the color for what you type next. Cancel keeps your formatting.</p>
  <div class="text-color-fields"><label>Color picker<input id="custom-color-picker" type="color" value="#365b32" /></label><label>Hex color<input id="custom-color-value" type="text" maxlength="7" placeholder="#365b32" spellcheck="false" autocomplete="off" aria-describedby="custom-color-help custom-color-error" /></label></div>
  <p id="custom-color-help">Use #rgb or #rrggbb. These samples use plain light and dark paper; your note background and highlights may differ.</p>
  <div class="text-color-samples"><section><h3>On light paper</h3><p data-color-sample="light">A few words in your chosen color.</p><span data-color-ratio="light"></span></section><section><h3>On dark paper</h3><p data-color-sample="dark">A few words in your chosen color.</p><span data-color-ratio="dark"></span></section></div>
- <p id="custom-color-error" role="status" aria-live="polite"></p><footer><button type="button" data-color-default>Use default color</button><button type="submit" data-color-apply>Apply color</button></footer></form>
+ </div><p id="custom-color-error" role="status" aria-live="polite"></p><footer><button type="button" data-color-default>Use default color</button><button type="submit" data-color-apply>Apply color</button></footer></form>
 </dialog>`;
 
 export function initializeTextColor(o: { getEditor(): Editor | null; sync(): void; error(reason: unknown): void }) {
