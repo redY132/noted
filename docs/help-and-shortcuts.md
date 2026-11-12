@@ -1,5 +1,13 @@
 # Help and shortcuts
 
+**Text formatting > Paragraph appearance** edits selected paragraphs/headings
+using the document's existing typeface, size, line-height and spacing fields.
+Blank fields keep current values; the example changes without editing the note.
+Apply is one Undo step. Use inherited typography removes local type overrides
+while preserving inline marks, color and indentation. Automatic schema rules
+remain in control. Table and code selections are intentionally excluded from
+this workflow rather than being partially changed.
+
 **Text formatting > Custom color** previews a hex text color on light and dark
 paper, with measured contrast labels. Apply changes the chosen text, or what you
 type next at the caret. Cancel keeps the note unchanged. Apply and Use default

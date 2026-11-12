@@ -1,0 +1,19 @@
+#paragraph-typography-dialog { width:min(38rem,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:20px; color:var(--ui-text); background:var(--ui-surface); border:1px solid var(--ui-border); font:.875rem/1.5 system-ui,sans-serif; }
+#paragraph-typography-dialog :is(header,footer) { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+#paragraph-typography-dialog header { justify-content:space-between; }
+#paragraph-typography-dialog h2 { font-size:1.125rem; margin:0; }
+.typography-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.typography-fields label { display:flex; flex-direction:column; gap:5px; }
+#paragraph-typography-dialog :is(input,select,button) { min-height:44px; min-width:44px; max-width:100%; border-radius:4px; font:inherit; }
+#paragraph-typography-dialog :is(input,select) { width:100%; padding:6px; border:1px solid var(--ui-muted); background:var(--ui-surface); color:var(--ui-text); }
+#paragraph-typography-dialog button { padding:8px 12px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+#paragraph-typography-dialog button:hover:not(:disabled) { background:var(--ui-hover); }
+#paragraph-typography-dialog :disabled { cursor:not-allowed; opacity:.5; }
+#paragraph-typography-dialog :focus-visible { outline:2px solid var(--accent-text); outline-offset:2px; }
+.typography-preview h3 { font-size:.875rem; margin-bottom:6px; }
+.typography-preview > div { max-height:150px; overflow:auto; padding:12px; background:var(--ui-subtle); }
+.typography-preview p { margin-top:0; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
+.typography-preview small { color:var(--ui-muted); }
+[data-typography-status] { min-height:1.5em; }
+.formatbar #paragraph-typography-open { min-height:44px; }
+@media(max-width:480px) { .typography-fields { grid-template-columns:minmax(0,1fr); } }

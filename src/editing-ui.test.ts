@@ -4,6 +4,7 @@ import { JSDOM } from 'jsdom';
 import { Editor, type JSONContent } from '@tiptap/core';
 import { createEditorExtensions } from './editor-extensions.ts';
 import { editingMarkup, initializeEditingUI } from './editing-ui.ts';
+import { applyParagraphTypography, paragraphTargets } from './paragraph-typography.ts';
 
 function harness(content: JSONContent[]) {
   const dom = new JSDOM(`<!doctype html><body>${editingMarkup}<div id="editor"></div></body>`, { pretendToBeVisual: true, url: 'http://localhost/' });
@@ -130,6 +131,82 @@ test('custom color at the caret affects new typing only and code blocks cannot o
     h.editor.commands.setTextSelection(h.editor.state.doc.content.size-2);h.ui.sync();
     assert.equal(h.element<HTMLButtonElement>('#custom-color-open').disabled,true);
   }finally{h.dispose();}
+});
+
+test('manual paragraph typography preserves words, inline marks, IDs and unrelated style through Undo/Redo',()=>{
+ const h=harness([paragraph(text('Original', [{type:'bold'}]),text(' words')),{type:'heading',attrs:{id:'heading',level:2},content:[text('Heading')]}]);
+ try{
+  h.editor.commands.setTextSelection({from:1,to:h.editor.state.doc.content.size-1});
+  const before=h.editor.getJSON(),words=h.editor.state.doc.textContent;
+  assert.equal(paragraphTargets(h.editor).targets.length,2);
+  assert.equal(applyParagraphTypography(h.editor,{fontFamily:'serif',fontSize:21,lineHeight:1.9,spacing:18},h.editor.state.doc),2);
+  const after=h.editor.getJSON();assert.equal(h.editor.state.doc.textContent,words);
+  assert.equal(h.editor.state.doc.firstChild!.attrs.id,'paragraph');assert.equal(h.editor.state.doc.firstChild!.firstChild!.marks[0].type.name,'bold');
+  assert.equal(h.editor.state.doc.firstChild!.attrs.schemaStyle.fontSize,21);
+  assert.equal(h.editor.commands.undo(),true);assert.deepEqual(h.editor.getJSON(),before);
+  assert.equal(h.editor.commands.redo(),true);assert.deepEqual(h.editor.getJSON(),after);
+  applyParagraphTypography(h.editor,null);assert.equal(h.editor.state.doc.firstChild!.attrs.schemaStyle,null);
+  h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),after);
+ }finally{h.dispose();}
+});
+
+test('paragraph typography rejects invalid, stale, code and automatically governed changes atomically',()=>{
+ const h=harness([paragraph(text('Original')),{type:'codeBlock',content:[text('Code')]}]);
+ try{
+  h.editor.commands.setTextSelection(2);let before=h.editor.getJSON();
+  for(const change of [{fontSize:9},{lineHeight:4},{spacing:-1},{fontFamily:'url(x)'},{color:'#ffffff'}]){
+   assert.throws(()=>applyParagraphTypography(h.editor,change as never));assert.deepEqual(h.editor.getJSON(),before);
+  }
+  const captured=h.editor.state.doc;h.editor.commands.insertContent(' changed');before=h.editor.getJSON();
+  assert.throws(()=>applyParagraphTypography(h.editor,{fontSize:22},captured),/note changed/);assert.deepEqual(h.editor.getJSON(),before);
+  h.editor.commands.setTextSelection({from:1,to:h.editor.state.doc.content.size-1});
+  assert.throws(()=>applyParagraphTypography(h.editor,{fontSize:22}),/outside tables and code/);assert.deepEqual(h.editor.getJSON(),before);
+  h.editor.commands.setTextSelection(2);h.editor.view.dispatch(h.editor.state.tr.setDocAttribute('schemaPolicy',{mode:'automatic',enabledRules:['fontSize']}));before=h.editor.getJSON();
+  assert.throws(()=>applyParagraphTypography(h.editor,{fontSize:22}),/Automatic schema/);assert.deepEqual(h.editor.getJSON(),before);
+  assert.throws(()=>applyParagraphTypography(h.editor,null),/Automatic schema/);assert.deepEqual(h.editor.getJSON(),before);
+  assert.equal(applyParagraphTypography(h.editor,{spacing:16}),1);
+  h.editor.setEditable(false);assert.throws(()=>applyParagraphTypography(h.editor,{spacing:18}),/no longer editable/);
+ }finally{h.dispose();}
+});
+
+test('paragraph appearance previews and cancels without changes and applies only filled fields',()=>{
+ const h=harness([paragraph(text('Original words'))]);
+ try{
+  h.editor.commands.setTextSelection(2);const before=h.editor.getJSON();h.element('#paragraph-typography-open').click();
+  const size=h.element<HTMLInputElement>('[data-typography=fontSize]');size.value='22';size.dispatchEvent(new h.dom.window.Event('input'));
+  assert.deepEqual(h.editor.getJSON(),before);assert.equal(h.element('[data-typography-example]').style.fontSize,'22px');
+  h.element('[data-typography-close]').click();assert.deepEqual(h.editor.getJSON(),before);
+  assert.equal(document.activeElement?.id,'paragraph-typography-open');
+  h.element('#paragraph-typography-open').click();size.value='22';size.dispatchEvent(new h.dom.window.Event('input'));
+  h.element('#paragraph-typography-form').dispatchEvent(new h.dom.window.Event('submit',{cancelable:true}));
+  assert.deepEqual(h.editor.state.doc.firstChild!.attrs.schemaStyle,{fontSize:22});h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+  h.editor.view.dispatch(h.editor.state.tr.setDocAttribute('schemaPolicy',{mode:'automatic',enabledRules:['fontSize']}));h.element('#paragraph-typography-open').click();
+  assert.equal(size.disabled,true);assert.equal(h.element<HTMLButtonElement>('[data-typography-reset]').disabled,true);
+  assert.match(h.element('[data-typography-scope]').textContent!,/Automatic schema/);h.element('[data-typography-close]').click();
+ }finally{h.dispose();}
+});
+
+test('inherited typography preserves color and indentation and no-op typography does not create history',()=>{
+ const h=harness([paragraph(text('Original'))]);
+ try{
+  h.editor.commands.setTextSelection(2);assert.equal(applyParagraphTypography(h.editor,{}),0);assert.equal(h.editor.can().undo(),false);
+  h.editor.view.dispatch(h.editor.state.tr.setNodeMarkup(0,undefined,{...h.editor.state.doc.firstChild!.attrs,indent:2,schemaStyle:{color:'#123456',indent:2,fontSize:20}}));
+  const before=h.editor.getJSON();applyParagraphTypography(h.editor,null);
+  assert.deepEqual(h.editor.state.doc.firstChild!.attrs.schemaStyle,{color:'#123456',indent:2});assert.equal(h.editor.state.doc.firstChild!.attrs.indent,2);
+  h.editor.commands.undo();assert.deepEqual(h.editor.getJSON(),before);
+ }finally{h.dispose();}
+});
+
+test('paragraph typography refuses table selections without partially styling adjacent prose',()=>{
+ const cell:JSONContent={type:'tableCell',content:[{type:'paragraph',attrs:{id:'cell'},content:[text('Inside table')]}]};
+ const table:JSONContent={type:'table',content:[{type:'tableRow',content:[cell]}]};
+ const h=harness([paragraph(text('Outside table')),table]);
+ try{
+  h.editor.commands.setTextSelection({from:1,to:h.editor.state.doc.content.size-1});const before=h.editor.getJSON();
+  assert.throws(()=>applyParagraphTypography(h.editor,{fontSize:20}),/outside tables and code/);assert.deepEqual(h.editor.getJSON(),before);
+  let cell=0;h.editor.state.doc.descendants((node,pos)=>{if(node.attrs.id==='cell')cell=pos+1;});h.editor.commands.setTextSelection(cell);h.ui.sync();
+  assert.equal(h.element<HTMLButtonElement>('#paragraph-typography-open').disabled,true);
+ }finally{h.dispose();}
 });
 
 test('undo and redo buttons track actual history availability', () => {

@@ -19,6 +19,12 @@ schema/layout. A centered bounded column serves sustained prose; Full width is
 the compatible default for existing notes and free-placement content remains
 scrollable. No new panel, animation or decoration is needed.
 
+Paragraph appearance reuses the document's existing typography properties for
+manual selection edits. A focused dialog separates paragraph-wide type from
+inline marks; blank fields mean Keep current. Show an example before Apply,
+keep automatic schema rules authoritative, and isolate each accepted change in
+Undo. Use the same fields, native controls, theme and spacing as custom color.
+
 ## Progressive explorer, November 11
 
 This direction supersedes the older persistent expanded tree below. Keep the

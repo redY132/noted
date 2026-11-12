@@ -5,6 +5,8 @@ import { indentationHint, normalizeTextColor } from './editor-extensions.ts';
 import { findInDocument, type Match } from './editor-search.ts';
 import { normalizeNoteLink } from './note-links.ts';
 import { initializeTextColor, textColorMarkup } from './text-color-ui.ts';
+import { initializeTypography, typographyMarkup } from './paragraph-typography-ui.ts';
+import { paragraphTargets } from './paragraph-typography.ts';
 
 const button = (action: string, label: string, content: string, shortcut = '') => `<button type="button" data-edit="${action}" aria-label="${label}" title="${label}${shortcut ? ` (${shortcut})` : ''}">${content}</button>`;
 export const editingMarkup = `
@@ -43,7 +45,7 @@ export const editingMarkup = `
  <div><input id="replace-text" aria-label="Replacement text" placeholder="Replace with" /><button id="replace-one">Replace</button><button id="replace-all">Replace all</button></div>
 </section>
 <dialog id="url-dialog"><form id="url-form"><span class="eyebrow">LINK TO A WEB PAGE</span><h2>Add or edit link</h2><label>URL<input id="url-value" type="url" required placeholder="https://example.com" /></label><label id="url-label-row">Link text<input id="url-label" placeholder="Use URL as text" /></label><p class="dialog-description">Links are stored locally. Click a web link to open it in your browser; no linked content is fetched until you follow it.</p><div class="dialog-actions"><button type="button" id="url-cancel">Cancel</button><button type="submit" class="primary">Apply link</button></div></form></dialog>
-${textColorMarkup}`;
+${textColorMarkup}${typographyMarkup}`;
 
 type Options = { getEditor: () => Editor | null; getSchema: () => SchemaId; error: (message: unknown) => void };
 export function initializeEditingUI({getEditor, getSchema, error}: Options) {
@@ -54,6 +56,9 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
  let searchTimer: ReturnType<typeof setTimeout> | undefined;
  const marks = ['bold','italic','underline','strike','highlight','code','subscript','superscript'];
  const customColor = initializeTextColor({getEditor,sync:()=>sync(),error});
+ const typography=initializeTypography({getEditor,sync:()=>sync(),error});
+ $('#block-type').closest('label')!.insertAdjacentHTML('afterend','<button type="button" id="paragraph-typography-open" aria-haspopup="dialog" aria-controls="paragraph-typography-dialog">Paragraph appearance</button>');
+ $('#paragraph-typography-open').onclick=()=>typography.open();
  $('#custom-color-open').onclick=()=>customColor.open();
  function tableCommand(editor: Editor, command: string, dry = false): boolean {
    const chain = dry ? editor.can().chain() : editor.chain().focus();
@@ -220,6 +225,8 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
    if(!editor || editor.isDestroyed) return;
    const linkAllowed=editor.isEditable&&editor.can().setMark('link');
    $<HTMLButtonElement>('#custom-color-open').disabled=!editor.isEditable||!editor.can().setMark('textStyle');
+   const paragraphSelection=paragraphTargets(editor);
+   $<HTMLButtonElement>('#paragraph-typography-open').disabled=!editor.isEditable||paragraphSelection.unsupported||!paragraphSelection.targets.length;
    $<HTMLButtonElement>('#insert-link').disabled=!linkAllowed;
    const nearestList=(position: typeof editor.state.selection.$from)=>{
      for(let depth=position.depth;depth>0;depth--) if(['bulletList','orderedList','taskList'].includes(position.node(depth).type.name)) return position.node(depth).type.name;
