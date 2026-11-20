@@ -1,5 +1,19 @@
 # Navigation direction
 
+## Local folder schema review, November 20
+
+Keep schemas in searchable Layout tools and folder customization, without a new
+writing toolbar item. Add optional exact-version guidance to an individual
+folder. It is advisory: the note's explicit schema remains authoritative and
+subfolders do not inherit it. Show the folder choice beside a local difference
+report in Schemas and layout. Review chooses a definition, Preview shows the
+checked result, and Apply remains explicit and undoable. Put the generated
+example after the authoring controls, at the bottom of the dialog. Use existing
+neutral surfaces, system control type, readable accent and 44px targets; keep
+ENERGY 1 / RHYTHM 2 / MOTION 2, with no new assets or motion. Free-placement
+geometry and prose remain unchanged by review or folder moves. Example documents
+do not imply required sections, and no model or access changes are involved.
+
 ## Resume writing after search, November 20
 
 Keep existing search, full folder paths, paging and recent-visit composition.

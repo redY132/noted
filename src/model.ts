@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/core';
 import type { NotedDocumentV2 } from './document-model';
 
 export type SchemaId = 'default' | 'compact' | 'outline';
-export interface Folder { id: string; name: string; parentId: string | null }
+export interface Folder { id: string; name: string; parentId: string | null; schemaReference?: import('./document-schema').SchemaReference | null }
 export interface NoteSummary {
   id: string; title: string; folderId: string | null; tags: string[];
   revision: number; createdAt: string; updatedAt: string;

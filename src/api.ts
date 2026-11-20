@@ -5,6 +5,7 @@ import { registerImageSource, unregisterImageSource } from './component-motion';
 import { previewRelationOperation, type PreviewRelations } from './relations-preview';
 import { documentFromEditor, documentToEditor, previewDocumentOperations, type DocumentPermission, type DocumentOperation } from './document-model';
 import { reviewTiming } from './review-calendar';
+import { validSchemaReference } from './document-schema';
 import type { Page, PairState, PairMutation, PickerNote, ConnectionEntry, ReferenceEntry, RelatedNote, ConnectionSearchPage, ConnectionSearchScope } from './model';
 
 export const browserPreview = !isTauri();
@@ -38,6 +39,8 @@ async function preview<T>(command: string, args: Record<string, unknown> = {}): 
   switch (command) {
 
     case 'update_folder': {
+      const reference=(args.folder as Folder).schemaReference;
+      if(reference!=null&&!validSchemaReference(reference))throw new Error('Invalid folder schema reference.');
       const folder=args.folder as Folder,expected=args.expected as Folder,index=store.folders.findIndex(f=>f.id===folder.id);if(index<0||JSON.stringify(store.folders[index])!==JSON.stringify(expected))throw new Error('Folder changed elsewhere. Reopen its settings.');if(!folder.name.trim()||folder.name.length>100)throw new Error('A folder needs a name.');const seen=new Set([folder.id]);let parent=folder.parentId;while(parent){if(seen.has(parent))throw new Error('A folder cannot move inside itself or a descendant.');seen.add(parent);const next=store.folders.find(f=>f.id===parent);if(!next)throw new Error('Parent is missing.');parent=next.parentId;}store.folders[index]=folder;persist(store);result=folder;break;
     }
     case 'list_trash':result=JSON.parse(localStorage.getItem('noted-preview-trash')??'[]').map(summary);break;

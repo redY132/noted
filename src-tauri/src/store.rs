@@ -79,6 +79,8 @@ pub struct Folder {
     pub id: String,
     pub name: String,
     pub parent_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema_reference: Option<Value>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -309,6 +311,9 @@ impl Store {
             let folder: Folder = serde_json::from_slice(&fs::read(&path).map_err(err)?)
                 .map_err(|e| format!("Invalid folder {}: {e}; file preserved", path.display()))?;
             valid_id(&folder.id)?;
+            if let Some(reference) = &folder.schema_reference {
+                crate::document::schema_reference(reference)?;
+            }
             if path.file_stem().and_then(|s| s.to_str()) != Some(folder.id.as_str()) {
                 return Err("Folder filename mismatch; file preserved".into());
             }
@@ -350,6 +355,7 @@ impl Store {
             id: Uuid::new_v4().to_string(),
             name,
             parent_id,
+            schema_reference: None,
         };
         atomic_write(
             &self.path("folders", &folder.id)?,

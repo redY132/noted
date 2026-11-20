@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$PlaywrightCLI,[switch]$WritingCustomization,[switch]$LargeWriting,[switch]$Toolbox)
+param([Parameter(Mandatory=$true)][string]$PlaywrightCLI,[switch]$WritingCustomization,[switch]$LargeWriting,[switch]$Toolbox,[switch]$SchemaGuidance)
 $ErrorActionPreference='Stop'
 $notedRepo=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $notedNode=(Get-Command node -ErrorAction Stop).Source
@@ -70,6 +70,15 @@ try {
   if($notedExplorerExit -ne 0 -or -not $notedExplorerJSON){$notedExplorerResult|Select-Object -First 12|Write-Output;throw 'NATIVE_EXPLORER_CHECK_INCOMPLETE'}
   $notedExplorerChecked=$notedExplorerJSON|ConvertFrom-Json;if(-not $notedExplorerChecked.passed -or -not $notedExplorerChecked.native){throw 'NATIVE_EXPLORER_CHECK_FAILED'}
   $notedState.explorerPassed=$true;$notedState.explorerChecks=$notedExplorerChecked.checks.Count;$notedState.explorerProfiles=$notedExplorerChecked.profiles.Count
+ if($SchemaGuidance){
+  Push-Location -LiteralPath $notedRepo
+  try{$schemaResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\folder-schema-smoke.js 2>&1;$schemaExit=$LASTEXITCODE}finally{Pop-Location}
+  $schemaLog=Join-Path $notedTrial 'folder-schema.log';$schemaResult|Set-Content -LiteralPath $schemaLog -Encoding utf8;$notedState.schemaLog=$schemaLog
+  $schemaJSON=$schemaResult|Where-Object {$_ -match '^\{"passed":'}|Select-Object -First 1
+  if($schemaExit -ne 0 -or -not $schemaJSON){throw 'FOLDER_SCHEMA_CHECK_INCOMPLETE'}
+  $schemaChecked=$schemaJSON|ConvertFrom-Json;if(-not $schemaChecked.passed -or -not $schemaChecked.native){throw 'FOLDER_SCHEMA_CHECK_FAILED'}
+  $notedState.schemaPassed=$true;$notedState.schemaChecks=$schemaChecked.checks.Count;$notedState.schemaProfiles=$schemaChecked.profiles.Count
+ }
  if($WritingCustomization){
   Push-Location -LiteralPath $notedRepo
   try{$writingResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\writing-customization-smoke.js 2>&1;$writingExit=$LASTEXITCODE}finally{Pop-Location}

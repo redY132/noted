@@ -493,6 +493,7 @@ fn stage(bundle: &Bundle, path: &Path) -> Result<Manifest> {
         id: bundle.folder_id.clone(),
         name: "Logseq import (private)".into(),
         parent_id: None,
+        schema_reference: None,
     };
     let ids: BTreeSet<_> = bundle.pages.iter().map(|p| p.id.clone()).collect();
     if ids.len() != bundle.pages.len() {

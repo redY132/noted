@@ -5,6 +5,7 @@ import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { SchemaIndentation } from './editor-extensions.ts';
 import { SchemaPresentation, SchemaRegistry, type DocumentSchema } from './document-schema.ts';
+import type {Folder} from './model.ts';
 import { initializeSchemaUI, localSchemaRegistry } from './schema-ui.ts';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true, url: 'http://localhost/' });
@@ -17,12 +18,12 @@ Object.defineProperties(globalThis, {
 dom.window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
 dom.window.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new dom.window.Event('close')); };
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-function setup() {
+function setup(getFolder?:()=>Folder|undefined) {
   const root = document.createElement('div'), element = document.createElement('div'); document.body.append(root, element);
   const editor = new Editor({ element, extensions: [StarterKit, SchemaIndentation, SchemaPresentation], content: '<p>Preserve these words.</p>' });
   const definition: DocumentSchema = { formatVersion: 1, id: 'test', version: 1, name: 'Test', rules: { body: { fontSize: 18, spacing: 10 } } };
   const registry = new SchemaRegistry([definition]), errors: unknown[] = [];
-  const ui = initializeSchemaUI(root, { getEditor: () => editor, registry, error: error => errors.push(error) });
+  const ui = initializeSchemaUI(root, { getFolder, getEditor: () => editor, registry, error: error => errors.push(error) });
   const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   return { editor, registry, root, ui, $, errors, destroy() { ui.destroy(); editor.destroy(); root.remove(); element.remove(); } };
 }
@@ -76,6 +77,36 @@ test('choosing schemas renders a generated example without touching the note, it
   assert.deepEqual(s.editor.getJSON(),before);assert.deepEqual(s.editor.state.selection.toJSON(),selection);assert.equal(s.editor.can().undo(),false);
   const previous=s.$('[data-schema-example] .tiptap');picker.value='compact@1';picker.dispatchEvent(new dom.window.Event('change'));
   assert.equal(previous.isConnected,false);s.ui.close();assert.equal(s.$('[data-schema-example]').childElementCount,0);
+ }finally{s.destroy();}
+});
+
+test('folder guidance is a local review, follows the exact folder, and never replaces a note pin or content',()=>{
+ let folder:Folder|undefined={id:'folder-a',name:'Research',parentId:null,schemaReference:{id:'test',version:1}};
+ const s=setup(()=>folder);try{
+  s.ui.open();const before=s.editor.getJSON();
+  assert.match(s.$('[data-schema-folder-status]').textContent!,/Research:.*v1/);
+  assert.equal(s.$('[data-schema-folder-review]').hidden,false);s.$('[data-schema-folder-review]').click();
+  assert.equal(s.$<HTMLSelectElement>('[data-schema-version]').value,'test@1');
+  assert.match(s.$('[data-schema-review-status]').textContent!,/Reviewing without changing/);
+  assert.match(s.$('[data-schema-review-issues]').textContent!,/fontSize should be 18/);
+  assert.deepEqual(s.editor.getJSON(),before);assert.equal(s.editor.can().undo(),false);
+  s.ui.close();folder={id:'folder-b',name:'Free work',parentId:null,schemaReference:{id:'free-placement',version:1}};
+  s.ui.open();s.$('[data-schema-folder-review]').click();assert.equal(s.$<HTMLSelectElement>('[data-schema-version]').value,'free-placement@1');
+  assert.match(s.$('[data-schema-review-issues]').textContent!,/independent free-positioned/);assert.deepEqual(s.editor.getJSON(),before);
+  s.ui.close();folder={id:'folder-c',name:'No inherited rules',parentId:'folder-b'};s.ui.open();assert.match(s.$('[data-schema-folder-status]').textContent!,/no folder schema/);assert.equal(s.$('[data-schema-folder-review]').hidden,true);
+  s.ui.close();folder={id:'folder-d',name:'Missing definition',parentId:null,schemaReference:{id:'missing',version:9}};s.ui.open();assert.match(s.$('[data-schema-folder-status]').textContent!,/unavailable/);assert.equal(s.$('[data-schema-folder-review]').hidden,true);assert.deepEqual(s.editor.getJSON(),before);
+  assert.deepEqual(s.errors,[]);
+ }finally{s.destroy();}
+});
+
+test('local review updates after applying and Undo without inventing required sections',async()=>{
+ const s=setup();try{
+  s.ui.open();const picker=s.$<HTMLSelectElement>('[data-schema-version]');picker.value='test@1';picker.dispatchEvent(new dom.window.Event('change'));
+  const before=s.editor.getJSON();s.$('[data-schema-preview]').click();await settle();s.$('[data-schema-apply]').click();await settle();s.ui.sync();
+  assert.match(s.$('[data-schema-review-status]').textContent!,/Formal rules match/);assert.equal(s.$('[data-schema-review-issues]').childElementCount,0);
+  s.editor.commands.undo();s.ui.sync();assert.deepEqual(s.editor.getJSON(),before);assert.match(s.$('[data-schema-review-issues]').textContent!,/fontSize/);
+  assert.ok(s.$('.schema-example').compareDocumentPosition(s.$('[data-schema-preview]'))&dom.window.Node.DOCUMENT_POSITION_PRECEDING);
+  assert.doesNotMatch(s.$('[data-schema-review-issues]').textContent!,/missing section|insert heading/i);
  }finally{s.destroy();}
 });
 

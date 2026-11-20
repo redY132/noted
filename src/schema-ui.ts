@@ -2,7 +2,8 @@ import {applyEditorProjection} from './document-editor.ts';
 import {documentFromEditor} from './document-model.ts';
 import {renderSchemaExample} from './schema-example.ts';
 import type { JSONContent } from '@tiptap/core';
-import type {Note} from './model.ts';
+import type {Folder,Note} from './model.ts';
+import {schemaAdherence} from './document-schema.ts';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { applySchema, schemaProjection, needsFreePlacement, sameDocumentSchema, bindSchemaRegistry, BUILTIN_SCHEMAS, previewSchema, SCHEMA_STYLE_KEYS, SCHEMA_TARGETS, SchemaRegistry, schemaStyleCSS, setSchemaReference, validSchemaPolicy, validSchemaReference, validateDocumentSchema, type DocumentSchema, type SchemaPolicy, type SchemaReference, type SchemaStyle, type SchemaStyleKey, type SchemaTarget } from './document-schema.ts';
@@ -11,8 +12,10 @@ export const schemaEditorMarkup = `<button type="button" data-schema-open aria-h
 <dialog class="schema-editor" aria-label="Note schemas">
  <form method="dialog"><div class="schema-editor-heading"><strong>Note schemas</strong><button type="submit" aria-label="Close schema editor">×</button></div></form>
  <p>Choose a saved version for this note. Suggestions preserve explicit formatting; automatic rules are optional.</p>
+ <section class="schema-local-review" aria-label="Local schema review"><h3>Check this note locally</h3><p data-schema-folder-status></p><button type="button" data-schema-folder-review hidden>Review folder schema</button><p data-schema-review-status role="status" aria-live="polite"></p><ul data-schema-review-issues></ul><p>No AI or network is used. Review differences, then Preview suggestions and Apply preview if you want them. Explicit formatting can remain different. Free placement never requires a fixed outline or rearranges panels while you write.</p></section>
  <div class="schema-fields"><label>Saved version<select data-schema-version aria-label="Saved schema version"></select></label><button type="button" data-schema-pin>Use this version</button><button type="button" data-schema-new>New schema</button></div>
- <section class="schema-example"><h3>Example document</h3><p>Generated sample text, using this definition’s formal rules. Choosing a version here does not change your note. Whole-document guidance is descriptive and is not shown in this sample.</p><div data-schema-example role="region" aria-label="Schema example document" tabindex="0"></div></section>
+ <div class="schema-fields"><button type="button" data-schema-preview>Preview suggestions</button><button type="button" data-schema-apply disabled>Apply preview</button></div>
+ <div class="rendered-proposal-preview" role="region" tabindex="0" aria-label="Schema proposal preview" data-schema-preview-content></div>
  <div class="schema-fields"><label>Name<input data-schema-name maxlength="100" /></label><label>Rule<select data-schema-target aria-label="Schema rule">${SCHEMA_TARGETS.map(target => `<option value="${target}">${target === 'body' ? 'Body text' : `Heading ${target.slice(-1)}`}</option>`).join('')}</select></label></div>
  <div class="schema-fields schema-style-fields">
   <label>Typeface<select data-style="fontFamily"><option value="">Inherit</option><option value="system">System sans serif</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
@@ -25,9 +28,8 @@ export const schemaEditorMarkup = `<button type="button" data-schema-open aria-h
  <label>Layout policy<select data-schema-layout aria-label="Schema layout policy"><option value="">Typography rules only</option><option value="free">Free placement</option></select></label><p>Free placement creates independent movable panels when Preview / Apply is accepted. It never continuously rearranges your writing.</p><div class="schema-fields"><button type="button" data-schema-capture>Use this whole document as guidance</button><button type="button" data-schema-ai>AI adherence suggestions</button></div><p data-schema-guide-status></p><details><summary>Editable text definition</summary><textarea data-schema-source aria-label="Schema JSON definition" rows="10" spellcheck="false"></textarea></details>
  <div class="schema-fields"><button type="button" data-schema-publish>Save as new version</button><span data-schema-pin-label></span></div>
  <fieldset><legend>Automatic rules for this note</legend><label><input data-schema-auto type="checkbox" /> Enforce selected rules automatically</label><div class="schema-rule-checks">${SCHEMA_STYLE_KEYS.map(key => `<label><input type="checkbox" data-enforce="${key}" /> ${({ fontFamily: 'Typeface', fontSize: 'Size', lineHeight: 'Line height', color: 'Color', spacing: 'Spacing', indent: 'Indentation' } as Record<string, string>)[key]}</label>`).join('')}</div><button type="button" data-schema-policy>Save rule preferences</button></fieldset>
- <div class="schema-fields"><button type="button" data-schema-preview>Preview suggestions</button><button type="button" data-schema-apply disabled>Apply preview</button></div>
- <div class="rendered-proposal-preview" role="region" tabindex="0" aria-label="Schema proposal preview" data-schema-preview-content></div>
  <p data-schema-status role="status" aria-live="polite"></p>
+ <section class="schema-example"><h3>Example document</h3><p>Generated sample text, using this definition's formal rules. Choosing a version here does not change your note. Whole-document guidance is descriptive and is not shown in this sample.</p><div data-schema-example role="region" aria-label="Schema example document" tabindex="0"></div></section>
 </dialog>`;
 
 const styles = `.schema-editor{width:660px;max-height:calc(100dvh - 36px);overflow:auto;font:13px system-ui,sans-serif;padding:20px;background:var(--ui-surface,#fff);color:var(--ui-text,#222);border:1px solid var(--ui-border,#ccc)}.schema-editor-heading,.schema-fields{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.schema-editor-heading{align-items:center;justify-content:space-between}.schema-editor p{line-height:1.5;color:var(--ui-muted,#777)}.schema-editor label{display:flex;flex-direction:column;gap:5px}.schema-editor input,.schema-editor select,.schema-editor textarea{font:inherit;padding:6px;border:1px solid var(--ui-border,#bbb);border-radius:5px;background:var(--ui-subtle,#fff);color:inherit;max-width:100%}.schema-editor input[type=checkbox]{padding:0}.schema-editor input[type=number]{width:105px}.schema-editor button{padding:7px 10px;border:1px solid var(--ui-border,#ccc);border-radius:5px}.schema-fields{margin:12px 0}.schema-style-fields{align-items:start}.schema-editor textarea{box-sizing:border-box;width:100%;font:12px Consolas,monospace;resize:vertical}.schema-editor details{margin-block:12px}.schema-editor summary{cursor:pointer}.schema-editor fieldset{border:1px solid var(--ui-border,#ccc);border-radius:6px;margin:15px 0;padding:10px}.schema-editor fieldset label{display:flex;flex-direction:row;align-items:center}.schema-rule-checks{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.schema-preview{max-height:180px;overflow:auto}.schema-preview>div{border:1px solid var(--ui-border,#ccc);padding:10px;border-radius:5px}.schema-preview small{display:block;color:var(--ui-muted,#777);margin-top:6px}`;
@@ -41,6 +43,7 @@ export function localSchemaRegistry(storage: Pick<Storage, 'getItem' | 'setItem'
 interface Options {
   getEditor: () => Editor | null;
   getNote?:()=>Note|null;
+  getFolder?:()=>Folder|undefined;
   askAI?:()=>void;
   registry: SchemaRegistry;
   /** Legacy preset used when an old note has no explicit pinned version. */
@@ -53,6 +56,7 @@ interface Options {
 export function initializeSchemaUI(host: HTMLElement, options: Options) {
   host.innerHTML = schemaEditorMarkup;
   const style = document.createElement('style'); style.textContent = styles; host.append(style);
+  style.textContent += '.schema-editor{box-sizing:border-box;max-width:calc(100vw - 24px)}.schema-editor button,.schema-editor select,.schema-editor input:not([type=checkbox]){min-height:44px;box-sizing:border-box}.schema-local-review{margin-block:16px}.schema-local-review h3{margin-block:0 8px}.schema-local-review ul{padding-left:22px;overflow-wrap:anywhere}.schema-local-review li{margin-block:6px}.schema-fields>label{min-width:0;max-width:100%}.schema-fields select{max-width:100%}';
   const $ = <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector)!;
   const dialog = $<HTMLDialogElement>('dialog'), picker = $<HTMLSelectElement>('[data-schema-version]');
   let draft = structuredClone(BUILTIN_SCHEMAS[0]), target: SchemaTarget = 'body';
@@ -60,6 +64,23 @@ export function initializeSchemaUI(host: HTMLElement, options: Options) {
   let previewEpoch=0,disposeExample:(()=>void)|undefined;
   function example(){disposeExample?.();disposeExample=undefined;if(dialog.open)disposeExample=renderSchemaExample($('[data-schema-example]'),draft);}
   let boundEditor: Editor | null = null;
+  let reviewedDoc: PMNode | null = null;
+  function review() {
+    const editor=options.getEditor();if(!editor)return;
+    reviewedDoc=editor.state.doc;
+    const ref=reference(editor),schema=options.registry.get(draft),list=$('[data-schema-review-issues]');list.replaceChildren();
+    if(!schema||sourceDirty||!sameDocumentSchema(schema,draft)){$('[data-schema-review-status]').textContent='Save this definition as a version before checking it against the note.';return;}
+    const matches=ref.id===schema.id&&ref.version===schema.version;
+    const issues=schemaAdherence(documentFromEditor(editor.getJSON(),options.getNote?.()?.id??crypto.randomUUID(),options.getNote?.()?.document),schema);
+    $('[data-schema-review-status]').textContent=`${matches?'Selected on this note':'Reviewing without changing this note'}: ${schema.name} v${schema.version}. ${issues.length?'Presentation differences are listed below.':'Formal rules match.'}${schema.guide?' Whole-document resemblance needs your review; it is not a strict rule.':''}`;
+    const messages=new Set(issues.map(issue=>issue.replace(/^body [^:]*:/,'Body text:').replace(/^heading([1-6]) [^:]*:/,'Heading $1:')));
+    for(const message of messages){const li=document.createElement('li');li.textContent=message;list.append(li);}
+  }
+  function folderGuidance(){
+    const folder=options.getFolder?.(),ref=folder?.schemaReference,schema=ref?options.registry.get(ref):undefined;
+    $('[data-schema-folder-status]').textContent=ref?`${folder!.name}: ${schema?`${schema.name} v${schema.version}`:`schema ${ref.id} v${ref.version} is unavailable`}. Guidance applies only to this folder. Notes keep their own selected version.`:folder?`${folder.name} has no folder schema. Choose one in Customize folder if you want shared guidance.`:'This note is outside a folder. Its own schema remains available.';
+    $('[data-schema-folder-review]').hidden=!schema;
+  }
   const status = (message: string) => { $('[data-schema-status]').textContent = message; };
   const run = (fn: () => void | Promise<void>) => Promise.resolve().then(fn).catch(options.error);
   const reference = (editor: Editor): SchemaReference => validSchemaReference(editor.state.doc.attrs.schemaReference)
@@ -68,7 +89,7 @@ export function initializeSchemaUI(host: HTMLElement, options: Options) {
     ? editor.state.doc.attrs.schemaPolicy : { mode: 'suggest', enabledRules: [] };
   let renderedPreview:{dispose:()=>void}|void;
   function invalidatePreview() { renderedPreview?.dispose();renderedPreview=undefined; previewEpoch++;preview = null; $<HTMLButtonElement>('[data-schema-apply]').disabled = true; $('[data-schema-preview-content]').replaceChildren(); }
-  function writeSource() { $<HTMLTextAreaElement>('[data-schema-source]').value = JSON.stringify(draft, null, 2); sourceDirty = false; invalidatePreview(); example(); }
+  function writeSource() { $<HTMLTextAreaElement>('[data-schema-source]').value = JSON.stringify(draft, null, 2); sourceDirty = false; invalidatePreview(); example(); review(); }
   function readSource() {
     if (sourceDirty) { const value: unknown = JSON.parse($<HTMLTextAreaElement>('[data-schema-source]').value); validateDocumentSchema(value); draft = structuredClone(value); fillForm(); sourceDirty = false; }
     draft.name = $<HTMLInputElement>('[data-schema-name]').value.trim();
@@ -100,7 +121,7 @@ export function initializeSchemaUI(host: HTMLElement, options: Options) {
     for (const input of host.querySelectorAll<HTMLInputElement>('[data-enforce]')) input.checked = selectedPolicy.enabledRules.includes(input.dataset.enforce as SchemaStyleKey);
     const pinned = options.registry.get(ref);
     $('[data-schema-pin-label]').textContent = pinned ? `This note: ${pinned.name} v${pinned.version}` : `Unavailable schema: ${ref.id} v${ref.version}. Saved formatting is preserved.`;
-    status(''); dialog.showModal();example();dialog.scrollTop=0;
+    folderGuidance();review();status(''); dialog.showModal();example();dialog.scrollTop=0;
   }
   function selectedPolicy(): SchemaPolicy {
     return { mode: $<HTMLInputElement>('[data-schema-auto]').checked ? 'automatic' : 'suggest', enabledRules: [...host.querySelectorAll<HTMLInputElement>('[data-enforce]:checked')].map(input => input.dataset.enforce as SchemaStyleKey) };
@@ -109,6 +130,7 @@ export function initializeSchemaUI(host: HTMLElement, options: Options) {
   $('[data-schema-open]').addEventListener('click', () => run(show));
   dialog.addEventListener('close', () => { disposeExample?.();disposeExample=undefined;invalidatePreview(); options.getEditor()?.view.focus(); });
   picker.addEventListener('change', chooseDraft);
+  $('[data-schema-folder-review]').onclick=()=>{const ref=options.getFolder?.()?.schemaReference;if(!ref||!options.registry.get(ref))return;fillPicker(ref);chooseDraft();status('Reviewing the folder schema only. Use this version to select it on this note, or Preview suggestions without changing its pinned version.');};
   $('[data-schema-target]').addEventListener('change', () => run(() => { if (sourceDirty) readSource(); target = $<HTMLSelectElement>('[data-schema-target]').value as SchemaTarget; fillForm(); }));
   $('[data-schema-name]').addEventListener('input', () => { draft.name = $<HTMLInputElement>('[data-schema-name]').value; writeSource(); });
   for (const input of host.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-style]')) input.addEventListener('change', () => run(() => {
@@ -120,7 +142,7 @@ export function initializeSchemaUI(host: HTMLElement, options: Options) {
   $('[data-schema-layout]').onchange=()=>run(()=>{if(sourceDirty)readSource();if($<HTMLSelectElement>('[data-schema-layout]').value){draft.layout='free';draft.formatVersion=2;}else delete draft.layout;writeSource();});
   $('[data-schema-capture]').onclick=()=>run(()=>{const editor=options.getEditor();if(!editor)return;const note=options.getNote?.();const document=documentFromEditor(editor.getJSON(),note?.id??crypto.randomUUID(),note?.document);draft={...readSource(),formatVersion:2,id:`schema-${crypto.randomUUID()}`,version:1,name:((note?.title??'Document')+' guide').slice(0,100),...(note?{sourceNoteId:note.id}:{}),guide:{title:(note?.title||'Document guide').slice(0,240),document}};validateDocumentSchema(draft);fillForm();writeSource();status('Document captured locally. Save this new schema version, then select it on the target note. Nothing was sent to AI.');});
   $('[data-schema-ai]').onclick=()=>run(()=>{const editor=options.getEditor();if(!editor)return;const selected=readSource(),ref=reference(editor);if(ref.id!==selected.id||ref.version!==selected.version||!sameDocumentSchema(options.registry.get(selected),selected))throw new Error('Use this version on the target note before asking for adherence suggestions.');dialog.close();options.askAI?.();});
-  $('[data-schema-source]').addEventListener('input', () => { sourceDirty = true; invalidatePreview(); });
+  $('[data-schema-source]').addEventListener('input', () => { sourceDirty = true; invalidatePreview(); review(); });
   $('[data-schema-new]').addEventListener('click', () => run(() => {
     draft = { ...readSource(), id: `schema-${crypto.randomUUID()}`, version: 1, name: 'New schema' }; fillForm(); writeSource(); status('Edit this definition, then save its first version.');
   }));
@@ -136,7 +158,7 @@ export function initializeSchemaUI(host: HTMLElement, options: Options) {
     const ref = { id: saved.id, version: saved.version }, nextPolicy = selectedPolicy();
     if(nextPolicy.mode==='automatic'){const baseline=editor.state.doc,ticket=previewEpoch;await options.validate?.(editor,schemaProjection(editor,saved,nextPolicy));if(ticket!==previewEpoch||editor!==options.getEditor()||editor.state.doc!==baseline)throw new Error('The note changed. Preview the schema again.');}
     setSchemaReference(editor, ref, nextPolicy); options.changed?.(ref, nextPolicy);
-    $('[data-schema-pin-label]').textContent = `This note: ${saved.name} v${saved.version}`; invalidatePreview(); status('Version selected. Preview its suggestions before applying them.');
+    $('[data-schema-pin-label]').textContent = `This note: ${saved.name} v${saved.version}`; invalidatePreview(); review(); status('Version selected. Preview its suggestions before applying them.');
   }));
   $('[data-schema-policy]').addEventListener('click', () => run(async () => {
     const editor = options.getEditor(); if (!editor) return;
@@ -169,7 +191,7 @@ export function initializeSchemaUI(host: HTMLElement, options: Options) {
   }));
   return {
     open: show,
-    sync() { const editor = options.getEditor(); if (editor !== boundEditor) { boundEditor = editor; if (editor) bindSchemaRegistry(editor, options.registry); if (dialog.open) dialog.close(); } },
+    sync() { const editor = options.getEditor(); if (editor !== boundEditor) { boundEditor = editor; if (editor) bindSchemaRegistry(editor, options.registry); if (dialog.open) dialog.close(); }else if(dialog.open&&editor?.state.doc!==reviewedDoc)review(); },
     close() { if (dialog.open) dialog.close(); },
     destroy() { if (dialog.open) dialog.close();disposeExample?.();disposeExample=undefined;host.replaceChildren(); },
   };

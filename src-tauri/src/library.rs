@@ -74,6 +74,9 @@ pub struct ReviewItem {
 impl Store {
     pub fn update_folder(&mut self, folder: Folder, expected: Folder) -> Result<Folder> {
         valid_id(&folder.id)?;
+        if let Some(reference) = &folder.schema_reference {
+            crate::document::schema_reference(reference)?;
+        }
         let mut all = self.list_folders()?;
         let current = all
             .iter_mut()
@@ -363,6 +366,31 @@ mod tests {
         assert_eq!(restored.id, a.id);
         assert_eq!(s.export_relations().unwrap(), pairs);
         assert_eq!(s.search_notes("Alpha").unwrap().len(), 1);
+    }
+    #[test]
+    fn folder_schema_guidance_is_optional_validated_and_persisted_without_editing_notes() {
+        let t = tempfile::tempdir().unwrap();
+        let mut s = Store::open(t.path()).unwrap();
+        let folder = s.create_folder("Generated guidance".into(), None).unwrap();
+        assert!(folder.schema_reference.is_none());
+        let note = s.create_note("Unstructured generated note".into(), Some(folder.id.clone())).unwrap();
+        let before = serde_json::to_value(&note).unwrap();
+        let mut next = folder.clone();
+        next.schema_reference = Some(serde_json::json!({"id":"free-placement","version":1}));
+        let saved = s.update_folder(next, folder.clone()).unwrap();
+        assert_eq!(serde_json::to_value(s.load_note(&note.id).unwrap()).unwrap(), before);
+        assert!(s.update_folder(folder.clone(), folder).is_err());
+        let mut invalid = saved.clone();
+        invalid.schema_reference = Some(serde_json::json!({"id":"../escape","version":1}));
+        assert!(s.update_folder(invalid, saved.clone()).is_err());
+        drop(s);
+        let mut s = Store::open(t.path()).unwrap();
+        let reopened = s.list_folders().unwrap().remove(0);
+        assert_eq!(reopened.schema_reference, saved.schema_reference);
+        let mut cleared = reopened.clone();cleared.schema_reference = None;
+        s.update_folder(cleared, reopened).unwrap();
+        assert!(s.list_folders().unwrap()[0].schema_reference.is_none());
+        assert_eq!(serde_json::to_value(s.load_note(&note.id).unwrap()).unwrap(), before);
     }
     #[test]
     fn folder_cycles_and_stale_updates_are_rejected() {

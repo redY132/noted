@@ -22,6 +22,26 @@ Omitted properties inherit the note's existing presentation. `color: null` uses 
 
 ## Suggestions and automatic rules
 
+**Customize folder / Manage folders** can store an optional schema version as
+local folder guidance. It applies only to that folder, without inheritance.
+Choosing it does not edit notes, select a version on new notes, change layout,
+grant AI access, or send a guide anywhere. Folder metadata and schema definitions
+travel with a complete workspace backup; the guidance is not a device preference.
+
+Open **Tools > Schemas and layout** to see the open note's folder guidance and
+its own selected version. **Review folder schema** checks that version locally
+without changing the note's pin. The difference list compares formal presentation
+rules, including typography and free placement. **Preview suggestions** renders
+the proposed result; **Apply preview** changes presentation only after approval,
+with one-step Undo. **Use this version** separately changes the note's own pin.
+Moving a note keeps that pin and its content, while the displayed folder guidance
+follows its new folder. Unavailable definitions are named and remain inert.
+
+The generated example document is at the bottom of the schema dialog. An example
+or whole-document guide does not define required sections: a missing heading is
+not inferred, and this local check does not insert prose or force an outline on
+a free-placement note. Deliberate explicit formatting may remain different.
+
 Suggestion mode is the default. **Preview suggestions** shows the changes without editing. **Apply preview** makes one editor transaction, so one Undo restores its previous presentation. If the note changes after preview, applying fails safely and requires a fresh preview. Inline text colors and other explicit marks remain unchanged. Explicit indentation and typography without schema provenance take precedence.
 
 Automatic enforcement requires opting in and selecting individual rules. Only those rules are enforced on edited text blocks. Choosing a schema or enabling automatic rules does not rewrite the entire note; preview and apply to update existing blocks. Automatic normalization joins the corresponding typing transaction's history and does not run during Undo/Redo. Unknown schema definitions remain inert.
