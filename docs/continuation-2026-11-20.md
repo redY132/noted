@@ -39,3 +39,14 @@ Antislop became available again as package e6/skills/antislop. The user's
 During mode and the existing design direction continue; this pass adds no
 visual treatment or panel. No empty-note defect has been established: the
 existing empty state already provides Create note.
+
+The 24-pin native check exposed actual clipping rather than an incorrect
+assertion: at 390px, the paragraph tool extended to x=319.55 while its strip
+ended at x=233.08. Labels grew after the browser's initial focus scroll.
+Added owned observation of the focused tool and its strip, coalesced to one
+animation frame. Only strip.scrollLeft changes. Focus exit and controller
+teardown disconnect observation. A generated browser trial checks all enabled
+targets with normal and reduced motion and verifies unchanged document scroll.
+The original strict native visibility assertion remains intact. The first
+native attempt failed and is retained in output/resume-nov20-focus-status.json;
+the corrected matching run is separately recorded as resume-nov20-scroll.
