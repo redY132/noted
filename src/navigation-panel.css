@@ -1,5 +1,6 @@
 #app {
-  --navigation-open-width: min(78vw, calc(100vw - 280px));
+  --navigation-editor-min-width: 360px;
+  --navigation-open-width: min(72vw, calc(100vw - var(--navigation-editor-min-width)), 1120px);
   grid-template-columns: 0px minmax(0, 1fr);
 }
 html[data-panel-navigation=true] #app { grid-template-columns: var(--navigation-open-width) minmax(0, 1fr); }
@@ -10,6 +11,13 @@ html[data-panel-navigation=true] #app { grid-template-columns: var(--navigation-
 .navigation-toggle { width: auto; gap: 6px; padding-inline: 8px; }
 .navigation-toggle span { font-size: .75rem; }
 .dynamic-navigation {
+  color-scheme: dark;
+  --ui-surface: #202024; --ui-subtle: #27272c; --ui-hover: #323238;
+  --ui-text: #ececf0; --ui-muted: #b3b3bf; --ui-faint: #a0a0ac;
+  --ui-border: #3c3c44; --ui-strong-border: #727280;
+  --accent-text: color-mix(in srgb, var(--accent) 45%, white);
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, var(--ui-surface));
+  --paper: var(--ui-surface); --line: var(--ui-border); --muted: var(--ui-muted);
   position: relative; grid-column: 1; grid-row: 1; min-width: 0; min-height: 0;
   display: grid; grid-template-columns: clamp(132px, calc(15vw + var(--folder-depth-space, 0px)), 260px) clamp(132px, 14vw, 240px) minmax(0, 1fr);
   gap: 14px; padding: 12px; overflow: hidden;
@@ -93,6 +101,7 @@ html[data-panel-navigation=true] #app { grid-template-columns: var(--navigation-
 .folder-graph #folder-graph-caption { color: var(--ui-text); min-height: 2.25em; }
 .dynamic-navigation :is(button,input,select,label) { cursor: pointer; }
 .dynamic-navigation #new-note:hover { background: var(--accent); filter: none; outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.dynamic-navigation #new-note:focus-visible { outline-color: var(--accent-foreground); }
 .dynamic-navigation #new-note:focus-visible { outline-color: var(--accent-foreground); outline-offset: -4px; }
 [data-library=folders] :is(button,input,select) { min-height: 44px; cursor: pointer; }
 [data-library=folders] button { min-width: 44px; }
@@ -138,7 +147,7 @@ html[data-panel-navigation=false] #app:has(> [data-navigation-mode=compact]) .wo
 
 /* Directory width follows the browsing stage; the document keeps its own column. */
 html[data-panel-navigation=true] #app:has(.dynamic-navigation[data-explorer-expanded=false]) { grid-template-columns: min(280px, 34vw) minmax(0,1fr); }
-.dynamic-navigation { grid-template-columns: minmax(110px,.8fr) minmax(130px,1fr) minmax(140px,1.8fr); gap: 20px; }
+.dynamic-navigation { grid-template-columns: minmax(140px,.7fr) minmax(168px,.9fr) minmax(140px,1.8fr); gap: 20px; }
 .dynamic-navigation[data-explorer-expanded=false] { grid-template-columns: minmax(0,1fr); }
 .dynamic-navigation .folder-row { width: 100%; margin: 0; padding: 10px 8px; }
 .dynamic-navigation .folder-row span { display: block; overflow-wrap: anywhere; -webkit-line-clamp: unset; }
@@ -167,3 +176,9 @@ html[data-panel-navigation=true] #app:has(> [data-navigation-mode=compact][data-
 @media (prefers-reduced-motion: reduce) { #app { transition: none; } .dynamic-navigation { animation: none; } }
 .parent-files-label { color:var(--ui-muted); font-size:.75rem; margin:1rem .5rem .25rem; }
 .parent-file > span:first-child { width:20px; flex:none; text-align:center; }
+@media (min-width:800px) and (max-width:999px) {
+  .dynamic-navigation[data-navigation-mode=docked][data-explorer-expanded=true] { grid-template-columns:minmax(160px,.9fr) minmax(180px,1.2fr); grid-template-rows:minmax(160px,.8fr) minmax(180px,1.2fr); gap:12px; }
+  [data-navigation-mode=docked][data-explorer-expanded=true] > .navigation-tree { grid-column:1; grid-row:1; }
+  [data-navigation-mode=docked][data-explorer-expanded=true] > .collection-directory { grid-column:1; grid-row:2; }
+  [data-navigation-mode=docked][data-explorer-expanded=true] > .folder-graph { grid-column:2; grid-row:1/-1; }
+}

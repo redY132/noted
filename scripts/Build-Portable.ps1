@@ -57,6 +57,7 @@ Test-Portable.ps1 is included for archive integrity verification. From the extra
  Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\memory-investigation-2026-11-07.md') -Destination (Join-Path $destination 'memory-investigation-2026-11-07.md')
  Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\overnight-editor-2026-11-12.md') -Destination (Join-Path $destination 'overnight-editor-2026-11-12.md')
   Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\toolbox-and-editor-2026-11-12.md') -Destination (Join-Path $destination 'toolbox-and-editor-2026-11-12.md')
+  Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\workspace-layout-2026-11-20.md') -Destination (Join-Path $destination 'workspace-layout-2026-11-20.md')
  $files=Get-ChildItem -LiteralPath $destination -File | ForEach-Object {@{path=$_.Name;bytes=$_.Length;sha256=(Get-NotedSha256 $_.FullName)}}
  @{formatVersion=1;sourceCommit=$sourceCommit;createdAt=(Get-Date).ToUniversalTime().ToString('o');signed=$false;hardwareCertified=$false;files=@($files)} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $destination 'manifest.json') -Encoding utf8
  $zip=Join-Path $repoRoot ('output\Noted-alpha-'+$stamp+'-'+$sourceCommit.Substring(0,7)+'.zip')

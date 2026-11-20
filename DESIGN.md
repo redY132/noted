@@ -1,5 +1,25 @@
 # Navigation direction
 
+## Continuous dark workspace dock, November 20
+
+The requested left workspace navigation is one ink surface, including folders,
+note directory and graph, in either editor theme. Scope dark interface tokens
+to navigation so document appearance and other app dialogs remain user choices.
+Use the existing accent hue, lifted against ink for readable focus and node
+boundaries. No dividers, cards, extra panels or new asset. ENERGY 1 / RHYTHM 2 /
+MOTION 2 remain: understated chrome, readable hierarchy, existing flow motion.
+
+Reserve at least 360px for the editor in the docked layout and cap navigation
+at 1120px on large monitors. At intermediate 800–999px widths, place the two
+directory stages above/below each other on the left of the same surface and
+keep the graph full-height on their right. The editor retains its full-height
+column. Below that, retain the narrow stacked dock/editor reflow. Compress the directory columns thoughtfully so
+the graph keeps roughly its previous useful width at 1280–1400px; it remains
+the largest navigation region. Keep the existing narrow stacked reflow and
+44px controls instead of forcing desktop proportions onto smaller windows.
+Validate continuous backgrounds, writing space, graph targets and keyboard
+access with before/after generated-workspace renders.
+
 ## Writing hotbar and tool discovery
 
 Antislop active: during (session override). Reading this as Noted's writing

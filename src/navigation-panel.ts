@@ -194,7 +194,9 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
     const directoryBounds=directory.getBoundingClientRect(),listBounds=(selected==='all'?directory:$('#folders')).getBoundingClientRect();
     const anchored=a&&a.top>=Math.max(directoryBounds.top,listBounds.top)&&a.bottom<=Math.min(directoryBounds.bottom,listBounds.bottom);
     svg.toggleAttribute('hidden',!browsing||!anchored);svg.setAttribute('viewBox','0 0 '+root.clientWidth+' '+root.clientHeight);
-    if(a){const x=a.right-r.left,y=a.top+a.height/2-r.top,end=b.left-r.left+8,mid=(x+end)/2;path.setAttribute('d','M'+x+' '+y+' C'+(mid+18)+' '+(y-28)+','+(mid-18)+' '+(y+44)+','+end+' '+(y+14));}
+    if(a){const x=a.right-r.left,y=a.top+a.height/2-r.top,end=b.left-r.left+8,mid=(x+end)/2;
+      if(b.top>=directoryBounds.bottom-1){const endY=b.top-r.top+20;path.setAttribute('d','M'+x+' '+y+' C'+(x+18)+' '+(y+28)+','+(end+24)+' '+(endY-24)+','+end+' '+endY);}
+      else path.setAttribute('d','M'+x+' '+y+' C'+(mid+18)+' '+(y-28)+','+(mid-18)+' '+(y+44)+','+end+' '+(y+14));}
     updateGraph();
   }
   function layout(){cancelAnimationFrame(frame);frame=requestAnimationFrame(position);}

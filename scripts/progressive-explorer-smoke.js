@@ -38,9 +38,10 @@ async page => {
     while(id&&id!==fixture.observations){path.unshift(id);id=folders.find(f=>f.id===id)?.parentId;}return path;
   },fixture);
   if(deep){for(const id of deep)await select(id);record('deep path exposes only parent and child levels',await root.locator('[data-folder]').count()<=2);for(let i=0;i<deep.length;i++)await page.locator('#navigation-back').click();record('deep Back restores the current collection',await page.locator('#collection-title').textContent()==='Observations');}
+  const layoutDocument=await page.locator('#editor .tiptap').evaluate(el=>JSON.stringify(el.editor.getJSON()));
   for(const mode of ['light','dark']) {
     await page.locator('#appearance-toggle').click();await page.locator('#appearance-mode').selectOption(mode);await page.keyboard.press('Escape');
-    for(const [width,height,large] of [[1400,900,false],[1000,720,false],[800,560,false],[390,840,false],[800,600,true]]){
+    for(const [width,height,large] of [[1600,900,false],[1400,900,false],[1280,800,false],[1000,720,false],[900,720,false],[800,560,false],[390,840,false],[800,600,true]]){
       await page.setViewportSize({width,height});await page.evaluate(large=>document.documentElement.style.fontSize=large?'200%':'',large);await settle();
       await page.waitForTimeout(220);
       const measured=await root.evaluate(root=>{
@@ -50,12 +51,15 @@ async page => {
         const background=el=>{for(let p=el;p;p=p.parentElement){const c=rgb(getComputedStyle(p).backgroundColor);if(c.length<4||c[3]===1)return c;}return[255,255,255];};
         const contrast=buttons.filter(el=>!el.disabled&&el.textContent.trim()).map(el=>{const a=lum(rgb(getComputedStyle(el).color)),b=lum(background(el));return(Math.max(a,b)+.05)/(Math.min(a,b)+.05);});
         const g=document.querySelector('#folder-graph').getBoundingClientRect();
-        return{overflow:document.documentElement.scrollWidth>innerWidth+1,minimumWidth:Math.min(...buttons.map(b=>b.getBoundingClientRect().width)),minimumHeight:Math.min(...buttons.map(b=>b.getBoundingClientRect().height)),minimumControlTextContrast:Math.min(...contrast),pushes:w.left>=r.right-.5||w.top>=r.bottom-.5,graphVisible:!document.querySelector('#folder-graph').hidden,graphFits:g.left>=r.left-.5&&g.right<=r.right+.5};
+        const continuous=[root.querySelector('.navigation-tree'),root.querySelector('#notes-panel'),root.querySelector('#folder-graph')].every(el=>['rgba(0, 0, 0, 0)','transparent',getComputedStyle(root).backgroundColor].includes(getComputedStyle(el).backgroundColor));
+        return{overflow:document.documentElement.scrollWidth>innerWidth+1,minimumWidth:Math.min(...buttons.map(b=>b.getBoundingClientRect().width)),minimumHeight:Math.min(...buttons.map(b=>b.getBoundingClientRect().height)),minimumControlTextContrast:Math.min(...contrast),pushes:w.left>=r.right-.5||w.top>=r.bottom-.5,graphVisible:!document.querySelector('#folder-graph').hidden,graphFits:g.left>=r.left-.5&&g.right<=r.right+.5,editorWidth:w.width,docked:root.dataset.navigationMode==='docked',darkSurface:getComputedStyle(root).backgroundColor==='rgb(32, 32, 36)',continuous};
       });
       profiles.push({mode,width,height,large,...measured});
       record(mode+' '+width+' '+height+' reflows and pushes the document',!measured.overflow&&measured.pushes&&measured.graphVisible&&measured.graphFits);
       record(mode+' '+width+' '+height+' retains 44px controls',measured.minimumWidth>=43.9&&measured.minimumHeight>=43.9);
       record(mode+' '+width+' '+height+' retains readable control text',measured.minimumControlTextContrast>=4.5);
+      record(mode+' '+width+' '+height+' keeps one dark continuous surface',measured.darkSurface&&measured.continuous);
+      record(mode+' '+width+' '+height+' reserves usable editor width',!measured.docked||measured.editorWidth>=359.5);
       record(mode+' '+width+' '+height+' keeps child folders reachable',await page.locator('#folder-children').evaluate(el=>el.hidden||el.getBoundingClientRect().height>=44));
       record(mode+' '+width+' '+height+' attaches rays only to visible folders',await root.evaluate(root=>{
         if(root.querySelector('.directory-branch').hasAttribute('hidden'))return true;
@@ -65,6 +69,7 @@ async page => {
       await page.screenshot({path:screenshotRoot+'/progressive-'+mode+'-'+width+'-'+height+(large?'-large':'')+'.png'});
     }
   }
+  record('navigation layout and theme changes preserve the open document',await page.locator('#editor .tiptap').evaluate(el=>JSON.stringify(el.editor.getJSON()))===layoutDocument);
   await page.evaluate(()=>document.documentElement.style.fontSize='');await page.setViewportSize({width:1400,height:900});
   await goRoot();await select(fixture.project);await page.setViewportSize({width:1300,height:850});await close();
   await page.waitForTimeout(650);
