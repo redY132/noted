@@ -134,3 +134,10 @@ normal/reduced motion, and List/resize/Reveal. Exact before/after IDs and metric
 are retained in ignored output/nov20-label-* evidence. This is bounded synthetic
 desktop validation, not a guarantee that arbitrary dense graphs can display
 every full title at once or an entry-level hardware acceptance test.
+
+The first full native run also caught a test comparison defect after List,
+resize and Reveal: one translation changed from 61.72756538214661 to
+61.72756538214662, with exactly the same zoom and readable labels. The camera
+assertion now compares all three numeric coordinates within 1e-9 rather than
+requiring identical serialized SVG strings. No application behavior or other
+assertion changed for that correction.
