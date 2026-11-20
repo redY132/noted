@@ -30,7 +30,7 @@ async page=>{
  const loadAll=async()=>{
   await page.waitForFunction(()=>document.querySelector('#connection-graph').dataset.layoutState==='settled');
   await page.locator('[data-graph-action=list]').click();
-  while(await page.locator('[data-connected-more]').count())await page.locator('[data-connected-more]').click();
+  while(await page.locator('[data-connected-more]').count()){await page.locator('[data-connected-more]').click();await page.waitForFunction(()=>!document.querySelector('[data-connected-more]')||!document.querySelector('[data-connected-more]').disabled);}
   await page.locator('[data-graph-action=list]').click();await page.waitForFunction(()=>document.querySelector('#connection-graph').dataset.layoutState==='settled');
  };
  try{

@@ -97,3 +97,11 @@ note actions, actual opening and Back reading-position restoration. A separate
 case starts in another note's graph and verifies temporary addition of the open
 note without saved relation changes. Exact native results and artifacts are
 recorded in ignored output/nov20-reveal-* and output/resume-nov20-reveal-*.
+
+Native validation exposed two harness timing races. Preset geometry was sampled
+during the existing 360ms entrance scale, giving a transient 43.38px measurement
+for a 44px button. The geometry check now waits for finite animations owned by
+that dialog before retaining the same exact fit and 44px assertions. The graph
+paging loop waits until each native request finishes before checking whether
+the More button still exists. All original behavior, contrast and geometry
+assertions remain; application motion and paging behavior were not changed.
