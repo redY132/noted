@@ -1,5 +1,21 @@
 # Navigation direction
 
+## Readable graph labels, November 20
+
+Keep circles, forces, camera, saved graph and keyboard targets unchanged.
+Labels use constant client text size instead of growing or shrinking with zoom.
+Long names wrap to two bounded lines with a readable ending; the full title
+remains in the existing accessible name and native tooltip. Keep the open,
+source, focused, hovered and selected note labels visible. Other labels appear
+only where they fit without colliding with accepted labels or node targets.
+Keep the open and focused label anchors stable as hover changes. A hovered
+label can choose a clear nearby position; circles and camera never move for
+labels. Text sits in a pointer-transparent layer above circles, preserving the
+existing noninteractive label semantics and all circle hits. Keep existing colors, halo, underline and suggested
+state, without new controls or panels. ENERGY 1 / RHYTHM 2 / MOTION 2; no added
+animation. Measure before/after overlap using the same generated native graph
+with long and repeated titles; verify every circle and keyboard name remains.
+
 ## Explicit graph recovery, November 20
 
 Keep Reset graph view as fit-all. Add one explicitly named Reveal open note

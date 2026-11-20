@@ -115,6 +115,13 @@ try {
   if($graphNavigationExit -ne 0 -or -not $graphNavigationJSON){throw 'GRAPH_NAVIGATION_CHECK_INCOMPLETE'}
   $graphNavigationChecked=$graphNavigationJSON|ConvertFrom-Json;if(-not $graphNavigationChecked.passed -or -not $graphNavigationChecked.native){throw 'GRAPH_NAVIGATION_CHECK_FAILED'}
   $notedState.graphNavigationPassed=$true;$notedState.graphNavigationChecks=$graphNavigationChecked.checks.Count;$notedState.graphNavigationProfiles=$graphNavigationChecked.profiles.Count
+  Push-Location -LiteralPath $notedRepo
+  try{$graphLabelsResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\graph-label-smoke.js 2>&1;$graphLabelsExit=$LASTEXITCODE}finally{Pop-Location}
+  $graphLabelsLog=Join-Path $notedTrial 'graph-labels.log';$graphLabelsResult|Set-Content -LiteralPath $graphLabelsLog -Encoding utf8;$notedState.graphLabelsLog=$graphLabelsLog
+  $graphLabelsJSON=$graphLabelsResult|Where-Object {$_ -match '^\{"passed":'}|Select-Object -First 1
+  if($graphLabelsExit -ne 0 -or -not $graphLabelsJSON){throw 'GRAPH_LABEL_CHECK_INCOMPLETE'}
+  $graphLabelsChecked=$graphLabelsJSON|ConvertFrom-Json;if(-not $graphLabelsChecked.passed -or -not $graphLabelsChecked.native){throw 'GRAPH_LABEL_CHECK_FAILED'}
+  $notedState.graphLabelsPassed=$true;$notedState.graphLabelsChecks=$graphLabelsChecked.checks.Count;$notedState.graphLabelsProfiles=$graphLabelsChecked.profiles.Count
  }
  if($WritingCustomization){
   Push-Location -LiteralPath $notedRepo

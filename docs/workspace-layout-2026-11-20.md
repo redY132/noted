@@ -85,9 +85,9 @@ Manual pan/zoom cancels any reveal following an in-flight force layout.
 Reveal returns List view to the graph. View controls have 44px targets, and
 their existing groups wrap on narrow windows with the hint kept above them.
 No extra setting or panel is added. The unified navigator is unchanged.
-Busy graph labels can still crowd at high zoom, as before. Reveal deliberately
-preserves that zoom; Reset and List view remain the existing readability
-fallbacks. This change does not claim to solve label decluttering.
+At this checkpoint busy graph labels could still crowd at high zoom. Reveal
+deliberately preserved that zoom; the separate label improvement below addresses
+readability without changing Reveal or Reset.
 
 The guarded graph-navigation smoke creates a generated 100-paragraph note with
 45 saved connections. It tests a 46-note graph in ten Light/Dark, size and motion
@@ -105,3 +105,32 @@ that dialog before retaining the same exact fit and 44px assertions. The graph
 paging loop waits until each native request finishes before checking whether
 the More button still exists. All original behavior, contrast and geometry
 assertions remain; application motion and paging behavior were not changed.
+
+## Readable graph labels without moving the graph
+
+The floating Connections graph now draws labels in a screen-space layer above
+its circles. Titles stay at 12px while pan, zoom, force positions and all node
+targets retain their existing behavior. Long names wrap into at most two lines;
+the second line retains a distinct ending when shortened. Full names remain in
+each node's accessible name, native tooltip and the existing List view.
+
+Open, source, keyboard-focused, hovered and selected note labels take priority.
+Other titles appear only where they avoid labels, circles and graph controls.
+Priority labels use nearby free positions, with additional rows available when
+the ordinary anchors collide near an edge. Hover cannot reposition earlier open
+or focused labels, change the camera, scroll the editor or open a note. The
+noninteractive label layer leaves every circle and keyboard target available.
+The hint explains that hover or focus reveals titles; no new controls are added.
+
+The guarded native label smoke uses 45 generated connections with repeated and
+long names, Unicode and distinct endings. It compares Light/Dark at 1280x900 and
+390x640, both fitted and zoomed. The preserved 721a62d native baseline had 19
+overlapping title pairs at desktop fit and 23 at narrow fit; narrow fit text
+shrunk to 5px and desktop high-zoom text grew to roughly 69px. The regression
+requires readable screen-space titles, no incidental title overlap, preserved
+priority labels and zero title overlap in the generated priority views. It
+checks native Tab, rapid pointer changes, unchanged node/camera/editor state,
+normal/reduced motion, and List/resize/Reveal. Exact before/after IDs and metrics
+are retained in ignored output/nov20-label-* evidence. This is bounded synthetic
+desktop validation, not a guarantee that arbitrary dense graphs can display
+every full title at once or an entry-level hardware acceptance test.

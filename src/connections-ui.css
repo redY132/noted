@@ -120,6 +120,11 @@
   stroke-linejoin: round;
 }
 #connections-panel .connection-node .connection-suggested-label { stroke-width: 3px; }
+#connections-panel .connection-label-layer { pointer-events:none; }
+#connections-panel .connection-node-label text { fill:var(--ui-text); paint-order:stroke fill; stroke:var(--ui-surface); stroke-width:4px; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+#connections-panel .connection-node-label .connection-node-title { font:12px system-ui,sans-serif; }
+#connections-panel .connection-node-label .connection-suggested-label { font:10px system-ui,sans-serif; fill:var(--ui-muted); stroke-width:3px; }
+#connections-panel .connection-node-label.label-emphasized .connection-node-title { text-decoration:underline; }
 #connections-panel #connection-graph-hint {
   bottom: 112px;
   color: var(--ui-muted);
