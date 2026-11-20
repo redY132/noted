@@ -83,6 +83,8 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   const animations = new Set<Animation>(), ghosts = new Set<HTMLElement>(), cleanup: (()=>void)[] = [];
   let transitionEpoch = 0;
   let nodeMarkupKey='';
+  let pointerPreview: string | null = null;
+  let pointerDriven=true, lastPointer:{x:number;y:number}|null=null;
   let restoringFolderFocus = false;
   type DirectoryPage = {folder: string; items: NoteSummary[]; total: number; nextCursor: number | null; loading: boolean; failed: boolean};
   let parentPage: DirectoryPage | null = null, currentCursor: number | null = null, currentLoaded = false;
@@ -123,7 +125,13 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   }
   function paintHighlight() {
     const id=highlighted??active;
-    for(const button of root.querySelectorAll<HTMLElement>('[data-folder-graph-note]')) button.classList.toggle('highlighted',button.dataset.folderGraphNote===id);
+    const related=new Set(edges.filter(e=>e.connected&&(e.a===id||e.b===id)).flatMap(e=>[e.a,e.b]));
+    for(const button of root.querySelectorAll<HTMLElement>('[data-folder-graph-note]')) {
+      button.classList.toggle('highlighted',button.dataset.folderGraphNote===id);
+      button.classList.toggle('related',button.dataset.folderGraphNote!==id&&related.has(button.dataset.folderGraphNote!));
+      if(button.dataset.folderGraphNote===active)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');
+    }
+    for(const path of canvas.querySelectorAll<SVGPathElement>('path[data-a]')) path.classList.toggle('highlighted',path.dataset.a===id||path.dataset.b===id);
     for(const row of root.querySelectorAll<HTMLElement>('[data-note]')) row.classList.toggle('graph-highlight',row.dataset.note===id);
     text('#folder-graph-caption',notes.find(n=>n.id===id)?.title || (notes.length?'Hover or focus a note to locate it.':'Create a note to start this collection.'));
   }
@@ -137,7 +145,8 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
     const svg=canvas.querySelector('svg')!;svg.setAttribute('viewBox','0 0 '+width+' '+height);
     svg.innerHTML=edges.filter(e=>e.connected&&byId.has(e.a)&&byId.has(e.b)).map(e=>{
       const a=byId.get(e.a)!,b=byId.get(e.b)!,dx=b.x-a.x,dy=b.y-a.y;
-      return '<path d="M'+a.x+' '+a.y+' Q'+((a.x+b.x)/2-dy*.12)+' '+((a.y+b.y)/2+dx*.12)+' '+b.x+' '+b.y+'" fill="none"/>';
+      const preview=highlighted??active;
+      return '<path data-a="'+escape(e.a)+'" data-b="'+escape(e.b)+'" class="'+(e.a===preview||e.b===preview?'highlighted':'')+'" d="M'+a.x+' '+a.y+' Q'+((a.x+b.x)/2-dy*.12)+' '+((a.y+b.y)/2+dx*.12)+' '+b.x+' '+b.y+'" fill="none"/>';
     }).join('');
   }
   function graphLayout() {
@@ -201,8 +210,9 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   }
   function layout(){cancelAnimationFrame(frame);frame=requestAnimationFrame(position);}
   function showNotes(){root.dataset.explorerExpanded=String(browsing);popup.hidden=graph.hidden=!open||!browsing;popup.inert=graph.inert=popup.hidden;layout();}
-  function focusId(){const el=document.activeElement as HTMLElement;return el?.dataset.folderGraphNote??el?.dataset.note??null;}
-  function highlight(value:string|null){highlighted=value;if(value&&!shown.some(n=>n.id===value))updateGraph();else paintHighlight();}
+  function previewId(target:EventTarget|null){const el=target instanceof Element?target.closest<HTMLElement>('[data-note],[data-folder-graph-note]'):null;return el&&root.contains(el)?el.dataset.folderGraphNote??el.dataset.note??null:null;}
+  function focusId(){return previewId(document.activeElement);}
+  function highlight(value:string|null){const changed=highlighted!==value;highlighted=value;const id=value??active;if(id&&notes.some(n=>n.id===id)&&!shown.some(n=>n.id===id))updateGraph();else if(changed)paintHighlight();}
   function folderRow(folder:Folder){return '<button type="button" class="folder-row '+(selected===folder.id?'selected':'')+'" data-folder="'+escape(folder.id)+'" aria-current="'+(selected===folder.id)+'">'+folderIconMarkup(folderAppearance.get(folder.id))+'<span>'+escape(folder.name)+'</span></button>';}
   async function loadParent(page: DirectoryPage) {
     if(!options.parentNotes || page.loading || page.nextCursor===null)return;
@@ -259,7 +269,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
     if(selected!==value){
       if(currentLoaded&&!$<HTMLInputElement>('#search').value&&selected&&selected!=='all'&&folders.find(f=>f.id===value)?.parentId===selected)
         parentPage={folder:selected,items:[...notes],total,nextCursor:currentCursor,loading:false,failed:false};
-      currentLoaded=false;notes=[];total=0;edges=[];shown=[];highlighted=null;$('#note-list').replaceChildren();++epoch;clearTimeout(edgeTimer);edgeKey='';layoutKey='';stopGraph();
+      currentLoaded=false;notes=[];total=0;edges=[];shown=[];highlighted=null;pointerPreview=null;$('#note-list').replaceChildren();++epoch;clearTimeout(edgeTimer);edgeKey='';layoutKey='';stopGraph();
     }
     selected=value;browsing=true;renderFolders();showNotes();
     animate(directory,[{transform:'translateX('+(backward?'-100%':'100%')+')',opacity:.1},{transform:'translateX(0)',opacity:1}]);
@@ -281,7 +291,13 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
     const id=target?.dataset.folderGraphNote??target?.dataset.explorerParentNote;
     if(id){if((event as MouseEvent).detail&&suppressClick===id){suppressClick=null;return;}suppressClick=null;void options.open(id).then(success=>{if(success){options.close();options.focusEditor();}});}
   });
-  listen(root,'focusin',()=>{if(!restoringFolderFocus&&animations.size)stopMotion();});
+  listen(root,'focusin',event=>{if(!restoringFolderFocus&&animations.size)stopMotion();pointerDriven=false;pointerPreview=null;highlight(previewId(event.target));});
+  listen(root,'focusout',event=>highlight(pointerPreview??previewId((event as FocusEvent).relatedTarget)));
+  listen(root,'pointermove',event=>{
+    const e=event as PointerEvent,moved=!lastPointer||lastPointer.x!==e.clientX||lastPointer.y!==e.clientY;
+    lastPointer={x:e.clientX,y:e.clientY};if(!moved)return;
+    pointerDriven=true;pointerPreview=previewId(event.target);highlight(pointerPreview??focusId());
+  });
   listen(root,'keydown',event=>{
     const e=event as KeyboardEvent;if(e.isComposing||document.querySelector('dialog[open]'))return;
     if(e.key==='Escape'){e.preventDefault();options.close();document.querySelector<HTMLElement>('[data-panel-toggle=navigation]')?.focus();return;}
@@ -307,8 +323,9 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
     if(next){e.preventDefault();next.focus();}
   });
   for(const area of [$('#note-list'),$('#folder-graph-nodes')]){
-    for(const name of ['pointerover','focusin'])listen(area,name,event=>{const el=(event.target as Element).closest<HTMLElement>('[data-note],[data-folder-graph-note]');if(el)highlight(el.dataset.note??el.dataset.folderGraphNote??null);});
-    for(const name of ['pointerleave','focusout'])listen(area,name,()=>highlight(focusId()));
+    listen(area,'pointerover',event=>{if(!pointerDriven)return;pointerPreview=previewId(event.target);highlight(pointerPreview??focusId());});
+    listen(area,'pointerout',event=>{if(!pointerDriven)return;pointerPreview=previewId((event as PointerEvent).relatedTarget);highlight(pointerPreview??focusId());});
+    listen(area,'pointerleave',()=>{pointerPreview=null;highlight(focusId());});
   }
   listen(canvas,'pointerdown',event=>{
     const e=event as PointerEvent,id=(e.target as Element).closest<HTMLElement>('[data-folder-graph-note]')?.dataset.folderGraphNote;
@@ -344,10 +361,10 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(layout);observer?.observe(canvas);observer?.observe(directory);
   showNotes();
   return {
-    setOpen(value:boolean){open=value;if(!value){browsing=false;loading=false;graph.setAttribute('aria-busy','false');++epoch;clearTimeout(edgeTimer);edgeKey='';layoutKey='';stopGraph();stopMotion();}else{directory.scrollTop=0;renderFolders();}showNotes();},
+    setOpen(value:boolean){open=value;if(!value){browsing=false;loading=false;highlighted=null;pointerPreview=null;graph.setAttribute('aria-busy','false');++epoch;clearTimeout(edgeTimer);edgeKey='';layoutKey='';stopGraph();stopMotion();}else{directory.scrollTop=0;renderFolders();}showNotes();},
     setFolders(value:Folder[],collection:Collection){folders=value;selected=collection;renderFolders();},
     choose,showNotes,
-    setNotes(value:NoteSummary[],count:number,current:string|null,nextCursor:number|null=null){notes=value;total=count;currentCursor=nextCursor;currentLoaded=true;active=current;highlighted=null;popup.removeAttribute('aria-busy');$('#collection-status').hidden=true;layout();updateGraph(true);},
+    setNotes(value:NoteSummary[],count:number,current:string|null,nextCursor:number|null=null){notes=value;total=count;currentCursor=nextCursor;currentLoaded=true;active=current;pointerPreview=null;const focused=focusId();highlighted=notes.some(n=>n.id===focused)?focused:null;popup.removeAttribute('aria-busy');$('#collection-status').hidden=true;layout();updateGraph(true);},
     loading(){popup.setAttribute('aria-busy','true');$('#collection-status').hidden=false;text('#collection-status','Loading notes in this collection.');},
     failed(){popup.removeAttribute('aria-busy');$('#collection-status').hidden=false;text('#collection-status','Notes could not load. Select the collection again to retry.');},
     noteOpened(){options.close();options.focusEditor();},

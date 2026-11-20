@@ -226,6 +226,86 @@ test('leaving the graph restores the open note while keyboard focus keeps its ow
     assert.equal(document.querySelector('#folder-graph-caption')!.textContent, notes[0].title);
   } finally { h.close(); }
 });
+
+test('title and graph previews trace saved neighbors without selecting or opening them',async()=>{
+  let opened=0;
+  const notes=[note(100),note(101),note(102)];
+  const h=setup(async()=>[{a:notes[1].id,b:notes[2].id,connected:true,dismissed:false,revision:1,strength:1}],async()=>{opened++;return true;},undefined,true);
+  try{
+    document.querySelector('#note-list')!.innerHTML=notes.map(n=>`<button data-note="${n.id}"><span>${n.title}</span></button>`).join('');
+    h.ui.setNotes(notes,3,notes[0].id);await delay();
+    const rows=[...document.querySelectorAll<HTMLElement>('[data-note]')];
+    const positions=()=>[...document.querySelectorAll<HTMLElement>('[data-folder-graph-note]')].map(el=>[el.dataset.folderGraphNote,el.style.left,el.style.top]);
+    const before=positions();
+    rows[1].querySelector('span')!.dispatchEvent(new window.MouseEvent('pointerover',{bubbles:true}));
+    const path=document.querySelector('#folder-graph-canvas path')!;
+    assert.ok(path.classList.contains('highlighted'));
+    assert.ok(document.querySelector(`[data-folder-graph-note="${notes[2].id}"].related`));
+    assert.equal(document.querySelector('[data-folder-graph-note][aria-current]')?.getAttribute('data-folder-graph-note'),notes[0].id);
+    assert.equal(document.querySelector('[data-folder-graph-note].highlighted')?.getAttribute('data-folder-graph-note'),notes[1].id);
+    assert.deepEqual(positions(),before,'Preview must not reposition an already visible graph');
+    assert.equal(document.querySelector('#note-list')!.scrollTop,0);assert.equal(opened,0);assert.deepEqual(h.selected,[]);
+    rows[1].dispatchEvent(new window.MouseEvent('pointerout',{bubbles:true,relatedTarget:document.querySelector('#note-list')}));
+    assert.ok(!path.classList.contains('highlighted'),'Leaving a title for list whitespace clears its edges');
+    assert.equal(document.querySelector('[data-folder-graph-note].highlighted')?.getAttribute('data-folder-graph-note'),notes[0].id);
+    rows[1].focus();rows[2].dispatchEvent(new window.MouseEvent('pointerover',{bubbles:true}));
+    rows[2].dispatchEvent(new window.MouseEvent('pointerout',{bubbles:true,relatedTarget:document.querySelector('#note-list')}));
+    assert.equal(document.querySelector('[data-folder-graph-note].highlighted')?.getAttribute('data-folder-graph-note'),notes[1].id,'Pointer exit restores the keyboard target');
+    document.querySelector<HTMLElement>('#search')!.focus();
+    assert.equal(document.querySelector('[data-folder-graph-note].highlighted')?.getAttribute('data-folder-graph-note'),notes[0].id);
+    assert.equal(opened,0);
+  }finally{h.close();}
+});
+
+test('rapid preview changes and summary refresh keep the latest keyboard target until it leaves',async()=>{
+  const notes=[note(100),note(101),note(102)],h=setup(undefined,undefined,undefined,true);
+  try{
+    document.querySelector('#note-list')!.innerHTML=notes.map(n=>`<button data-note="${n.id}">${n.title}</button>`).join('');
+    h.ui.setNotes(notes,3,notes[0].id);await delay();
+    const rows=[...document.querySelectorAll<HTMLElement>('[data-note]')];
+    for(let i=0;i<12;i++)rows[i%3].dispatchEvent(new window.MouseEvent('pointerover',{bubbles:true}));
+    rows[1].focus();h.ui.setNotes(notes,3,notes[0].id);await delay();
+    assert.equal(document.querySelector('[data-folder-graph-note].highlighted')?.getAttribute('data-folder-graph-note'),notes[1].id);
+    assert.equal(document.querySelector('#folder-graph-caption')!.textContent,notes[1].title);
+    document.querySelector<HTMLElement>('#editor')!.focus();
+    assert.equal(document.querySelector('[data-folder-graph-note].highlighted')?.getAttribute('data-folder-graph-note'),notes[0].id);
+    h.ui.setOpen(false);h.ui.setOpen(true);h.ui.choose('all');await delay();
+    assert.equal(document.querySelector('[data-folder-graph-note].highlighted')?.getAttribute('data-folder-graph-note'),notes[0].id);
+  }finally{h.close();}
+});
+
+test('leaving a late-title preview restores the open note in a bounded graph',async()=>{
+  const notes=Array.from({length:95},(_,i)=>note(100+i)),h=setup(undefined,undefined,undefined,true);
+  try{
+    document.querySelector('#note-list')!.innerHTML=notes.map(n=>`<button data-note="${n.id}">${n.title}</button>`).join('');
+    h.ui.setNotes(notes,notes.length,notes[93].id);await delay();
+    assert.ok(document.querySelector(`[data-folder-graph-note="${notes[93].id}"][aria-current=true]`));
+    const late=document.querySelector<HTMLElement>(`[data-note="${notes[94].id}"]`)!;
+    late.dispatchEvent(new window.MouseEvent('pointerover',{bubbles:true}));await delay();
+    assert.ok(document.querySelector(`[data-folder-graph-note="${notes[94].id}"].highlighted`));
+    late.dispatchEvent(new window.MouseEvent('pointerout',{bubbles:true,relatedTarget:document.querySelector('#note-list')}));await delay();
+    assert.ok(document.querySelector(`[data-folder-graph-note="${notes[93].id}"].highlighted[aria-current=true]`),'A preview must not permanently displace the open note from the bounded graph');
+    assert.ok(document.querySelectorAll('[data-folder-graph-note]').length<=60);
+  }finally{h.close();}
+});
+
+test('stationary pointer events during keyboard scrolling cannot steal a focused graph preview',async()=>{
+  const notes=Array.from({length:95},(_,i)=>note(100+i)),h=setup(undefined,undefined,undefined,true);
+  try{
+    document.querySelector('#note-list')!.innerHTML=notes.map(n=>`<button data-note="${n.id}">${n.title}</button>`).join('');
+    h.ui.setNotes(notes,notes.length,notes[0].id);await delay();
+    const rows=[...document.querySelectorAll<HTMLElement>('[data-note]')];
+    rows[0].dispatchEvent(new window.MouseEvent('pointermove',{bubbles:true,clientX:55,clientY:65}));
+    rows[94].focus();
+    rows[10].dispatchEvent(new window.MouseEvent('pointerover',{bubbles:true,clientX:55,clientY:65}));
+    rows[10].dispatchEvent(new window.MouseEvent('pointermove',{bubbles:true,clientX:55,clientY:65}));
+    assert.ok(document.querySelector(`[data-folder-graph-note="${notes[94].id}"].highlighted`));
+    rows[10].dispatchEvent(new window.MouseEvent('pointermove',{bubbles:true,clientX:60,clientY:65}));
+    assert.ok(document.querySelector(`[data-folder-graph-note="${notes[10].id}"].highlighted`),'Real pointer movement must resume pointer preview');
+    rows[10].dispatchEvent(new window.MouseEvent('pointerout',{bubbles:true,relatedTarget:document.querySelector('#note-list')}));
+    assert.ok(document.querySelector(`[data-folder-graph-note="${notes[94].id}"].highlighted`));
+  }finally{h.close();}
+});
 test('late graph results cannot overwrite another collection and failed requests can retry', async () => {
   const pending: Array<{ resolve(value: PairState[]): void; reject(error: Error): void }> = [];
   const h = setup(() => new Promise((resolve, reject) => pending.push({ resolve, reject })));

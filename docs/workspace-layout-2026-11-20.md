@@ -42,3 +42,32 @@ output; this document does not certify a later untested build.
 
 Synthetic notes and isolated test profiles only. No private source/import
 read, AI access change, live model, desktop control, push or publication.
+
+## Directory and graph connection preview
+
+Follow-up from 8190957: a title's pointer or keyboard preview traces its visible
+saved links and neighboring graph nodes using the existing accent. Pointer
+exit from a title into the directory gutter now clears that preview, instead
+of leaving an old title highlighted until the whole list is exited. Leaving
+with the pointer restores any keyboard target, otherwise the open note.
+Summary refresh preserves a still-valid focused title. The open note has an
+independent aria-current marker; preview never opens or selects it.
+When an older preview occupies the bounded graph's spare slot, leaving it
+restores the open note to that slot instead of permanently displacing it.
+Keyboard scrolling can move another title beneath a stationary pointer. Those
+layout-induced hover events cannot steal the keyboard preview; real pointer
+movement resumes pointer preview.
+
+No automatic scrolling, camera pan or zoom was introduced. The existing bounded
+graph still includes late focused/hovered titles when needed and maintains its
+normal force behavior. Previewing an already visible node does not relayout it.
+The same caption, directory highlight and continuous ink layout remain.
+
+Synthetic regression coverage now includes both directions of pointer preview,
+keyboard departure, rapid switching, ordinary/reduced motion at 1280, 900 and
+390px, unchanged content/scroll/camera, and actual graph activation by keyboard
+and pointer. Opening from the graph already closes the explorer and displays
+the note's folder/title breadcrumb; reopening the current directory marks the
+open note. These working behaviors were retained rather than replaced with
+automatic folder changes. Exact matching native results remain recorded in
+ignored output/nov20-graph-* and output/resume-nov20-graph-*.

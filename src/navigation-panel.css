@@ -162,6 +162,8 @@ html[data-panel-navigation=true] #app:has(.dynamic-navigation[data-explorer-expa
 .collection-directory .note-card-shell::after { width: 16px; height: 30px; left: 0; top: 12px; border: 0; border-left: 1px solid var(--ui-muted); border-bottom: 1px solid var(--ui-muted); border-bottom-left-radius: 100% 80%; transform: rotate(-14deg); }
 .directory-branch path { stroke-linecap: round; }
 .folder-graph-canvas path { stroke: var(--ui-muted); stroke-width: 1.5; stroke-linecap: round; }
+.folder-graph-canvas path.highlighted { stroke: var(--accent-text); stroke-width: 2.5; }
+.folder-graph-node.related span { border-color: var(--accent-text); }
 .folder-graph-node { touch-action: none; }
 .explorer-ghost { pointer-events: none !important; overflow: hidden; background: var(--ui-surface); color: var(--ui-text); }
 #app:has(> [data-navigation-mode=compact]) .dynamic-navigation { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-rows: minmax(0,1fr) minmax(110px,.7fr); }

@@ -1,5 +1,18 @@
 # Navigation direction
 
+## Navigator and graph preview, November 20
+
+Keep pointer/focus preview transient and separate from the open note. Trace
+the previewed note's visible saved connections and their other endpoints with
+the existing lifted accent, so a title has a readable place in a busy graph.
+Leaving a title clears its pointer preview; keyboard focus remains authoritative
+until it moves. Stationary-pointer events caused by keyboard scrolling must not
+steal that target; real pointer movement resumes pointer preview. Never scroll
+a list, open a note or move a camera on hover.
+Retain the bounded graph, normal force behavior and current folder/title
+breadcrumb after explicit activation. No new control, asset or animation;
+ENERGY 1 / RHYTHM 2 / MOTION 2 and the continuous ink layout stay unchanged.
+
 ## Continuous dark workspace dock, November 20
 
 The requested left workspace navigation is one ink surface, including folders,
