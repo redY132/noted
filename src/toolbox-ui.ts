@@ -82,6 +82,18 @@ export function initializeToolbox(o:Options){
  $('#hotbar-tools').onclick=show;$('#toolbox-toggle').onclick=show;host.querySelector<HTMLElement>('[data-tool-close]')!.onclick=()=>close();dialog.inert=true;
  dialog.addEventListener('cancel',()=>{restoreOnClose=true;dialog.inert=true;});dialog.addEventListener('close',()=>{if(restoreOnClose&&opener?.isConnected&&!doc.querySelector('dialog[open]'))opener.focus({preventScroll:true});});
  input.oninput=()=>{customizing=false;render();};category.onchange=()=>{customizing=false;render();};$('#toolbox-customize').onclick=()=>{customizing=!customizing;render();};
+ dialog.addEventListener('keydown',event=>{
+  if(event.isComposing||event.repeat||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||customizing)return;
+  const commands=[...results.querySelectorAll<HTMLButtonElement>('.toolbox-run:not(:disabled)')],target=event.target;
+  if(target===input){
+   if(event.key==='ArrowDown'&&commands.length){event.preventDefault();commands[0].focus();}
+   else if(event.key==='Enter'&&input.value.trim()&&commands.length===1){event.preventDefault();commands[0].click();}
+  }else if(target instanceof HTMLButtonElement&&target.matches('.toolbox-run')){
+   const index=commands.indexOf(target);if(index<0)return;
+   if(event.key==='ArrowUp'){event.preventDefault();(commands[index-1]??input).focus();}
+   else if(event.key==='ArrowDown'){event.preventDefault();(commands[index+1]??target).focus();}
+  }
+ });
  $<HTMLInputElement>('#toolbox-visible').onchange=e=>{state.visible=(e.target as HTMLInputElement).checked;persist();layout();};
  $('#toolbox-reset').onclick=()=>{state={version:1,pins:defaultPins.filter(id=>ids.includes(id)),visible:true,uses:{}};persist();layout();render();$('#toolbox-status').textContent='Default hotbar restored. Note content and other preferences are unchanged.';};
  const shortcut=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='p'&&!e.isComposing){e.preventDefault();if(!e.repeat)show();}};doc.addEventListener('keydown',shortcut);
