@@ -14,9 +14,9 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
   const dialog = $<HTMLDialogElement>('dialog'), input = $<HTMLInputElement>('#quick-open-search'), results = $('[data-quick-results]');
   dialog.inert = true;
   let ticket = 0, timer: ReturnType<typeof setTimeout> | undefined, items: NoteSummary[] = [], cursor: number | null = null, total = 0;
-  let searching = false, opening = false, returnFocus: HTMLElement | null = null;
+  let searching = false, opening = false, restoreOnClose = true, returnFocus: HTMLElement | null = null;
   function status(text: string) { $('#quick-open-status').textContent = text; }
-  function closeDialog() { ++ticket; clearTimeout(timer); searching = false; dialog.inert = true; dialog.close(); }
+  function closeDialog(restore=true) { restoreOnClose=restore; ++ticket; clearTimeout(timer); searching = false; dialog.inert = true; dialog.close(); }
   function folderPath(id: string | null) {
     const path: string[] = [], seen = new Set<string>(), folders = options.folders();
     while (id && !seen.has(id)) { seen.add(id); const folder = folders.find(f => f.id === id); if (!folder) return path.length ? `Folder unavailable / ${path.join(' / ')}` : 'Folder unavailable'; path.unshift(folder.name); id = folder.parentId; }
@@ -72,7 +72,7 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
     opening = true; searching = false; ++ticket; clearTimeout(timer); results.removeAttribute('aria-busy'); controls(); status('Saving your current draft and opening the note.');
     try {
       if (!await options.open(id)) throw new Error('Navigation refused');
-      closeDialog(); options.focusEditor();
+      closeDialog(false); options.focusEditor();
     } catch { status('The note could not open. Your current draft is preserved. Check the save or recovery message, then try again.'); }
     finally { opening = false; controls(); if (dialog.open) Array.from(results.querySelectorAll<HTMLButtonElement>('button')).find(row => row.dataset.quickNote === id)?.focus(); }
   }
@@ -93,20 +93,20 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
     if (event.key === 'Enter' && event.target === input && !searching) { event.preventDefault(); void openNote(rows[0].dataset.quickNote!); }
     if ((event.key === 'Home' || event.key === 'End') && at >= 0) { event.preventDefault(); rows[event.key === 'Home' ? 0 : rows.length - 1].focus(); }
   });
-  $('[data-quick-close]').onclick = closeDialog;
+  $('[data-quick-close]').onclick = () => closeDialog();
   $('[data-quick-more]').onclick = () => void search(false);
   $('[data-quick-retry]').onclick = () => void search();
   dialog.addEventListener('cancel', event => { if (opening) event.preventDefault(); else { ++ticket; clearTimeout(timer); dialog.inert = true; } });
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     ++ticket; clearTimeout(timer); searching = false; dialog.inert = true;
-    if (!opening) { if (returnFocus?.isConnected && !returnFocus.closest('[hidden],[inert]')) returnFocus.focus({ preventScroll: true }); else options.focusEditor(); }
+    if (restoreOnClose) { if (returnFocus?.isConnected && !returnFocus.closest('[hidden],[inert]')) returnFocus.focus({ preventScroll: true }); else options.focusEditor(); }
   });
   return {
     show(returnTo?: HTMLElement) {
       if (dialog.open) { input.focus(); input.select(); return; }
       if (host.ownerDocument.querySelector('dialog[open]')) return;
-      returnFocus = returnTo ?? host.ownerDocument.activeElement as HTMLElement | null; input.value = ''; dialog.inert = false; dialog.showModal(); input.focus(); void search();
+      restoreOnClose=true;returnFocus = returnTo ?? host.ownerDocument.activeElement as HTMLElement | null; input.value = ''; dialog.inert = false; dialog.showModal(); input.focus(); void search();
     },
     destroy() { ++ticket; clearTimeout(timer); if (dialog.open) closeDialog(); host.replaceChildren(); },
   };

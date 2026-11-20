@@ -129,6 +129,13 @@ try {
   if($organizationExit -ne 0 -or -not $organizationJSON){throw 'NOTE_ORGANIZATION_CHECK_INCOMPLETE'}
   $organizationChecked=$organizationJSON|ConvertFrom-Json;if(-not $organizationChecked.passed -or -not $organizationChecked.native){throw 'NOTE_ORGANIZATION_CHECK_FAILED'}
   $notedState.organizationPassed=$true;$notedState.organizationChecks=$organizationChecked.checks.Count;$notedState.organizationProfiles=@($organizationChecked.profiles|Where-Object {$_.theme}).Count
+  Push-Location -LiteralPath $notedRepo
+  try{$searchReopenResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\search-reopen-smoke.js 2>&1;$searchReopenExit=$LASTEXITCODE}finally{Pop-Location}
+  $searchReopenLog=Join-Path $notedTrial 'search-reopen.log';$searchReopenResult|Set-Content -LiteralPath $searchReopenLog -Encoding utf8;$notedState.searchReopenLog=$searchReopenLog
+  $searchReopenJSON=$searchReopenResult|Where-Object {$_ -match '^\{"passed":'}|Select-Object -First 1
+  if($searchReopenExit -ne 0 -or -not $searchReopenJSON){throw 'SEARCH_REOPEN_CHECK_INCOMPLETE'}
+  $searchReopenChecked=$searchReopenJSON|ConvertFrom-Json;if(-not $searchReopenChecked.passed -or -not $searchReopenChecked.native){throw 'SEARCH_REOPEN_CHECK_FAILED'}
+  $notedState.searchReopenPassed=$true;$notedState.searchReopenChecks=$searchReopenChecked.checks.Count;$notedState.searchReopenProfiles=$searchReopenChecked.profiles.Count
  }
  if($WritingCustomization){
   Push-Location -LiteralPath $notedRepo

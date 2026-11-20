@@ -38,6 +38,11 @@ test('history lists unavailable and current visits, escapes titles and retries a
     okay = true; h.$('[data-history-index="0"]').click(); await tick(); assert.equal(dialog.open, false); assert.equal(dialog.inert, true); assert.equal(h.history.snapshot().cursor, 0);
   } finally { h.close(); }
 });
+test('queued native close events preserve editor focus after opening a visit',async()=>{
+ const h=setup();
+ try{const dialog=h.$<HTMLDialogElement>('.note-history-dialog');dialog.close=function(){this.removeAttribute('open');h.dom.window.setTimeout(()=>this.dispatchEvent(new h.dom.window.Event('close')),0);};h.$('#view-toggle').focus();h.ui.show();h.$('[data-history-index="0"]').click();await tick();await tick();assert.equal(dialog.open,false);assert.equal(h.dom.window.document.activeElement,h.$('#writer'));}
+ finally{h.close();}
+});
 test('narrow toolbar hides controls without losing View commands or keyboard access', async () => {
   const h = setup();
   try {

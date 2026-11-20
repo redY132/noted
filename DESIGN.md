@@ -1,5 +1,17 @@
 # Navigation direction
 
+## Resume writing after search, November 20
+
+Keep existing search, full folder paths, paging and recent-visit composition.
+Native tests with 55 identical titles in distinct nested folders show correct
+results and stale-query protection. Successful Quick Open and history reopen
+lose editor focus because a queued close event restores the old toolbar opener
+after the opening flag clears. Record the close intent explicitly: successful
+navigation keeps editor focus; cancellation restores the opener. Verify actual
+keyboard continuation after the close event, including paged results and both
+themes at normal, narrow and short sizes. No new search mode, settings, controls,
+visual assets or animation. ENERGY 1 / RHYTHM 2 / MOTION 2 remain unchanged.
+
 ## Locate an organized note, November 20
 
 Renaming and moving the open note already preserve its identity, draft, authored

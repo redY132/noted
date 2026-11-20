@@ -192,3 +192,27 @@ ended at y=368 and the focused action at y=364, outside the 360px viewport. Its
 height limit now subtracts the current 56px offset plus an 8px bottom margin.
 The same scrollable View/Appearance surfaces remain; no control or assertion is
 removed to fit the window.
+
+## Resume writing after Quick Open or recent visits
+
+The native repeated-title fixture contains 55 notes in distinct nested folders
+with shared leaf names and long paths. Existing Quick Open results and recent
+visits display the full paths needed to distinguish them. Keyboard scrolling,
+40-to-55 result paging and changed-query protection already passed in both
+themes at normal, narrow and short sizes. These search semantics and layouts
+remain unchanged; no search mode or preference is added.
+
+Native reopening exposed a focus race in both dialogs. The intended document
+loaded correctly, but a later native close event saw the old opening flag reset
+and restored Appearance or View instead of leaving focus in the editor. Both
+dialogs now record whether closure means successful navigation or cancellation.
+Success retains writing focus; Close/Escape still restore the original opener.
+Queued-close regressions cover both dialogs, and an additional query-change
+during paging test retains the existing stale-result protections.
+
+The guarded native search/reopen gate verifies full folder context, scrolling,
+query replacement followed by Enter, keyboard paging and selecting the intended
+note. After the actual queued close event it checks editor focus, types a
+generated continuation and verifies that it saves into that exact note. Recent
+visits receive the same writing-continuation check. Exact before/after native
+focus diagnostics and results are retained in ignored output/nov20-search-*.

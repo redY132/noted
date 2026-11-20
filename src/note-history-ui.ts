@@ -46,13 +46,14 @@ export function initializeNoteHistory(host: HTMLElement, o: Options) {
     menuHistory.disabled = opening || o.busy();
     if (dialog.open) render();
   }
-  function close() { dialog.inert = true; dialog.close(); }
+  let restoreOnClose=true;
+  function close(restore=true) { restoreOnClose=restore;dialog.inert = true; dialog.close(); }
   async function go(target: HistoryTarget, fromDialog = false) {
     if (opening || o.busy() || !o.history.valid(target)) return;
     opening = true; sync(); if (fromDialog) $('[data-history-status]').textContent = 'Saving your draft and opening note…';
     try {
       const opened = await o.go(target);
-      if (fromDialog && opened) close();
+      if (fromDialog && opened) close(false);
       else if (fromDialog) $('[data-history-status]').textContent = 'Could not open that visit. Your current draft is kept open. Retry or choose another visit.';
       if (opened) o.focusEditor();
     } catch (reason) {
@@ -66,13 +67,13 @@ export function initializeNoteHistory(host: HTMLElement, o: Options) {
   menuForward.onclick = () => { closeMenu(); step(1); };
   function show(from = doc.activeElement instanceof win.HTMLElement ? doc.activeElement : null) {
     if (opening || o.busy() || doc.querySelector('dialog[open]')) return;
-    opener = from; $('[data-history-status]').textContent = ''; render(); dialog.inert = false; dialog.showModal(); $('[data-history-close]').focus();
+    restoreOnClose=true;opener = from; $('[data-history-status]').textContent = ''; render(); dialog.inert = false; dialog.showModal(); $('[data-history-close]').focus();
   }
   menuHistory.onclick = () => { closeMenu(); show(viewToggle); };
-  $('[data-history-close]').onclick = close;
+  $('[data-history-close]').onclick = () => close();
   $('[data-history-clear]').onclick = () => { o.history.clearPrevious(); sync(); $('[data-history-status]').textContent = 'Previous visits cleared. Your note files are unchanged.'; $('[data-history-close]').focus(); };
   dialog.addEventListener('cancel', e => { e.preventDefault(); if (!opening) close(); });
-  dialog.addEventListener('close', () => { if (dialog.open) return; dialog.inert = true; if (!opening && opener?.isConnected && !opener.closest('[hidden],[inert]')) opener.focus(); });
+  dialog.addEventListener('close', () => { if (dialog.open) return; dialog.inert = true; if (restoreOnClose && opener?.isConnected && !opener.closest('[hidden],[inert]')) opener.focus(); });
   const keydown = (e: KeyboardEvent) => {
     // Alt+Arrow moves by words on macOS. Keep the native editing gesture there.
     if (/Mac|iPhone|iPad/.test(win.navigator.platform) || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;

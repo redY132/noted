@@ -43,6 +43,16 @@ test('typing invalidates old results immediately and stale searches cannot repla
     assert.equal(h.$('[data-quick-results]').querySelector('[data-quick-note]')?.getAttribute('data-quick-note'), 'quick-3');
   } finally { h.close(); }
 });
+test('queued native close events cannot take focus back after a successful open',async()=>{
+ const h=setup(async()=>page([note(2)]));
+ try{const dialog=h.$<HTMLDialogElement>('dialog');dialog.close=function(){this.removeAttribute('open');h.dom.window.setTimeout(()=>this.dispatchEvent(new h.dom.window.Event('close')),0);};h.$('#opener').focus();h.ui.show();await tick();h.$('[data-quick-note]').click();await tick();await tick();assert.equal(dialog.open,false);assert.equal(h.dom.window.document.activeElement,h.$('#writer'));}
+ finally{h.close();}
+});
+test('changing query during paging rejects the old page and cannot open its rows',async()=>{
+ const pending:Array<{query:string;cursor:number;resolve(value:Page<NoteSummary>):void}>=[],h=setup((query,cursor)=>new Promise(resolve=>pending.push({query,cursor,resolve})));
+ try{h.ui.show();pending[0].resolve(page([note(1)],1,3));await tick();h.$('[data-quick-more]').click();const input=h.$<HTMLInputElement>('#quick-open-search');input.value='new';input.dispatchEvent(new h.dom.window.Event('input'));input.dispatchEvent(new h.dom.window.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));assert.deepEqual(h.opened,[]);assert.equal(h.$('[data-quick-results]').children.length,0);await until(()=>pending.length===3);pending[2].resolve(page([note(3)]));await tick();pending[1].resolve(page([note(2)],2,3));await tick();assert.deepEqual([...h.$('[data-quick-results]').querySelectorAll<HTMLElement>('[data-quick-note]')].map(el=>el.dataset.quickNote),['quick-3']);assert.equal(h.$('[data-quick-more]').hidden,true);assert.match(h.$('#quick-open-status').textContent!,/1 of 1/);}
+ finally{h.close();}
+});
 test('paging deduplicates notes and preserves the focused result', async () => {
   const h = setup(async (_, cursor) => cursor === 0 ? page([note(1), note(2)], 2, 3) : page([note(2), note(3)], null, 3));
   try {
