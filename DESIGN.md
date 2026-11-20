@@ -1,5 +1,18 @@
 # Navigation direction
 
+## Explicit graph recovery, November 20
+
+Keep Reset graph view as fit-all. Add one explicitly named Reveal open note
+action using the existing zoom-preserving point reveal. It only moves the
+camera as far as needed; it never changes editor position, note selection,
+saved relations or graph source. If absent, add the already-open note to this
+ephemeral bounded graph rather than silently reseeding it. Follow the reveal
+through an in-flight layout; manual pan/zoom cancels that follow. Use a small
+target glyph for this real locating action, with a name/title and 44px view
+controls. Wrap the existing groups on narrow screens instead of shrinking
+targets or adding a settings panel. Keep the current palette and typography;
+ENERGY 1 / RHYTHM 2 / MOTION 2, no new motion or generated asset.
+
 ## Navigator and graph preview, November 20
 
 Keep pointer/focus preview transient and separate from the open note. Trace

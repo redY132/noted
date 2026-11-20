@@ -71,3 +71,29 @@ the note's folder/title breadcrumb; reopening the current directory marks the
 open note. These working behaviors were retained rather than replaced with
 automatic folder changes. Exact matching native results remain recorded in
 ignored output/nov20-graph-* and output/resume-nov20-graph-*.
+
+## Explicit recovery of the open note in the floating graph
+
+Follow-up from 1dd83c1: Reset graph view still fits all visible notes, including
+changing zoom. The new target-shaped Reveal open note action uses the existing
+point-reveal helper to pan only as far as necessary, keeping zoom and editor
+position. It is an explicit action, never a hover effect. If the editor's note
+is missing from another note's graph, Reveal adds its already-available summary
+to the temporary bounded graph without changing the source or saving relations.
+Manual pan/zoom cancels any reveal following an in-flight force layout.
+
+Reveal returns List view to the graph. View controls have 44px targets, and
+their existing groups wrap on narrow windows with the hint kept above them.
+No extra setting or panel is added. The unified navigator is unchanged.
+Busy graph labels can still crowd at high zoom, as before. Reveal deliberately
+preserves that zoom; Reset and List view remain the existing readability
+fallbacks. This change does not claim to solve label decluttering.
+
+The guarded graph-navigation smoke creates a generated 100-paragraph note with
+45 saved connections. It tests a 46-note graph in ten Light/Dark, size and motion
+profiles: real pointer hover, pan, zoom, explicit pointer/keyboard Reveal,
+repeated Reveal, Reset, List view, reachable controls, icon contrast, connected
+note actions, actual opening and Back reading-position restoration. A separate
+case starts in another note's graph and verifies temporary addition of the open
+note without saved relation changes. Exact native results and artifacts are
+recorded in ignored output/nov20-reveal-* and output/resume-nov20-reveal-*.

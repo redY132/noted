@@ -108,6 +108,13 @@ try {
   if($toolboxExit -ne 0 -or -not $toolboxJSON){$toolboxResult|Select-Object -First 12|Write-Output;throw 'TOOLBOX_EDITOR_CHECK_INCOMPLETE'}
   $toolboxChecked=$toolboxJSON|ConvertFrom-Json;if(-not $toolboxChecked.passed -or -not $toolboxChecked.native){throw 'TOOLBOX_EDITOR_CHECK_FAILED'}
   $notedState.toolboxPassed=$true;$notedState.toolboxChecks=$toolboxChecked.checks.Count;$notedState.toolboxProfiles=$toolboxChecked.profiles.Count
+  Push-Location -LiteralPath $notedRepo
+  try{$graphNavigationResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\graph-navigation-smoke.js 2>&1;$graphNavigationExit=$LASTEXITCODE}finally{Pop-Location}
+  $graphNavigationLog=Join-Path $notedTrial 'graph-navigation.log';$graphNavigationResult|Set-Content -LiteralPath $graphNavigationLog -Encoding utf8;$notedState.graphNavigationLog=$graphNavigationLog
+  $graphNavigationJSON=$graphNavigationResult|Where-Object {$_ -match '^\{"passed":'}|Select-Object -First 1
+  if($graphNavigationExit -ne 0 -or -not $graphNavigationJSON){throw 'GRAPH_NAVIGATION_CHECK_INCOMPLETE'}
+  $graphNavigationChecked=$graphNavigationJSON|ConvertFrom-Json;if(-not $graphNavigationChecked.passed -or -not $graphNavigationChecked.native){throw 'GRAPH_NAVIGATION_CHECK_FAILED'}
+  $notedState.graphNavigationPassed=$true;$notedState.graphNavigationChecks=$graphNavigationChecked.checks.Count;$notedState.graphNavigationProfiles=$graphNavigationChecked.profiles.Count
  }
  if($WritingCustomization){
   Push-Location -LiteralPath $notedRepo

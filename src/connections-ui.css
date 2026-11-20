@@ -231,7 +231,7 @@
 #connections-panel .connection-toolbar [data-graph-action=more] { border-color:transparent; background:var(--ui-subtle); color:var(--ui-muted); box-shadow:none; border-radius:9px; }
 #connections-panel .connection-toolbar [data-graph-action=more]:hover { background:var(--ui-hover); color:var(--ui-text); }
 #connections-panel .connection-controls-divider { width:1px; height:22px; background:var(--ui-strong-border); opacity:.55; }
-#connections-panel .connection-view-actions button { width:34px; height:34px; padding:8px; border-radius:50%; color:var(--ui-muted); }
+#connections-panel .connection-view-actions button { width:44px; height:44px; min-width:44px; min-height:44px; padding:8px; border-radius:50%; color:var(--ui-muted); }
 #connections-panel .connection-view-actions button:hover,
 #connections-panel .connection-view-actions button[aria-pressed=true] { color:var(--ui-text); background:var(--ui-hover); }
 #connections-panel .connection-selection strong { background:var(--ui-surface); border:0; box-shadow:none; font-weight:500; }
@@ -243,10 +243,12 @@
 #connections-panel .connection-node[data-note-unavailable] { cursor:default; }
 #connections-panel .connection-entry [data-search-select] { display:inline-flex; padding:5px; flex:0; color:var(--ui-muted); }
 @media(max-width:600px) {
-  #connections-panel .connection-toolbar { gap:8px; flex-wrap:nowrap; }
+  #connections-panel .connection-toolbar { gap:8px; flex-wrap:wrap; }
   #connections-panel .connection-main-actions { gap:4px; }
   #connections-panel .connection-toolbar button { font-size:10px; padding:7px; gap:4px; }
   #connections-panel .connection-view-actions { gap:3px; }
-  #connections-panel .connection-view-actions button { width:30px; height:30px; padding:7px; }
+  #connections-panel .connection-view-actions button { width:44px; height:44px; padding:7px; }
+  #connections-panel .connection-controls-divider { display:none; }
+  #connections-panel #connection-graph-hint { bottom:166px; }
   #connections-panel .connection-toolbar [data-graph-action=more] svg { display:none; }
 }
