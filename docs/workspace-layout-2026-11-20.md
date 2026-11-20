@@ -179,3 +179,16 @@ coordinator with isolated dependencies, without changing the native bridge.
 Exact native outputs and before/after screenshots are retained in ignored
 output/nov20-organization-* evidence. Private data and sharing settings are
 outside these generated fixtures.
+
+The first full native organization gate sampled the existing normal-motion
+View-menu entrance at scale .975, measuring its 44px action as 42.9px. Contrast
+was already 13.78:1. The geometry check now waits only for that menu's finite
+transitions before retaining the same 44px, fit and AA assertions. Application
+motion and target sizing were unchanged for this harness correction.
+
+The short-window check then found a real existing popover defect: navigation's
+56px top offset still used the old 40px-offset height limit. At 800x360 the menu
+ended at y=368 and the focused action at y=364, outside the 360px viewport. Its
+height limit now subtracts the current 56px offset plus an 8px bottom margin.
+The same scrollable View/Appearance surfaces remain; no control or assertion is
+removed to fit the window.

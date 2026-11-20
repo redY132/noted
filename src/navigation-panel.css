@@ -7,7 +7,7 @@ html[data-panel-navigation=true] #app { grid-template-columns: var(--navigation-
 .workspace { grid-column: 2; }
 .shell-topbar { height: 52px; min-height: 52px; }
 .shell-icon { min-width: 44px; height: 44px; }
-.shell-popover { top: 56px; }
+.shell-popover { top: 56px; max-height: calc(100dvh - 64px); }
 .navigation-toggle { width: auto; gap: 6px; padding-inline: 8px; }
 .navigation-toggle span { font-size: .75rem; }
 .dynamic-navigation {
