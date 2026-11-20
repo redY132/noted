@@ -47,6 +47,7 @@ export function graphWindow(notes: NoteSummary[], highlighted: string | null, ca
 export function graphCapacity(width: number, height: number) {
   return Math.max(1, Math.min(60, Math.floor(Math.floor((width - 8) / 50) * Math.floor((height - 8) / 50) * .65)));
 }
+function boundNodes(nodes:{x:number;y:number}[],width:number,height:number){for(const node of nodes){node.x=Math.max(24,Math.min(Math.max(24,width-24),node.x));node.y=Math.max(24,Math.min(Math.max(24,height-24),node.y));}}
 export function graphPositions(count: number, width: number, height: number, edges: { a: number; b: number }[] = []) {
   const nodes = Array.from({ length: count }, (_, index) => ({ id: String(index), x: width / 2 + Math.cos(index * 2.39996) * Math.sqrt(index) * 24, y: height / 2 + Math.sin(index * 2.39996) * Math.sqrt(index) * 24 }));
   const simulation = forceSimulation(nodes).stop().force('collision', forceCollide(25).iterations(5)).force('charge', forceManyBody().strength(-25))
@@ -128,8 +129,8 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   }
   function draw() {
     const width=canvas.clientWidth||300,height=canvas.clientHeight||300,byId=new Map(nodes.map(n=>[n.id,n]));
+    boundNodes(nodes,width,height);
     for(const node of nodes) {
-      node.x=Math.max(24,Math.min(Math.max(24,width-24),node.x));node.y=Math.max(24,Math.min(Math.max(24,height-24),node.y));
       const button=root.querySelector<HTMLElement>('[data-folder-graph-note="'+node.id+'"]');
       if(button){button.style.left=node.x+'px';button.style.top=node.y+'px';}
     }
@@ -163,7 +164,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
         .force('collision',forceCollide(25).iterations(3)).force('charge',forceManyBody().strength(-35))
         .force('x',forceX(width/2).strength(.025)).force('y',forceY(height/2).strength(.025))
         .force('links',forceLink(edges.filter(e=>e.connected&&ids.has(e.a)&&ids.has(e.b)).map(e=>({source:e.a,target:e.b}))).id(n=>(n as GraphNode).id).distance(62).strength(.12));
-      if(!nodes.length || motion?.matches || document.hidden){for(let i=0;i<140;i++)simulation.tick();stopGraph();}
+      if(!nodes.length || motion?.matches || document.hidden){for(let i=0;i<140;i++){simulation.tick();boundNodes(nodes,width,height);}stopGraph();}
       else {canvas.dataset.simulating='true';simulation.on('tick',draw).on('end',()=>{canvas.dataset.simulating='false';}).restart();}
     }
     draw();paintHighlight();

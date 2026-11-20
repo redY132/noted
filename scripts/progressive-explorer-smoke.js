@@ -72,6 +72,12 @@ async page => {
   await page.emulateMedia({reducedMotion:'reduce'});await goRoot();await select(fixture.project);await select(fixture.research);await select(fixture.observations);
   await page.waitForFunction(()=>document.querySelector('#list-count').textContent==='95');await settle();
   record('reduced motion leaves no running force animation',await page.locator('#folder-graph-canvas').getAttribute('data-simulating')==='false'&&await page.locator('.explorer-ghost').count()===0);
+  for(const [width,height]of [[1400,900],[1280,720],[1000,720],[800,560],[390,840]]){
+    await page.setViewportSize({width,height});await settle();await page.waitForFunction(()=>document.querySelector('#folder-graph').getAttribute('aria-busy')==='false');
+    const hitTargets=await root.evaluate(()=>{const canvas=document.querySelector('#folder-graph-canvas').getBoundingClientRect(),nodes=[...document.querySelectorAll('[data-folder-graph-note]')].map(n=>({id:n.dataset.folderGraphNote,r:n.getBoundingClientRect()}));let min=Infinity;for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++)min=Math.min(min,Math.hypot(nodes[i].r.x-nodes[j].r.x,nodes[i].r.y-nodes[j].r.y));return{count:nodes.length,min,inside:nodes.every(n=>n.r.left>=canvas.left&&n.r.right<=canvas.right&&n.r.top>=canvas.top&&n.r.bottom<=canvas.bottom),hit:nodes.every(n=>document.elementFromPoint(n.r.x+n.r.width/2,n.r.y+n.r.height/2)?.closest('[data-folder-graph-note]')?.dataset.folderGraphNote===n.id)};});
+    record('reduced busy graph keeps separated clickable targets '+width+'×'+height,hitTargets.count>0&&hitTargets.min>=44&&hitTargets.inside&&hitTargets.hit);
+  }
+  await page.setViewportSize({width:1400,height:900});await settle();
   if(!await page.locator('[data-note="'+fixture.notes[0]+'"]').count())await page.locator('#show-more').click();
   await page.waitForFunction(()=>document.querySelectorAll('#note-list [data-note]').length===95);
   record('the scrollable directory loads the full long collection',await page.locator('#note-list [data-note]').count()===95);

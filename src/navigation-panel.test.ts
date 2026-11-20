@@ -12,10 +12,11 @@ async function waitUntil(condition: () => boolean) {
   const deadline = Date.now() + 5000;
   while (!condition()) { assert.ok(Date.now() < deadline, 'Navigation fixture did not reach the expected state'); await delay(10); }
 }
-function setup(edges: (ids: string[]) => Promise<PairState[]> = async () => [], open: () => Promise<boolean> = async () => true, parentNotes?: (folder:string,cursor:number)=>Promise<{items:NoteSummary[];total:number;nextCursor:number|null}>) {
+function setup(edges: (ids: string[]) => Promise<PairState[]> = async () => [], open: () => Promise<boolean> = async () => true, parentNotes?: (folder:string,cursor:number)=>Promise<{items:NoteSummary[];total:number;nextCursor:number|null}>,reduced=false) {
   const dom = new JSDOM(`${navigationMarkup}<button data-panel-toggle="navigation">Browse</button><main><div id="editor" tabindex="0">Synthetic writer</div></main>`, { url: 'http://localhost', pretendToBeVisual: true });
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, localStorage: dom.window.localStorage, innerWidth: 1200, innerHeight: 800, requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) })) Object.defineProperty(globalThis, key, { value, configurable: true });
   const root = document.querySelector<HTMLElement>('#navigation-panel')!, selected: unknown[] = [];
+  if(reduced){const media=new dom.window.EventTarget();Object.assign(media,{matches:true});Object.defineProperty(dom.window,'matchMedia',{value:()=>media});}
   const ui = initializeNavigation(root, { select: value => selected.push(value), open, close: () => ui.setOpen(false), focusEditor: () => document.querySelector<HTMLElement>('#editor')!.focus(), edges, parentNotes });
   ui.setOpen(true); ui.choose('all');
   return { dom, ui, root, selected, close() { ui.destroy(); dom.window.close(); } };
@@ -30,6 +31,21 @@ test('edge arrival and canvas resize preserve existing graph hit targets',async(
   Object.defineProperty(document.querySelector('#folder-graph-canvas'),'clientWidth',{value:420,configurable:true});
   window.dispatchEvent(new window.Event('resize'));await delay();
   assert.equal(document.querySelector(`[data-folder-graph-note="${id(100)}"]`),target,'resizing must not replace an unchanged hit target');
+ }finally{h.close();}
+});
+test('reduced-motion busy graphs preserve separated targets while shrinking from a larger canvas',async()=>{
+ const h=setup(async ids=>ids.slice(1).map((b,i)=>({a:ids[i],b,connected:true,dismissed:false,revision:1,strength:1})),undefined,undefined,true);
+ let width=506,height=768;
+ try{
+  const canvas=document.querySelector<HTMLElement>('#folder-graph-canvas')!;Object.defineProperties(canvas,{clientWidth:{get:()=>width},clientHeight:{get:()=>height}});
+  h.ui.setFolders(folders,id(1));h.ui.choose(id(1));h.ui.setNotes(Array.from({length:95},(_,i)=>note(100+i)),95,null);
+  for(const [w,hh]of [[506,768],[459,588],[320,588],[216,436],[374,119]]){
+   width=w;height=hh;window.dispatchEvent(new window.Event('resize'));await delay(180);
+   const positions=[...document.querySelectorAll<HTMLElement>('[data-folder-graph-note]')].map(el=>({x:parseFloat(el.style.left),y:parseFloat(el.style.top)}));
+   assert.equal(positions.length,Math.min(60,graphCapacity(width,height)));assert.equal(canvas.dataset.simulating,'false');
+   for(const p of positions)assert.ok(p.x>=24&&p.x<=width-24&&p.y>=24&&p.y<=height-24);
+   for(let i=0;i<positions.length;i++)for(let j=i+1;j<positions.length;j++)assert.ok(Math.hypot(positions[i].x-positions[j].x,positions[i].y-positions[j].y)>=44,`Targets overlap after shrink to ${width}×${height}`);
+  }
  }finally{h.close();}
 });
 
