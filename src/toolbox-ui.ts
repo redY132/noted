@@ -84,7 +84,9 @@ export function initializeToolbox(o:Options){
  input.oninput=()=>{customizing=false;render();};category.onchange=()=>{customizing=false;render();};$('#toolbox-customize').onclick=()=>{customizing=!customizing;render();};
  dialog.addEventListener('keydown',event=>{
   if(event.isComposing||event.repeat||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||customizing)return;
-  const commands=[...results.querySelectorAll<HTMLButtonElement>('.toolbox-run:not(:disabled)')],target=event.target;
+  const rows=[...results.querySelectorAll<HTMLButtonElement>('.toolbox-run')];
+  for(const row of rows){const tool=tools.find(t=>t.id===row.closest<HTMLElement>('[data-tool]')?.dataset.tool);row.disabled=!tool?.available();}
+  const commands=rows.filter(row=>!row.disabled),target=event.target;
   if(target===input){
    if(event.key==='ArrowDown'&&commands.length){event.preventDefault();commands[0].focus();}
    else if(event.key==='Enter'&&input.value.trim()&&commands.length===1){event.preventDefault();commands[0].click();}
