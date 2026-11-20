@@ -141,3 +141,12 @@ resize and Reveal: one translation changed from 61.72756538214661 to
 assertion now compares all three numeric coordinates within 1e-9 rather than
 requiring identical serialized SVG strings. No application behavior or other
 assertion changed for that correction.
+
+A second fresh profile caught an asynchronous motion-preference test race: the
+old reduced-motion graph still reported settled before the new force update
+started. All 48 nodes then moved during a check meant to isolate focus. The
+normal-motion case now closes the old graph, changes motion, reopens and reloads
+all connections, then waits for that new simulation to finish. Assertions still
+require stable open/focused labels and unchanged nodes/camera/editor during the
+actual focus/hover trial. The return to reduced motion also flushes its media
+event before waiting for settlement. No application force behavior changed.
