@@ -109,6 +109,15 @@ try {
   $toolboxChecked=$toolboxJSON|ConvertFrom-Json;if(-not $toolboxChecked.passed -or -not $toolboxChecked.native){throw 'TOOLBOX_EDITOR_CHECK_FAILED'}
   $notedState.toolboxPassed=$true;$notedState.toolboxChecks=$toolboxChecked.checks.Count;$notedState.toolboxProfiles=$toolboxChecked.profiles.Count
  }
+ if($WritingCustomization){
+  Push-Location -LiteralPath $notedRepo
+  try{$roundtripResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\writing-roundtrip-smoke.js 2>&1;$roundtripExit=$LASTEXITCODE}finally{Pop-Location}
+  $roundtripLog=Join-Path $notedTrial 'writing-roundtrip.log';$roundtripResult|Set-Content -LiteralPath $roundtripLog -Encoding utf8;$notedState.roundtripLog=$roundtripLog
+  $roundtripJSON=$roundtripResult|Where-Object {$_ -match '^\{"passed":'}|Select-Object -First 1
+  if($roundtripExit -ne 0 -or -not $roundtripJSON){$roundtripResult|Select-Object -First 8|Write-Output;throw 'WRITING_ROUNDTRIP_CHECK_INCOMPLETE'}
+  $roundtripChecked=$roundtripJSON|ConvertFrom-Json;if(-not $roundtripChecked.passed -or -not $roundtripChecked.native){throw 'WRITING_ROUNDTRIP_CHECK_FAILED'}
+  $notedState.roundtripPassed=$true;$notedState.roundtripChecks=$roundtripChecked.checks.Count
+ }
  if($LargeWriting){
   Push-Location -LiteralPath $notedRepo
   try{$largeResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\large-writing-smoke.js 2>&1;$largeExit=$LASTEXITCODE}finally{Pop-Location}

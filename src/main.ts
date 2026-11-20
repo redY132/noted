@@ -72,6 +72,7 @@ import './table-insert.css';
 import './authoring-dialog.css';
 import { initializeToolbox } from './toolbox-ui';
 import './toolbox.css';
+import {createNoteWithFocus} from './note-creation-focus';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const escape = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -439,7 +440,7 @@ async function navigate(action: () => Promise<Note>, target?: HistoryTarget) {
   finally { navigating = false; $('#note-pane').inert = false; editor?.setEditable(true, false); editingUI.sync(); componentUI.sync(); historyUI?.sync(); outlineUI?.sync(); previousSaveUI?.sync(); readingResize.refresh(); }
 }
 async function openNote(id: string) { if (session?.note.id === id) { navigationUI?.noteOpened(); return; } await navigate(() => api.load(id)); }
-async function newNote() { const previous = session?.note.id; await navigate(() => api.createNote('Untitled', selectedFolder === 'all' ? null : selectedFolder)); if (session?.note.id !== previous) navigationUI?.noteOpened(); $<HTMLTextAreaElement>('#note-title').focus(); $<HTMLTextAreaElement>('#note-title').select(); }
+async function newNote() { await createNoteWithFocus(()=>navigate(() => api.createNote('Untitled', selectedFolder === 'all' ? null : selectedFolder)),$<HTMLTextAreaElement>('#note-title'),()=>editor?.view.focus()); }
 async function dailyNote() {
   const now = new Date(), date = localCalendarDate(now)!;
   // Reconciliation can still be discovering an externally imported daily note.

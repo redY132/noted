@@ -1,4 +1,5 @@
 import {initializeComponentSuggestions} from './component-suggestions-ui';
+import {restoreRecoveredEditorFocus} from './recovery-focus';
 import {initializeAIFormatting} from './ai-formatting-ui';
 import {initializeReview} from './review-ui';
 import './review-ui.css';
@@ -27,7 +28,7 @@ export function initializeLibrary(host:HTMLElement,o:{activityHost?:HTMLElement;
  $('[data-folder-picker]').onchange=chooseFolder;$('[data-folder-save]').onclick=()=>run(async()=>{const f=folderSnapshot;if(!f)return;const icon=$<HTMLSelectElement>('[data-folder-edit-icon]').value;if(!validFolderIcon(icon))throw new Error('Choose a folder icon.');await api.updateFolder({...f,name:$<HTMLInputElement>('[data-folder-edit-name]').value.trim(),parentId:$<HTMLSelectElement>('[data-folder-edit-parent]').value||null},f);const persisted=folderAppearance.set(f.id,icon);await o.refresh();dialog('folders').close();if(!persisted)o.error('Folder saved. Icon storage is unavailable; its icon will last for this session.');});
  let recoverySnapshot:Note|null=null;
  function snapshot(){const n=o.note(),e=o.editor();if(!n||!e)throw new Error('Open a note first.');const draft=structuredClone(n);draft.document=documentFromEditor(e.getJSON(),draft.id,draft.document);draft.content=documentToEditor(draft.document);draft.formatVersion=2;return draft;}
- $('[data-keep-both]').onclick=()=>run(async()=>{const fresh=snapshot();if(!recoverySnapshot||JSON.stringify(fresh)!==JSON.stringify(recoverySnapshot)){recoverySnapshot=fresh;$('[data-conflict-draft]').textContent=readable(fresh);throw new Error('Draft changed. Review the latest draft and click Keep both again.');}const saved=await api.recoverDraft(fresh);o.adopt(saved);recoverySnapshot=null;dialog('conflict').close();await o.refresh();});
+ $('[data-keep-both]').onclick=()=>run(async()=>{const fresh=snapshot();if(!recoverySnapshot||JSON.stringify(fresh)!==JSON.stringify(recoverySnapshot)){recoverySnapshot=fresh;$('[data-conflict-draft]').textContent=readable(fresh);throw new Error('Draft changed. Review the latest draft and click Keep both again.');}const saved=await api.recoverDraft(fresh);o.adopt(saved);const recoveredEditor=o.editor();recoverySnapshot=null;dialog('conflict').close();try{await o.refresh();}finally{restoreRecoveredEditorFocus(recoveredEditor,o.editor);}});
  const reviewUI=initializeReview($('[data-review-host]'),{api,folders:o.folders,open:async id=>{await o.open(id);return o.note()?.id===id;},focusEditor:()=>o.editor()?.view.focus()});
 
  let healthTimer:ReturnType<typeof setTimeout>|undefined;
