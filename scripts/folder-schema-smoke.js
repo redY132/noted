@@ -7,7 +7,7 @@ async page => {
  if(normalize(workspace.path)!==normalize(expected)||runner.authentication!=='disabled'||runner.available||access.enabled||access.allowHosted||access.folderIds.length)throw Error('Disabled generated native fixture required');
  const checks=[],profiles=[],errors=[],record=(name,ok)=>{if(!ok)throw Error(name);checks.push(name);},onError=error=>errors.push(error.message);page.on('pageerror',onError);
  const dialog=page.locator('dialog[aria-label="Note schemas"]'),editor=page.locator('#editor .tiptap');
- const content=()=>editor.evaluate(el=>JSON.stringify(el.editor.getJSON()));
+ const content=()=>editor.evaluate(el=>JSON.stringify(el.editor.getJSON(),(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value));
  const save=async()=>{await page.keyboard.press('Control+s');await page.waitForFunction(()=>document.querySelector('#save-state').textContent.includes('Saved'));};
  const open=async title=>{await page.keyboard.press('Control+p');await page.locator('#quick-open-search').fill(title);await page.waitForFunction(()=>document.querySelectorAll('[data-quick-note]').length===1&&!document.querySelector('[data-quick-results]').hasAttribute('aria-busy'));await page.locator('#quick-open-search').focus();await page.keyboard.press('Enter');await page.locator('#quick-open-host dialog').waitFor({state:'hidden'});};
  const tool=async(id,query)=>{await page.keyboard.press('Control+Shift+p');await page.locator('#toolbox-search').fill(query);await page.locator(`[data-tool="${id}"] .toolbox-run`).click();};
@@ -26,7 +26,7 @@ async page => {
    await page.evaluate(value=>localStorage.setItem('noted-folder-schema-fixture',JSON.stringify(value)),fixture);
   }else{record('existing fixture is explicitly synthetic',fixture.syntheticOnly&&!!fixture.baseline);await open(fixture.title);}
   await page.locator('#view-toggle').click();await page.locator('[data-panel-choice=details]').setChecked(true);await page.keyboard.press('Escape');
-  const baseline=fixture.baseline;
+  const baseline=JSON.stringify(JSON.parse(fixture.baseline),(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b))):value);
   for(const [width,height,theme,motion] of [[1280,900,'dark','no-preference'],[390,640,'dark','reduce'],[800,600,'light','reduce']]){
    await page.setViewportSize({width,height});await page.emulateMedia({reducedMotion:motion});await page.locator('#appearance-toggle').click();await page.locator('#appearance-mode').selectOption(theme);await page.keyboard.press('Escape');
    await tool('manage-folders','Manage folders');await page.locator('[data-folder-picker]').selectOption(fixture.a.id);await page.locator('[data-folder-schema]').selectOption('compact@1');await page.locator('[data-library="folders"] [data-library-close]').click();
@@ -45,7 +45,7 @@ async page => {
     if(schema==='compact'){
      await page.locator('[data-schema-preview]').click();await page.waitForFunction(()=>!document.querySelector('[data-schema-apply]').disabled);record('rendered preview keeps original draft '+width,await content()===baseline&&await page.locator('[data-schema-preview-content]').evaluate(el=>!!el.firstElementChild?.shadowRoot));
      await page.locator('[data-schema-apply]').click();await page.waitForFunction(()=>document.querySelector('[data-schema-status]').textContent.startsWith('Applied to'));const applied=await content();record('explicit Apply changes presentation '+width,applied!==baseline);
-     await page.keyboard.press('Escape');await editor.focus();await page.keyboard.press('Control+z');await page.waitForFunction(value=>JSON.stringify(document.querySelector('#editor .tiptap').editor.getJSON())===value,baseline);await save();record('Undo restores exact free-placement content '+width,await content()===baseline);
+     await page.keyboard.press('Escape');await editor.focus();await page.keyboard.press('Control+z');await page.waitForFunction(value=>JSON.stringify(document.querySelector('#editor .tiptap').editor.getJSON(),(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a.localeCompare(b))):item)===value,baseline);await save();record('Undo restores exact free-placement content '+width,await content()===baseline);
      await tool('schemas','Schemas and layout');await page.locator('[data-schema-folder-review]').click();
     }
     if(schema==='outline'&&theme==='dark'){await page.screenshot({path:expected.replace(/[\\/]workspace$/,'/ui-evidence')+'/folder-schema-'+width+'.png'});}
