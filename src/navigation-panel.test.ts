@@ -107,6 +107,19 @@ test('progressive directories start collapsed and Back reverses each level witho
     assert.equal(document.querySelector<HTMLElement>('#folder-graph')!.inert,true);
   } finally {h.close();}
 });
+test('directory keys traverse note titles and mixed parent rows while leaving search and modifier keys alone',async()=>{
+ const h=setup(undefined,undefined,async()=>({items:[note(500),note(501)],total:2,nextCursor:null}));
+ const key=(name:string,flags={})=>{const e=new window.KeyboardEvent('keydown',{key:name,bubbles:true,cancelable:true,...flags});document.activeElement!.dispatchEvent(e);return e;};
+ try{
+  h.ui.setFolders(folders,id(1));h.ui.choose(id(1));h.ui.setNotes(Array.from({length:95},(_,i)=>note(100+i)),95,null);
+  document.querySelector('#note-list')!.innerHTML=Array.from({length:95},(_,i)=>`<button data-note="${id(100+i)}">Generated title ${i}</button>`).join('');
+  const titles=[...document.querySelectorAll<HTMLElement>('#note-list [data-note]')];titles[0].focus();key('ArrowDown');assert.equal(document.activeElement,titles[1]);key('End');assert.equal(document.activeElement,titles.at(-1));key('Home');assert.equal(document.activeElement,titles[0]);key('ArrowUp');assert.equal(document.activeElement,titles[0]);
+  assert.equal(key('End',{shiftKey:true}).defaultPrevented,false);assert.equal(document.activeElement,titles[0]);
+  const search=document.querySelector<HTMLInputElement>('#search')!;search.focus();assert.equal(key('ArrowDown').defaultPrevented,false);assert.equal(document.activeElement,search);
+  h.ui.choose('all');h.ui.choose(id(2));await waitUntil(()=>document.querySelectorAll('[data-explorer-parent-note]').length===2);
+  const folder=document.querySelector<HTMLElement>('#folders [data-folder]')!,files=[...document.querySelectorAll<HTMLElement>('[data-explorer-parent-note]')];folder.focus();key('ArrowDown');assert.equal(document.activeElement,files[0]);key('End');assert.equal(document.activeElement,files[1]);key('Home');assert.equal(document.activeElement,folder);
+ }finally{h.close();}
+});
 
 test('failed note opening retains the explorer and closing stops its graph', async () => {
   const h=setup(undefined,async()=>false);

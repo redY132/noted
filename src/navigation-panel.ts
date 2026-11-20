@@ -283,6 +283,12 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   listen(root,'keydown',event=>{
     const e=event as KeyboardEvent;if(e.isComposing||document.querySelector('dialog[open]'))return;
     if(e.key==='Escape'){e.preventDefault();options.close();document.querySelector<HTMLElement>('[data-panel-toggle=navigation]')?.focus();return;}
+    const row=(e.target as HTMLElement).closest<HTMLElement>('[data-folder],[data-note],[data-explorer-parent-note]');
+    if(row&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&['ArrowUp','ArrowDown','Home','End'].includes(e.key)){
+      const container=row.closest('#folders,#folder-children,#note-list');
+      const items=container?[...container.querySelectorAll<HTMLElement>('[data-folder],[data-note],[data-explorer-parent-note]')].filter(item=>!item.matches(':disabled')):[],at=items.indexOf(row);
+      if(at>=0){const index=e.key==='Home'?0:e.key==='End'?items.length-1:Math.max(0,Math.min(items.length-1,at+(e.key==='ArrowDown'?1:-1)));e.preventDefault();items[index].focus();return;}
+    }
     const target=(e.target as HTMLElement).closest<HTMLElement>('[data-folder]');if(!target)return;
     const buttons=[...target.parentElement!.querySelectorAll<HTMLElement>('[data-folder]')],at=buttons.indexOf(target);
     let next:HTMLElement|undefined;
