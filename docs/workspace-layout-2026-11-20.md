@@ -150,3 +150,32 @@ all connections, then waits for that new simulation to finish. Assertions still
 require stable open/focused labels and unchanged nodes/camera/editor during the
 actual focus/hover trial. The return to reduced motion also flushes its media
 event before waiting for settlement. No application force behavior changed.
+
+## Find a note after renaming or moving it
+
+Rename the open note by editing its title; move it using the existing Folder
+field under Note details or Writing tools. Both operations retain the same note
+ID, Unicode draft content, inline link targets and saved relationship strength.
+Inline links keep their authored labels. Quick Open finds the saved new name and
+shows the updated nested folder path. Browse remains an independent location.
+
+View and searchable Notes tools now include Show note in folder. This action
+saves the current draft, opens its current folder in the existing navigator,
+clears an old collection filter, loads later pages when needed and focuses the
+note's row. It uses the existing Pin workflow as well. The editor, selection,
+Undo/Redo and graph-label work remain intact; no primary toolbar item or setting
+is added. A revision conflict keeps the draft open and leaves Browse unchanged.
+Later typing, folder/search navigation, closing Browse or opening another note
+cancels ownership of a pending location request, preventing late focus changes.
+
+The native organization regression covers the original rename/move workflow,
+links and exact drafts, Light/Dark, normal/reduced motion, normal/narrow/short
+windows, View keyboard activation, palette and pin routes, a note beyond the
+first 80 rows, and genuine native save-conflict refusal plus Keep both recovery.
+The packaged Tauri invoke property is read-only; an artificial delayed-native-
+read injection did not run. Deferred save/read ownership, duplicate requests,
+later edits/navigation and retry are tested through the actual frontend request
+coordinator with isolated dependencies, without changing the native bridge.
+Exact native outputs and before/after screenshots are retained in ignored
+output/nov20-organization-* evidence. Private data and sharing settings are
+outside these generated fixtures.

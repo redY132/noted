@@ -73,6 +73,8 @@ import './authoring-dialog.css';
 import { initializeToolbox } from './toolbox-ui';
 import './toolbox.css';
 import {createNoteWithFocus} from './note-creation-focus';
+import './note-location.css';
+import {createNoteLocator,type NoteLocation} from './note-location';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const escape = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -116,6 +118,7 @@ let session: NoteSession | null = null;
 let editor: Editor | null = null;
 const noteTitleUI = initializeNoteTitle($<HTMLTextAreaElement>('#note-title'), () => { editor?.commands.focus(); });
 let navigating = false;
+let noteLocator:ReturnType<typeof createNoteLocator>|null=null,noteLocationTicket=0;
 let readingPositionEpoch = 0;
 let readingLayoutVersion = 0;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -155,16 +158,17 @@ $('#confirm-trash-note').onclick=()=>{const target=trashTarget;trashConfirmation
 trashConfirmation.addEventListener('close',()=>{trashTarget=null;});
 initializeBackupUI($('#workspace-backup-host'),{native:!browserPreview,api,flush,error});
 initializeMigrationUI($('#workspace-migration-host'),{native:!browserPreview,api,flush,error});
-const shell = initializeShell({appearance,getEditor:()=>editor,newNote:()=>void newNote(),quickOpen:()=>{if(!navigating)quickOpenUI?.show($('#view-toggle'));},workspace:()=>$<HTMLDialogElement>('#workspace-dialog').showModal(),closeTransient:()=>connectionsUI.close(),navigationChanged:open=>navigationUI?.setOpen(open)},initialLayout);
+const shell = initializeShell({appearance,getEditor:()=>editor,newNote:()=>void newNote(),quickOpen:()=>{if(!navigating)quickOpenUI?.show($('#view-toggle'));},showNoteFolder:()=>void showNoteInFolder(),workspace:()=>$<HTMLDialogElement>('#workspace-dialog').showModal(),closeTransient:()=>connectionsUI.close(),navigationChanged:open=>{if(!open)noteLocationTicket++;navigationUI?.setOpen(open);}},initialLayout);
 const connectionsUI = initializeConnectionsUI({api,current:()=>session?.note ?? null,open:async id=>{await openNote(id);return session?.note.id===id;},folder:folderPath,error});
 navigationUI = initializeNavigation($('#navigation-panel'), {
-  select: collection => { selectedFolder = collection; $<HTMLInputElement>('#search').value = ''; renderFolders(); void renderList(); },
+  select: collection => { noteLocationTicket++;selectedFolder = collection; $<HTMLInputElement>('#search').value = ''; renderFolders(); void renderList(); },
   open: async id => { await openNote(id); return session?.note.id === id; },
   close: () => shell.setPanel('navigation', false),
   focusEditor: () => editor?.view.focus(), edges: ids => api.edges(ids),
   parentNotes: (folder, cursor) => api.pageNotes('', folder, cursor, 80),
 });
 navigationUI.setOpen(shell.isOpen('navigation'));
+noteLocator=createNoteLocator({current:()=>session?{id:session.note.id,folderId:session.note.folderId}:null,blocked:()=>navigating,version:()=>noteLocationTicket,save:flush,reveal:revealNoteInFolder,changed:syncNoteLocation,error});
 const writingPosition=initializeWritingPosition({scroll:$('.document-scroll'),current:()=>editor&&!editor.isDestroyed?{root:editor.view.dom,version:editor.state.doc,epoch:readingPositionEpoch}:null});
 const readingResize=initializeReadingResize({
   scroll:$('.document-scroll'),
@@ -229,11 +233,26 @@ function error(reason: unknown, saving = false) {
   updateSaveState();
 }
 function updateSaveState() {
+  syncNoteLocation();
   $('#save-state').textContent = saveError ? 'Not saved · draft kept open' : session?.saving ? 'Saving…' : session?.dirty ? 'Unsaved changes' : session ? '✓ Saved on this device' : 'Ready';
   $('#save-state').classList.toggle('save-error', saveError);
   if (session) $('#revision-label').textContent = `Revision ${session.note.revision}`;
   outlineUI?.sync();
   previousSaveUI?.sync();
+}
+function syncNoteLocation(){const button=$<HTMLButtonElement>('#shell-show-note-folder');if(button)button.disabled=!session||navigating||Boolean(noteLocator?.pending);}
+function showNoteInFolder(){return noteLocator?.run();}
+async function revealNoteInFolder({id,folderId:folder}:NoteLocation,ownsNote:()=>boolean){
+    connectionsUI.close();selectedFolder=folder;clearTimeout(searchTimer);$<HTMLInputElement>('#search').value='';
+    shell.setPanel('navigation',true);navigationUI?.choose(folder);renderFolders();
+    const ownsLocation=()=>ownsNote()&&selectedFolder===folder&&shell.isOpen('navigation');
+    const row=()=>[...$('#note-list').querySelectorAll<HTMLButtonElement>('[data-note]')].find(button=>button.dataset.note===id);
+    if(!await renderList())return;
+    while(ownsLocation()&&!row()&&listCursor!==null){const cursor=listCursor;if(!await renderList(false)||listCursor===cursor)break;}
+    if(!ownsLocation())return;
+    const target=row();
+    if(target){target.scrollIntoView({block:'nearest'});target.focus({preventScroll:true});}
+    else{$('#collection-status').hidden=false;$('#collection-status').textContent='This note is not in the folder listing. Your open draft is unchanged.';$<HTMLInputElement>('#search').focus();}
 }
 function scheduleSave() {
   clearTimeout(saveTimer);
@@ -284,6 +303,7 @@ function watchIndex() {
 }
 function edit(update: (note: Note) => void) {
   if (!session || navigating) return;
+  noteLocationTicket++;
   session.edit(update);
   scheduleSave();
 }
@@ -340,6 +360,7 @@ async function renderList(reset = true) {
   $('#note-list').innerHTML = loadedList.map(n => `<div class="note-card-shell" data-note-target="${escape(n.id)}"><button type="button" class="note-card ${session?.note.id === n.id ? 'active' : ''}" data-note="${escape(n.id)}"><span class="note-card-title">${escape(n.title || 'Untitled')}</span><span class="note-card-location">${escape(folderPath(n.folderId))}</span><span class="note-card-bottom"><time>${new Date(n.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time><span>${n.tags.slice(0, 2).map(t => `#${escape(t)}`).join(' ')}</span></span></button>${connectionHandle(n.id,n.title)}</div>`).join('') || `<div class="list-empty"><p>${query ? 'No matching notes.' : 'No notes.'}</p><small>${query ? 'Try a different word or folder.' : 'Create a note from the View menu.'}</small></div>`;
   if (listCursor !== null) $('#note-list').insertAdjacentHTML('beforeend', `<button class="show-more" id="show-more">Show more notes</button>`);
   navigationUI?.setNotes(loadedList, page.total, session?.note.id ?? null, page.nextCursor);
+  return true;
 }
 function refreshMetadata() {
   if (!session) return;
@@ -414,6 +435,7 @@ async function navigate(action: () => Promise<Note>, target?: HistoryTarget) {
   writingPosition.cancel();
   readingResize.cancel();
   navigating = true;
+  noteLocationTicket++;syncNoteLocation();
   historyUI?.sync();
   outlineUI?.sync();
   previousSaveUI?.sync();
@@ -437,7 +459,7 @@ async function navigate(action: () => Promise<Note>, target?: HistoryTarget) {
     return true;
   }
   catch (reason) { error(reason); return false; }
-  finally { navigating = false; $('#note-pane').inert = false; editor?.setEditable(true, false); editingUI.sync(); componentUI.sync(); historyUI?.sync(); outlineUI?.sync(); previousSaveUI?.sync(); readingResize.refresh(); }
+  finally { navigating = false;syncNoteLocation(); $('#note-pane').inert = false; editor?.setEditable(true, false); editingUI.sync(); componentUI.sync(); historyUI?.sync(); outlineUI?.sync(); previousSaveUI?.sync(); readingResize.refresh(); }
 }
 async function openNote(id: string) { if (session?.note.id === id) { navigationUI?.noteOpened(); return; } await navigate(() => api.load(id)); }
 async function newNote() { await createNoteWithFocus(()=>navigate(() => api.createNote('Untitled', selectedFolder === 'all' ? null : selectedFolder)),$<HTMLTextAreaElement>('#note-title'),()=>editor?.view.focus()); }
@@ -505,9 +527,9 @@ $('#copy-block-link').onclick=()=>{const id=editor&&currentBlockId(editor),note=
 $('#new-note').onclick = () => { void newNote(); };
 $('#empty-new').onclick = () => { void newNote(); };
 $('#daily-note').onclick = () => { void dailyNote().catch(error); };
-$('#all-notes').onclick = () => { selectedFolder = 'all'; navigationUI?.choose('all'); renderFolders(); void renderList(); };
+$('#all-notes').onclick = () => { noteLocationTicket++;selectedFolder = 'all'; navigationUI?.choose('all'); renderFolders(); void renderList(); };
 $('#note-list').onclick = event => { if ((event.target as HTMLElement).closest('#show-more')) { void renderList(false); return; } const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-note]'); if (button) void openNote(button.dataset.note!).then(() => { if (session?.note.id === button.dataset.note) navigationUI?.noteOpened(); }); };
-$('#search').oninput = () => { clearTimeout(searchTimer); searchGeneration++; searchTimer = setTimeout(() => { void renderList(); }, 180); };
+$('#search').oninput = () => { noteLocationTicket++;clearTimeout(searchTimer); searchGeneration++; searchTimer = setTimeout(() => { void renderList(); }, 180); };
 $('#note-title').oninput = () => { const title = $<HTMLTextAreaElement>('#note-title').value; edit(n => { n.title = title; }); if(session){noteHistory.update(session.note);historyUI?.sync();} const handle=$<HTMLButtonElement>('#header-connection-handle [data-connect-source]'); handle.dataset.sourceTitle=title || 'Untitled'; handle.setAttribute('aria-label','Connections for '+(title || 'Untitled')); $('#breadcrumb').textContent = `${folderPath(session!.note.folderId)}  /  ${title || 'Untitled'}`; };
 $('#note-tags').oninput = () => { const tags = [...new Set($<HTMLInputElement>('#note-tags').value.split(',').map(t => t.trim().replace(/^#/, '')).filter(Boolean))]; edit(n => { n.tags = tags; }); };
 $('#note-folder').onchange = () => { edit(n => { n.folderId = $<HTMLSelectElement>('#note-folder').value || null; }); if(session){noteHistory.update(session.note);historyUI?.sync();} $('#breadcrumb').textContent = `${folderPath(session!.note.folderId)}  /  ${session!.note.title || 'Untitled'}`; };

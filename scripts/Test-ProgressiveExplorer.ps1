@@ -122,6 +122,13 @@ try {
   if($graphLabelsExit -ne 0 -or -not $graphLabelsJSON){throw 'GRAPH_LABEL_CHECK_INCOMPLETE'}
   $graphLabelsChecked=$graphLabelsJSON|ConvertFrom-Json;if(-not $graphLabelsChecked.passed -or -not $graphLabelsChecked.native){throw 'GRAPH_LABEL_CHECK_FAILED'}
   $notedState.graphLabelsPassed=$true;$notedState.graphLabelsChecks=$graphLabelsChecked.checks.Count;$notedState.graphLabelsProfiles=$graphLabelsChecked.profiles.Count
+  Push-Location -LiteralPath $notedRepo
+  try{$organizationResult=& $notedNode $notedCLI "-s=$notedSession" run-code --filename scripts\note-organization-smoke.js 2>&1;$organizationExit=$LASTEXITCODE}finally{Pop-Location}
+  $organizationLog=Join-Path $notedTrial 'note-organization.log';$organizationResult|Set-Content -LiteralPath $organizationLog -Encoding utf8;$notedState.organizationLog=$organizationLog
+  $organizationJSON=$organizationResult|Where-Object {$_ -match '^\{"passed":'}|Select-Object -First 1
+  if($organizationExit -ne 0 -or -not $organizationJSON){throw 'NOTE_ORGANIZATION_CHECK_INCOMPLETE'}
+  $organizationChecked=$organizationJSON|ConvertFrom-Json;if(-not $organizationChecked.passed -or -not $organizationChecked.native){throw 'NOTE_ORGANIZATION_CHECK_FAILED'}
+  $notedState.organizationPassed=$true;$notedState.organizationChecks=$organizationChecked.checks.Count;$notedState.organizationProfiles=@($organizationChecked.profiles|Where-Object {$_.theme}).Count
  }
  if($WritingCustomization){
   Push-Location -LiteralPath $notedRepo

@@ -1,5 +1,18 @@
 # Navigation direction
 
+## Locate an organized note, November 20
+
+Renaming and moving the open note already preserve its identity, draft, authored
+links and saved relations. Add one explicit Show note in folder action to the
+existing View menu and searchable Notes tools. Save before revealing; stop on a
+save conflict. Open the existing progressive navigator at the current folder,
+clear its old filter, and focus the note, paging only within that collection if
+needed. Respect later folder/search/close/note navigation while work is pending.
+Keep the independent browse location until this action is requested. No new
+settings, primary toolbar item, breadcrumb button, panels or icons. Use the
+existing plain menu type and a 44px action target. ENERGY 1 / RHYTHM 2 / MOTION 2;
+retain reduced motion, continuous navigation, graph labels and editor selection.
+
 ## Readable graph labels, November 20
 
 Keep circles, forces, camera, saved graph and keyboard targets unchanged.
