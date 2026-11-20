@@ -45,3 +45,13 @@ test('search arrows skip unavailable tools and Enter executes only one unambiguo
   assert.equal(h.calls,0);key('Enter');assert.equal(h.calls,1);assert.equal(document.querySelector<HTMLDialogElement>('#toolbox-dialog')!.open,false);
  }finally{h.close();}
 });
+test('unpin retains adjacent keyboard focus and the final removal returns to customization',()=>{
+ const h=setup();try{
+  h.ui.show();document.querySelector<HTMLElement>('#toolbox-customize')!.click();
+  const unpin=(id:string)=>{const b=document.querySelector<HTMLButtonElement>(`[data-custom-action="${id}:unpin"]`)!;b.focus();b.click();};
+  unpin('bold');assert.equal((document.activeElement as HTMLElement).dataset.customAction,'italic:unpin');
+  unpin('ai-formatting');assert.equal((document.activeElement as HTMLElement).dataset.customAction,'paragraph-appearance:unpin');
+  unpin('italic');unpin('paragraph-appearance');assert.equal(document.activeElement!.id,'toolbox-customize');
+  assert.match(document.querySelector('#toolbox-pinned-list')!.textContent!,/No tools pinned/);
+ }finally{h.close();}
+});

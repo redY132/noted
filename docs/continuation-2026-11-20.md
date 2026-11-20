@@ -23,3 +23,19 @@ review empty-note onboarding using generated data. Choose only demonstrated
 problems. Physical hardware, real account integration and private-data tests
 remain outside this checkpoint. If the execution turn ends early, this is the
 handoff rather than a claim of continuous work until the cutoff.
+
+## Second checkpoint: customization focus
+
+Deep-folder ArrowLeft already restores the parent folder target; existing
+synthetic navigation tests pass. A confirmed customization defect was fixed:
+Unpin replaced the focused row and left keyboard focus outside the workflow.
+It now focuses the next row's Unpin control, the previous row when removing
+the last entry, or Customize hotbar when the list becomes empty. First/last/
+empty removal are covered by a real DOM regression. The guarded native pass
+also fills the hotbar to its 24-pin capacity and traverses enabled controls in
+a narrow viewport, checking that each focused target remains visible.
+
+Antislop became available again as package e6/skills/antislop. The user's
+During mode and the existing design direction continue; this pass adds no
+visual treatment or panel. No empty-note defect has been established: the
+existing empty state already provides Create note.
