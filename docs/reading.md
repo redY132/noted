@@ -116,5 +116,46 @@ for display only. Search state is cleared on source change/reader close and
 is not persisted. Normal reading progress still resumes the viewed chapter and
 character. Everything stays offline; no source text enters notes automatically.
 
-This feature is EPUB-only. PDF search, OCR, DRM, scripts and network resources
+This section describes EPUB search. For PDF search see below. OCR, DRM, scripts and network resources
 are not enabled by it. Existing native Windows reader UI remains unverified.
+
+
+## Find in a text-bearing PDF
+
+Expand Find in PDF inside Reading and annotations. Enter literal text, then
+choose an explicit range of at most 25 pages. From page starts a new range;
+Through page can shorten it. The initial range is pages 1-25 (or the document's
+end). Searches stop after eight seconds, four million extracted UTF-16 units,
+or 200 matches. The status names the requested range, completed pages and any
+unsearched remainder. A no-match result applies only to that range. Textless
+pages are counted; scanned pages are not searchable without OCR, which is not
+included. Text extraction order and spacing are the PDF's, not visual guesses.
+
+Results show page numbers and context. Use Previous/Next, select a result and
+Open, or press Enter. Repeated passages retain their exact page and offsets.
+Before opening, the viewer verifies the full extracted page's SHA-256 and the
+selected quote. It refuses a changed extraction rather than moving a result to
+a different occurrence. Supported page geometry gets a temporary black/white
+outline around the actual text; it remains aligned through zoom and resize.
+Saved annotations remain gold. Clear removes the search outline, not saved
+highlights. Rotated pages, non-default page units or unverifiable geometry use
+exact extracted-text selection with an explicit fallback; no guessed marks.
+
+Search runs in one separate owned PDF.js browser worker at a time. It refuses
+main-thread/fake-worker parsing if a real worker is unavailable; the existing
+reader can continue. Changing query/source, closing, or reaching the deadline
+terminates only that search worker and invalidates stale results. Graceful
+cleanup is bounded to 250 milliseconds after extraction. This is a bounded
+local search, not a whole-document index or hardware performance certification.
+No source content is sent to an AI or network service. Queries, search results
+and outlines disappear on close/source change/restart; the existing PDF page
+position persists. Search itself never writes into a note. Highlight/comment
+and explicitly reviewed citation insertion use the existing annotation workflow
+and normal Noted Undo/Redo. Originals and source identities stay unchanged.
+
+Synthetic verification includes real PDF workers, repeated passages, explicit
+later ranges, textless/rotated/unit fallbacks, nine viewport/zoom combinations,
+query/source cancellation, a controlled worker deadline and startup failure,
+actual browser-process restart, citations and grouped Undo/Redo. Existing PDF
+and EPUB workflows remain covered. These are headless production-frontend
+checks, not native Windows reader interaction or scanned-document certification.
