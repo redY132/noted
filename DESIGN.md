@@ -1,5 +1,15 @@
 # Navigation direction
 
+## Longer EPUB navigation, November 21
+
+Keep the same quiet reading desk, ENERGY 1 / RHYTHM 2 / MOTION 1. A collapsible
+chapter navigator belongs beside the existing location controls rather than in a
+new permanent pane. Native title search and a numbered list distinguish duplicate
+chapter names; Open chapter is explicit so filtering cannot move the reader.
+Reuse the neutral palette, system controls and 44px targets. Remember an immutable
+source/chapter/text-offset reading point on this device, without copying book text
+into preferences. Citation targets take priority. No new motion or remote assets.
+
 ## Resume writing after reading, November 21
 
 Keep the quiet reading desk and existing writing layout, ENERGY 1 / RHYTHM 2 /

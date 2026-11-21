@@ -45,3 +45,24 @@ including after inserting a citation at the end of the note. The return selectio
 maps through document changes and adds no Undo step. Following a backlink to a
 different note focuses that note instead of restoring the previous editor. Return
 contexts are session-only; saved notes and citations persist through restart.
+
+## Longer EPUBs
+
+Open Chapters, filter chapter titles, choose a numbered result, then Open chapter
+(or press Enter in the list). Filtering never changes the open chapter. Duplicate
+titles retain separate reading-order numbers. The list uses the supported XHTML
+spine entries and their document titles, not a hierarchical publisher TOC.
+
+Within-chapter progress is remembered on this device as a UTF-16 text offset and
+line inset, keyed by source UUID, immutable file digest and spine number. Reopening
+at a different width restores the same character. The last 128 visited chapter
+positions are retained across sources; this device preference is not included in
+workspace backups. Saved source records still contain the current chapter. No
+book text or title is copied into the progress preference. If device storage is
+unavailable, reading and saved annotations still work.
+
+Explicit citation and Open passage jumps reveal their exact chapter/offset ahead
+of ordinary resume progress. Repeated titles or matching quotes never determine
+identity. Originals remain unchanged and repairs still require identical bytes.
+The text-only importer, archive limits, script rejection, blocked network
+resources, no DRM and no OCR boundaries are unchanged.

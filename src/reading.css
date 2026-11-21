@@ -6,3 +6,4 @@
 .reading-pdf-zoom[hidden]{display:none}
 
 .reading-annotation-filter{margin-block:12px}
+.reading-chapters{margin-block:12px}.reading-chapters[hidden]{display:none}.reading-chapters summary{cursor:pointer;min-height:44px;padding-block:10px;box-sizing:border-box}.reading-chapters label{margin-block:8px}.reading-chapters select{width:100%;height:210px}.reading-chapters option{padding:4px}.reading-chapters p{margin-block:8px}
