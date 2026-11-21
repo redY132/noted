@@ -8,11 +8,11 @@ ordinary note content, subject to that note's existing access choices.
 The linked source note is an empty, generically titled bookmark. Neither the
 book title nor its passages/comments enter note indexing merely from import.
 
-The first vertical slice supports rendered PDF pages with an accessible,
+The reading tool supports rendered PDF pages with a selectable PDF.js text layer and an accessible,
 selectable extracted-text passage view, and text-only reflowable EPUB chapters.
 Highlights and comments use the immutable source hash, page/chapter ordinal,
 character offsets and exact quote. No text matching across a changed edition.
-PDF highlights appear in the passage view, not as PDF ink annotations. Scans
+Verified highlights appear both on the rendered page and in passage text. Page marks are ephemeral overlays, not exported PDF ink. Exact text-run mapping is required; unsupported geometry retains the extracted-text fallback. Scans
 without text need OCR, which is not provided. Password/DRM-protected documents,
 PDF forms/actions/attachments and EPUB scripting, styling and remote resources
 are not supported. Originals and prior previews remain intact.

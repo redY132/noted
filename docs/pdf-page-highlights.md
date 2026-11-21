@@ -1,40 +1,28 @@
-# PDF page highlight continuation checkpoint
+# Rendered PDF text selection and highlights
 
-The current reading application remains the verified 4451444 implementation.
-Page text selection and painted PDF overlays are not implemented at this
-checkpoint. The existing extracted-text highlight workflow remains authoritative.
+The reader uses the installed PDF.js TextLayer and the same PageViewport/text
+content as canvas rendering. Canonical extracted text must match exactly, and
+each ordered textDiv must equal its source run. Otherwise the layer is disabled
+and the extracted-text fallback remains available. Textless scans explicitly
+report that OCR is not included.
 
-Implemented foundation: reading-geometry.ts maps canonical page offsets into
-ordered PDF text runs. Every str item consumes its actual UTF-16 length and the
-one separator already used by reading-pdf.ts. Intersections check the complete
-stored quote before returning run slices. Repeated strings are never resolved
-by a first-occurrence search. The regression covers repeated, multi-run,
-supplementary-character and mismatched text cases. This is not pixel-alignment
-or native reader verification.
+Selections map actual DOM run nodes to canonical UTF-16 offsets, never by
+searching the selected phrase. Highlight rectangles come from actual DOM Range
+client rectangles, normalized to the page. Mismatched quotes or out-of-page
+rectangles are not painted. Multi-line selections have separate rectangles.
+Repeated phrases remain tied to their occurrence, immutable source hash and
+page. Repair still requires identical bytes.
 
-Next implementation uses the installed PDF.js TextLayer with the exact same
-getTextContent stream and PageViewport used for canvas rendering. Its textDivs
-and textContentItemsStr must match the canonical runs exactly, including order.
-Otherwise clear/disable the page layer and preserve extracted-text fallback.
-Map DOM selections through their actual run nodes into canonical offsets; do
-not locate them by searching the selected string. Paint each verified run slice
-from real DOM Range client rectangles in normalized page coordinates, never
-from estimated character widths. Keep highlights pointer-transparent and text
-selectable, with no imported PDF actions or annotation scripts.
+Resize updates scale and normalized rectangles through an owned observer;
+explicit PDF zoom rerenders the canvas and text layer. Page/source switches and
+close destroy the mounted layer, observer and scheduled paint. Epoch checks
+reject late mounts. Marks are pointer-transparent and the real page text stays
+selectable. Annotation records, comments, ordinary citations/backlinks and EPUB
+sanitization are unchanged. No PDF actions/scripts or original-file edits.
 
-Rebuild/clear layers on page changes, source changes and close. Own cancellation
-with the existing epochs. Reflow/zoom must update the viewport/text layer before
-repainting; never leave an old page's rectangles on a new canvas. Annotation
-records, immutable source digest, comments, note citations and backlinks remain
-unchanged. Scans retain their explicit no-OCR label and passage fallback.
-
-Acceptance: synthetic repeated phrases at distinct locations; multi-line spans;
-exact selected range and quote after save, deletion/restore and actual restart;
-resize and zoom with measured rectangle bounds; page switching and interrupted
-renders; identical-file repair preserving the same occurrence; mismatched bytes
-rejected. Run old reader flows alongside new ones in headless production views.
-Do not produce a replacement Windows review ZIP until this vertical slice passes.
-Native WebView2 interaction remains unverified under the no-visible-app rule.
-
-No concrete environment blocker was encountered. This is a recoverable partial
-engineering checkpoint, not completion of the requested page-overlay task.
+Generated headless regression covers selecting the second repeated phrase,
+multi-line selection, glyph pixels under the measured rectangles at three
+widths and three zoom levels, page switches, scans and reopen. Exact production
+restart/repair and package results are recorded in output/pdf-page-review files.
+Native Windows WebView2 interaction remains unverified under the no-visible-app
+constraint; a Windows review ZIP is not native UI certification.
