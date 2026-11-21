@@ -90,3 +90,31 @@ Source backlink updates follow the note save separately; if that update fails,
 review again after reopening to repair links without duplicating blocks. A note
 save failure leaves the inserted group recoverable in the draft. No source text
 is sent to a model or service by this workflow.
+
+## Find in an EPUB
+
+Expand Find in book to search the current EPUB's extracted body text, not just
+annotation comments or chapter titles. Literal, case-insensitive matches show
+chapter numbers/titles and context. Select a candidate and Open result, or use
+Previous/Next result (wrapping within the displayed results). Enter opens the
+selected result; immediate Enter flushes a pending query. Shift+Enter opens the
+previous result. IME composition does not trigger navigation.
+
+Results retain original UTF-16 ranges and exact matched text. Duplicate titles
+and repeated phrases never choose the destination by a loose first match. An
+opened result is selected in the passage for Highlight selection; saving an
+annotation and inserting reviewed citations remain separate explicit actions.
+Temporary outlines are not annotation records. Clear removes only search state
+and preserves saved marks, comments, citations and note Undo. Dirty annotation
+drafts block navigation until saved or canceled.
+
+Queries are limited to 200 characters, results to the first 200 matches, and
+scanning to 16,777,216 UTF-16 units / 1,000 chapters. A limit is reported rather
+than pretending all text was searched. Matching is literal Unicode case folding,
+not regex, stemming or accent normalization; context whitespace is condensed
+for display only. Search state is cleared on source change/reader close and
+is not persisted. Normal reading progress still resumes the viewed chapter and
+character. Everything stays offline; no source text enters notes automatically.
+
+This feature is EPUB-only. PDF search, OCR, DRM, scripts and network resources
+are not enabled by it. Existing native Windows reader UI remains unverified.

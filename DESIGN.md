@@ -1,5 +1,16 @@
 # Navigation direction
 
+## Find inside an EPUB, November 21
+
+Keep ENERGY 1 / RHYTHM 2 / MOTION 1 and the quiet reading desk. Put body-text
+search in a collapsible Find in book section beside chapter navigation, without
+another editor toolbar. Native results show chapter identity and readable context;
+filtering never navigates. Open/Previous/Next select an exact chapter and UTF-16
+range so repeated phrases remain separate. Use a temporary high-contrast outline
+and selection; saved annotation color keeps its existing meaning. Clear removes
+only search state. Bound results and scanning, keep queries session-only, and
+require explicit annotation/save/citation actions before writing anything to notes.
+
 ## Review several reading citations, November 21
 
 Keep ENERGY 1 / RHYTHM 2 / MOTION 1 and the existing neutral reader. Selection
