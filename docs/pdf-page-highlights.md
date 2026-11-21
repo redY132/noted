@@ -2,7 +2,8 @@
 
 The reader uses the installed PDF.js TextLayer and the same PageViewport/text
 content as canvas rendering. Canonical extracted text must match exactly, and
-each ordered textDiv must equal its source run. Otherwise the layer is disabled
+each ordered textDiv must equal its source run. Rotated pages and non-default PDF user units conservatively retain extracted-text
+fallback in this version. Otherwise the layer is disabled
 and the extracted-text fallback remains available. Textless scans explicitly
 report that OCR is not included.
 

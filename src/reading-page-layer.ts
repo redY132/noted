@@ -3,6 +3,7 @@ import type {TextContent} from 'pdfjs-dist/types/src/display/api';
 import {pdfTextRuns,intersectRuns} from './reading-geometry';
 import type {ReadingAnnotation} from './reading-model';
 export async function createPageLayer(stage:HTMLElement,content:TextContent,viewport:PageViewport,expectedText:string){
+ if(viewport.rotation!==0||viewport.userUnit!==1)return null;
  const host=document.createElement('div'),ink=document.createElement('div');host.className='reading-pdf-text';host.setAttribute('aria-label','Selectable PDF page text');ink.className='reading-pdf-ink';ink.setAttribute('aria-hidden','true');stage.append(ink,host);
  const items=content.items.filter((v):v is import('pdfjs-dist/types/src/display/api').TextItem=>'str'in v),runs=pdfTextRuns(items),text=items.map(v=>v.str+(v.hasEOL?'\n':' ')).join('');
  if(text!==expectedText||!items.some(item=>item.str.trim())){host.remove();ink.remove();return null;}
