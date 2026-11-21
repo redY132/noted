@@ -1,5 +1,14 @@
 # Navigation direction
 
+## Resume writing after reading, November 21
+
+Keep the quiet reading desk and existing writing layout, ENERGY 1 / RHYTHM 2 /
+MOTION 1. Closing a source should resume the original edit selection and visible
+passage, even when Insert citation appended blocks elsewhere. Track a short-lived
+mapped selection and numeric reading anchor rather than adding a return button or
+new pane. A backlink that deliberately opens another note takes priority. No new
+colors, typography, controls or motion are needed.
+
 ## Offline reading desk, November 21
 
 Reading is one searchable Notes tool rather than another writing toolbar or

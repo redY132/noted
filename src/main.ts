@@ -24,6 +24,7 @@ import type { ComponentDefinition } from './component-runtime-types';
 import {initializeLibrary} from './library-ui';
 import {initializePresets} from './presets-ui';
 import {initializeReading} from './reading-ui';
+import {captureEditorReturn} from './editor-return';
 import {readingCitation} from './reading-model';
 import './presets-ui.css';
 import './library.css';
@@ -152,7 +153,7 @@ async function refreshLibrary(){const page=await api.pageNotes('',undefined,0,80
 const library=initializeLibrary($('#library-ui-host'),{schemaDefinitions:()=>schemaRegistry.list(),activityHost:$('#ai-activity-host'),schema:()=>schemaRegistry.get(editor?.state.doc.attrs.schemaReference??{id:session?.note.presentation.schemaId??'default',version:1}),note:()=>session?.note??null,editor:()=>editor,folders:()=>folders,flush,open:openNote,adopt:note=>{clearTimeout(saveTimer);captureCurrentVisit();showNote(note);noteHistory.record(note);historyUI?.sync();resetReadingPosition();$('#error-banner').hidden=true;},closed:()=>{clearTimeout(saveTimer);clearTimeout(countTimer);captureCurrentVisit();if(session)noteHistory.unavailable(session.note.id);editor?.destroy();editor=null;componentRuntime?.destroy();componentRuntime=null;releaseAssets();session=null;saveError=false;$('#note-pane').hidden=true;$('#empty-state').hidden=false;updateSaveState();historyUI?.sync();},restored:note=>{noteHistory.restored(note);historyUI?.sync();},refresh:refreshLibrary,error,proposal:(ops,settings)=>documentTools.openProposal(ops,settings)});
 $('#manage-folders').onclick=()=>library.open('folders');$('#open-trash').onclick=()=>library.open('trash');$('#open-review').onclick=()=>library.open('review');$('#open-agent').onclick=()=>library.open('agent');$('#recover-draft').onclick=()=>library.open('conflict');$('#open-presets').onclick=()=>presets.open();$('#open-ai-formatting').onclick=()=>library.open('ai');$('#trash-current').onclick=()=>library.trashCurrent();
 const readingHost=document.createElement('div');document.body.append(readingHost);
-const readingUI=initializeReading(readingHost,{focusEditor:()=>editor?.view.focus(),refresh:refreshLibrary,openNote,insert:async(source,annotation)=>{
+const readingUI=initializeReading(readingHost,{focusEditor:()=>editor?.view.focus(),captureReturn:()=>{const restore=editor?captureEditorReturn(editor,$('.document-scroll'),()=>editor):null;return()=>{if(!restore?.())editor?.view.focus();};},refresh:refreshLibrary,openNote,insert:async(source,annotation)=>{
  const target=editor,note=session?.note;if(!target||!note||!target.isEditable)throw Error('Open a writable note before inserting a citation.');
  await flush();if(target!==editor||session?.note.id!==note.id)throw Error('The open note changed. Insert again.');
  const href=`noted://note/${source.id}#block=reading-${annotation.id}`;let exists=false;target.state.doc.descendants(node=>{if(node.marks.some(mark=>mark.type.name==='link'&&mark.attrs.href===href))exists=true;});

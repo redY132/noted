@@ -39,3 +39,9 @@ No real notes, books, imported vaults, live models, desktop control or publishin
 Filter annotations searches the current source’s saved quotes and comments. It
 retains keyboard focus, never changes marks or selection, and clears when a source
 is opened. PDF zoom is keyboard-accessible and does not alter stored anchors.
+
+Closing the reader returns to the original writing selection and reading position,
+including after inserting a citation at the end of the note. The return selection
+maps through document changes and adds no Undo step. Following a backlink to a
+different note focuses that note instead of restoring the previous editor. Return
+contexts are session-only; saved notes and citations persist through restart.
