@@ -14,11 +14,13 @@ export function readEpub(bytes:Uint8Array):ReadingPage[]{
  const pages:ReadingPage[]=[];for(const ref of pkg.querySelectorAll('spine > itemref')){
   const item=items.get(ref.getAttribute('idref'));if(!item||item.getAttribute('media-type')!=='application/xhtml+xml')throw Error('Only EPUB XHTML chapters are supported.');
   const href=item.getAttribute('href')??'';path(href);const chapter=xml(get(base+href));
-  if(chapter.querySelector('script,iframe,object,embed')||[...chapter.querySelectorAll('*')].some(el=>[...el.attributes].some(a=>/^on/i.test(a.name))))throw Error('Scripted EPUB chapters are not supported.');
+  if([...chapter.querySelectorAll('*')].some(el=>['script','iframe','object','embed'].includes(el.localName.toLowerCase())||[...el.attributes].some(a=>/^on/i.test(a.localName))))throw Error('Scripted EPUB chapters are not supported.');
   // Only text enters the app DOM. No imported markup, CSS, URLs, fonts or images.
-  chapter.querySelectorAll('style,link,svg,img,audio,video,form,nav').forEach(el=>el.remove());
-  const blocks=[...chapter.querySelectorAll('body p,body h1,body h2,body h3,body h4,body h5,body h6,body li,body blockquote,body pre')].filter(el=>!el.parentElement?.closest('p,li,blockquote,pre'));
-  const text=(blocks.length?blocks.map(el=>(el.textContent??'').replace(/\s+/g,' ').trim()).filter(Boolean).join('\n\n'):(chapter.querySelector('body')?.textContent??'').replace(/\s+/g,' ').trim());
+  for(const el of chapter.querySelectorAll('*'))if(['style','link','svg','img','audio','video','form','nav'].includes(el.localName.toLowerCase()))el.remove();
+  const blockNames=new Set(['p','div','section','article','h1','h2','h3','h4','h5','h6','li','blockquote','pre','table','tr','td','th','figcaption']);
+  const read=(node:Node):string=>{if(node.nodeType===3||node.nodeType===4)return node.textContent??'';if(node.nodeType!==1)return '';const name=(node as Element).localName.toLowerCase();if(name==='br')return '\n';const content=[...node.childNodes].map(read).join('');return blockNames.has(name)?`\n\n${content}\n\n`:content;};
+  const body=chapter.querySelector('body');if(!body)throw Error('EPUB chapter body is missing.');
+  const text=read(body).split('\n').map(line=>line.replace(/[^\S\n]+/g,' ').trim()).join('\n').replace(/\n{3,}/g,'\n\n').trim();
   if(text.length>2000000||pages.length>=1000)throw Error('EPUB text exceeds the supported limit.');pages.push({label:chapter.querySelector('title')?.textContent?.slice(0,200)||`Chapter ${pages.length+1}`,text});
  }
  if(!pages.length)throw Error('EPUB has no supported reading chapters.');return pages;
