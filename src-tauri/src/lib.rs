@@ -12,6 +12,7 @@ pub mod migration;
 pub mod private_import;
 #[cfg(windows)]
 mod process_tree;
+pub mod reading;
 pub mod relations;
 pub mod schema_ai;
 #[cfg(feature = "semantic")]
@@ -61,6 +62,48 @@ mod desktop {
     #[tauri::command]
     pub async fn list_notes(state: State<'_, SharedStore>) -> Result<Vec<NoteSummary>, String> {
         work(state, |s| s.list_notes()).await
+    }
+    #[tauri::command]
+    async fn reading_list(
+        state: State<'_, SharedStore>,
+    ) -> Result<Vec<crate::reading::Summary>, String> {
+        work(state, |s| s.reading_list()).await
+    }
+    #[tauri::command]
+    async fn reading_load(
+        state: State<'_, SharedStore>,
+        id: String,
+    ) -> Result<crate::reading::Source, String> {
+        work(state, move |s| s.reading_load(&id)).await
+    }
+    #[tauri::command]
+    async fn reading_import(
+        state: State<'_, SharedStore>,
+        title: String,
+        kind: String,
+        bytes: Vec<u8>,
+    ) -> Result<crate::reading::Source, String> {
+        work(state, move |s| s.reading_import(title, kind, bytes)).await
+    }
+    #[tauri::command]
+    async fn reading_bytes(state: State<'_, SharedStore>, id: String) -> Result<Vec<u8>, String> {
+        work(state, move |s| s.reading_bytes(&id)).await
+    }
+    #[tauri::command]
+    async fn reading_save(
+        state: State<'_, SharedStore>,
+        source: crate::reading::Source,
+        expected_revision: u64,
+    ) -> Result<crate::reading::Source, String> {
+        work(state, move |s| s.reading_save(source, expected_revision)).await
+    }
+    #[tauri::command]
+    async fn reading_repair(
+        state: State<'_, SharedStore>,
+        id: String,
+        bytes: Vec<u8>,
+    ) -> Result<(), String> {
+        work(state, move |s| s.reading_repair(&id, bytes)).await
     }
     #[tauri::command]
     pub async fn list_folders(state: State<'_, SharedStore>) -> Result<Vec<Folder>, String> {
@@ -950,6 +993,12 @@ mod desktop {
                 Ok(())
             })
             .invoke_handler(tauri::generate_handler![
+                reading_list,
+                reading_load,
+                reading_import,
+                reading_bytes,
+                reading_save,
+                reading_repair,
                 update_folder,
                 list_trash,
                 trash_note,

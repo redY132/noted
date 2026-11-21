@@ -1,0 +1,35 @@
+# Offline reading milestone
+
+Build a built-in Reading tool, discoverable through Writing tools, without
+another editor toolbar. Source files are copied, never edited in place. Sources
+and annotations stay in a separate local workspace collection excluded from
+note indexing and agent retrieval. Only an explicitly inserted citation becomes
+ordinary note content, subject to that note's existing access choices.
+
+The first vertical slice supports rendered PDF pages with an accessible,
+selectable extracted-text passage view, and text-only reflowable EPUB chapters.
+Highlights and comments use the immutable source hash, page/chapter ordinal,
+character offsets and exact quote. No text matching across a changed edition.
+PDF highlights appear in the passage view, not as PDF ink annotations. Scans
+without text need OCR, which is not provided. Password/DRM-protected documents,
+PDF forms/actions/attachments and EPUB scripting, styling and remote resources
+are not supported. Originals and prior previews remain intact.
+
+Annotations can be edited, soft-deleted and restored. A deliberate Insert
+citation appends ordinary paragraphs containing the quote, comment and a local
+source link, without replacing selected writing. Source links reopen the reader
+at the annotation. Annotation backlinks identify notes where citations were
+inserted; later text edits do not silently synchronize the copied quote/comment.
+Missing/damaged internal source copies retain annotation records and can be
+repaired only with byte-identical source data. Moving the external original
+does not affect the managed copy. Complete workspace backups include reading
+records and copies; draft JSON is not a source-containing backup.
+
+Design read: a quiet reading desk inside Noted's existing neutral writing shell,
+ENERGY 1 / RHYTHM 2 / MOTION 1. The source, passage selection and comment form
+lead; library/navigation and annotation actions are secondary. Reuse theme
+tokens and native labeled 44px controls. Reflow side-by-side reading/comment
+areas vertically at narrow widths. No generated artwork or added motion.
+
+Validation uses generated PDF/EPUB documents and isolated stores/profiles only.
+No real notes, books, imported vaults, live models, desktop control or publishing.

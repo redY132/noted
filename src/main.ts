@@ -23,6 +23,8 @@ import type { DocumentSchema } from './document-schema';
 import type { ComponentDefinition } from './component-runtime-types';
 import {initializeLibrary} from './library-ui';
 import {initializePresets} from './presets-ui';
+import {initializeReading} from './reading-ui';
+import {readingCitation} from './reading-model';
 import './presets-ui.css';
 import './library.css';
 import './style.css';
@@ -149,6 +151,14 @@ const presets=initializePresets($('#presets-ui-host'),{editor:()=>editor,note:()
 async function refreshLibrary(){const page=await api.pageNotes('',undefined,0,80);notes=page.items;folders=await api.folders();renderFolders();await renderList();if(session)refreshMetadata();connectionsUI.changed();}
 const library=initializeLibrary($('#library-ui-host'),{schemaDefinitions:()=>schemaRegistry.list(),activityHost:$('#ai-activity-host'),schema:()=>schemaRegistry.get(editor?.state.doc.attrs.schemaReference??{id:session?.note.presentation.schemaId??'default',version:1}),note:()=>session?.note??null,editor:()=>editor,folders:()=>folders,flush,open:openNote,adopt:note=>{clearTimeout(saveTimer);captureCurrentVisit();showNote(note);noteHistory.record(note);historyUI?.sync();resetReadingPosition();$('#error-banner').hidden=true;},closed:()=>{clearTimeout(saveTimer);clearTimeout(countTimer);captureCurrentVisit();if(session)noteHistory.unavailable(session.note.id);editor?.destroy();editor=null;componentRuntime?.destroy();componentRuntime=null;releaseAssets();session=null;saveError=false;$('#note-pane').hidden=true;$('#empty-state').hidden=false;updateSaveState();historyUI?.sync();},restored:note=>{noteHistory.restored(note);historyUI?.sync();},refresh:refreshLibrary,error,proposal:(ops,settings)=>documentTools.openProposal(ops,settings)});
 $('#manage-folders').onclick=()=>library.open('folders');$('#open-trash').onclick=()=>library.open('trash');$('#open-review').onclick=()=>library.open('review');$('#open-agent').onclick=()=>library.open('agent');$('#recover-draft').onclick=()=>library.open('conflict');$('#open-presets').onclick=()=>presets.open();$('#open-ai-formatting').onclick=()=>library.open('ai');$('#trash-current').onclick=()=>library.trashCurrent();
+const readingHost=document.createElement('div');document.body.append(readingHost);
+const readingUI=initializeReading(readingHost,{focusEditor:()=>editor?.view.focus(),refresh:refreshLibrary,openNote,insert:async(source,annotation)=>{
+ const target=editor,note=session?.note;if(!target||!note||!target.isEditable)throw Error('Open a writable note before inserting a citation.');
+ await flush();if(target!==editor||session?.note.id!==note.id)throw Error('The open note changed. Insert again.');
+ const href=`noted://note/${source.id}#block=reading-${annotation.id}`;let exists=false;target.state.doc.descendants(node=>{if(node.marks.some(mark=>mark.type.name==='link'&&mark.attrs.href===href))exists=true;});
+ if(!exists){target.view.dispatch(closeHistory(target.state.tr));target.commands.insertContentAt(target.state.doc.content.size,readingCitation(source,annotation));target.view.dispatch(closeHistory(target.state.tr));await flush();}
+ return note.id;
+}});
 
 const trashConfirmation=document.createElement('dialog');trashConfirmation.className='authoring-dialog';trashConfirmation.id='trash-confirmation';trashConfirmation.setAttribute('aria-labelledby','trash-confirmation-title');
 trashConfirmation.innerHTML='<form method="dialog"><header><h2 id="trash-confirmation-title">Move note to Trash?</h2><button value="cancel">Cancel</button></header><div class="authoring-dialog-body"><p id="trash-confirmation-note"></p><p>The saved note and its assets remain recoverable from Tools → Trash. This does not permanently delete them.</p></div><footer><button type="button" id="confirm-trash-note">Move to Trash</button></footer></form>';document.body.append(trashConfirmation);
@@ -515,6 +525,7 @@ function interceptEditorLink(event: MouseEvent) {
   if (window.getSelection()?.isCollapsed === false) return;
   const target = noteLinkTarget(anchor.getAttribute('href'));
   if (!target) { error('This link is not a supported note or web address.'); return; }
+  if(target.kind==='note'&&target.blockId?.startsWith('reading-')){void flush().then(()=>readingUI.open(target.destination,target.blockId!.slice(8))).catch(error);return;}
   if (target.kind === 'note') void openNote(target.destination).then(()=>{if(target.blockId&&session?.note.id===target.destination&&editor&&!focusDestinationBlock(target.blockId))error('The linked block is missing. The note remains open.');});
   else if (browserPreview) window.open(target.destination, '_blank', 'noopener,noreferrer');
   else void openUrl(target.destination).catch(error);

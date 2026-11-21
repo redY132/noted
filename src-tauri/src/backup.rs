@@ -114,6 +114,7 @@ fn valid_path(path: &str) -> Result<()> {
                         .is_some_and(|s| crate::store::valid_id(s).is_ok()))
         }
         ["assets", _, name] => name.ends_with(".image"),
+        ["reading", id, "record.json" | "source.bin"] => crate::store::valid_id(id).is_ok(),
         ["schemas" | "components", _, name] => name.ends_with(".json"),
         _ => false,
     };
@@ -215,6 +216,7 @@ fn inventory(root: &Path) -> Result<Vec<(String, PathBuf)>> {
         "trash",
         "review",
         "imports",
+        "reading",
     ] {
         let p = root.join(directory);
         if p.exists() {
@@ -235,6 +237,9 @@ fn inventory(root: &Path) -> Result<Vec<(String, PathBuf)>> {
 impl Store {
     /// Caller holds the store writer mutex. Files and all relationship rows share one snapshot point.
     pub fn create_backup(&self, path: &Path) -> Result<Summary> {
+        for source in self.reading_list()? {
+            self.reading_bytes(&source.id)?;
+        }
         let target = destination(path)?;
         if target.starts_with(&self.root) {
             return Err("Save the backup outside the active workspace".into());
@@ -494,6 +499,9 @@ fn extract(path: &Path, stage: &Path) -> Result<Summary> {
         return Err("Backup manifest does not match its files".into());
     }
     let mut store = Store::open_cached(stage)?;
+    for source in store.reading_list()? {
+        store.reading_bytes(&source.id)?;
+    }
     let mut pairs = db
         .prepare("SELECT a,b,connected,dismissed,revision,strength FROM pairs ORDER BY a,b")
         .map_err(err)?;

@@ -1,5 +1,16 @@
 # Navigation direction
 
+## Offline reading desk, November 21
+
+Reading is one searchable Notes tool rather than another writing toolbar or
+permanent sidebar. Keep the existing neutral shell and authored-note type.
+ENERGY 1 / RHYTHM 2 / MOTION 1: a source view and selectable passage lead,
+annotations sit beside them, and narrow windows stack these tasks. Use native
+labeled 44px controls, a plain yellow passage mark with dark text, explicit
+Save/Cancel and recoverable delete. Quotes remain selectable as document
+content. PDF rendering is separate from extracted-text highlights; EPUB enters
+as plain text only. Source and annotation storage never grants AI access.
+
 ## Local folder schema review, November 20
 
 Keep schemas in searchable Layout tools and folder customization, without a new
