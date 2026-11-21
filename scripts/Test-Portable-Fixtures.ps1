@@ -9,7 +9,7 @@ $fixtureRoot=Join-Path ([IO.Path]::GetTempPath()) ('noted-package-verify-'+[guid
 New-Item -ItemType Directory -Path $fixtureRoot | Out-Null
 $sourceCommit='a'*40
 $archiveRoot='portable-20261107-000000-aaaaaaa'
-$required=@('noted.exe','noted-agent.exe','noted-private-import.exe','README.txt','ai-privacy.md','help-and-shortcuts.md','backup-restore.md','evening-session-2026-11-06.md','component-manifest.schema.json')
+$required=@('noted.exe','noted-agent.exe','noted-private-import.exe','README.txt','ai-privacy.md','help-and-shortcuts.md','backup-restore.md','evening-session-2026-11-06.md','component-manifest.schema.json','Start-IsolatedPreview.ps1')
 # Read the builder's explicit source-only document allowlist; never execute it.
 $builder=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Build-Portable.ps1') -Raw
 $listMatch=[regex]::Match($builder,'foreach\(\$name in @\((?<names>''ai-privacy\.md''.*?)\)\)\{Copy-Item')
@@ -46,6 +46,9 @@ function New-Archive([string]$name,[string]$mutation){
  if($mutation -eq 'missing-required'){$files=@($files | Where-Object path -ne 'noted-agent.exe');$payloads.Remove('noted-agent.exe')}
  if($mutation -eq 'manifest-duplicate'){$files+= $files[0]}
  $manifest=@{formatVersion=1;sourceCommit=$sourceCommit;signed=$false;hardwareCertified=$false;files=$files}
+ if($mutation -in @('isolated-valid','isolated-missing','isolated-unknown')){$manifest.previewIsolation='fresh-child-environment-v1'}
+ if($mutation -eq 'isolated-missing'){$manifest.files=@($manifest.files|Where-Object path -ne 'Start-IsolatedPreview.ps1');$payloads.Remove('Start-IsolatedPreview.ps1')}
+ if($mutation -eq 'isolated-unknown'){$manifest.previewIsolation='unknown'}
  if($mutation -eq 'certification'){$manifest.hardwareCertified=$true}
  if($mutation -eq 'root-commit'){$manifest.sourceCommit='b'*40}
  $archive=Join-Path $fixtureRoot ($name+'.zip');$zip=[IO.Compression.ZipFile]::Open($archive,[IO.Compression.ZipArchiveMode]::Create)
@@ -64,6 +67,9 @@ function New-Archive([string]$name,[string]$mutation){
 }
 $cases=@(
  @{name='valid';mutation='';error=$null},
+ @{name='isolated-valid';mutation='isolated-valid';error=$null},
+ @{name='isolated-launcher-missing';mutation='isolated-missing';error='PACKAGE_ISOLATED_LAUNCHER_MISSING'},
+ @{name='isolated-marker-unknown';mutation='isolated-unknown';error='PACKAGE_ISOLATION_MARKER_INVALID'},
  @{name='actual-curated-documents';mutation='curated';error=$null},
  @{name='actual-curated-missing-navigation';mutation='curated-missing-navigation';error='PACKAGE_DOCUMENT_LINK_MISSING'},
  @{name='valid-document-links';mutation='valid-links';error=$null},

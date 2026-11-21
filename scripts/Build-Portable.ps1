@@ -32,9 +32,13 @@ try {
  $readme=@'
 Noted Windows portable alpha (reading-review builds are labeled in the ZIP filename)
 
-Extract this entire archive into a local folder. Windows x64 and an installed Microsoft Edge WebView2 runtime are required. Launch noted.exe; keep noted-agent.exe beside it for optional MCP use. This build is unsigned; no installer or automatic update is included. No license, signing certificate or public distribution decision is made by generating this private test package.
+Extract this entire archive into a new local folder. Windows x64 and installed Microsoft Edge WebView2 are required. For an isolated trial, open PowerShell in that folder and run the following command:
 
-The app uses the ordinary Noted workspace under this Windows account. Back up existing notes first using Workspace details. For a disposable trial, launch with NOTED_WORKSPACE pointing to a new absolute folder and WEBVIEW2_USER_DATA_FOLDER pointing to a separate new profile folder. Do not run multiple writers against the same workspace. Imported and restored copies open separately and start unshared.
+powershell -NoProfile -File .\Start-IsolatedPreview.ps1
+
+Do NOT double-click noted.exe for a trial: it uses ordinary Noted data unless overridden. Do not start the agent companion during this trial. This build is unsigned; no installer or automatic update is included. No license, signing certificate or public distribution decision is made by generating this private test package.
+
+The isolated launcher verifies payloads, creates a NEW empty trial under the local temporary folder, and sets child-only workspace, WebView profile, app-data, Codex-home and temporary paths. Generation is disabled; inherited API credentials and model/browser overrides are removed from that child. No agent is started. It prints retained trial paths, never changes installed Noted or parent settings, never deletes data and never force-stops anything. Errors stop without falling back to ordinary data. Close the preview normally with Close or Alt+F4. Add -PrepareOnly to inspect paths without starting Noted; a later launch creates another new trial. If script policy blocks execution, stop; do not bypass or change policy. This isolates startup data, not the operating system: do not explicitly open/import personal workspaces or enable integrations. See portable-release.md. Native Windows UI/profile behavior was not runtime-verified under the no-native-launch restriction.
 
 Browse opens one left directory and pushes the document right. Selecting a folder reveals a second directory and its saved-link force graph. Deeper navigation shifts directories left; Back reverses the path. Curved rays, scrollable lists and folder customization remain on one continuous background. Opening a note closes the explorer to restore writing space. The graph reports its bounded displayed count, supports dragging, and stops when closed; reduced motion avoids animation. Narrow windows and large text reflow above the document. See sidebar-navigation.md for keyboard controls and verification.
 
@@ -56,6 +60,7 @@ Test-Portable.ps1 is included for archive integrity verification. From the extra
 '@
  $readme | Set-Content -LiteralPath (Join-Path $destination 'README.txt') -Encoding utf8
  Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test-Portable.ps1') -Destination (Join-Path $destination 'Test-Portable.ps1')
+ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Start-IsolatedPreview.ps1') -Destination (Join-Path $destination 'Start-IsolatedPreview.ps1')
  foreach($name in @('ai-privacy.md','logseq-sqlite.md','ai-formatting.md','component-authoring.md','component-manifest.schema.json','schema-authoring.md','document-schema.schema.json','noted-document-v2.schema.json','migration-plan.md','milestone-verification.md','backup-restore.md','agent-integration.md','hosted-chat-setup.md','reference-benchmark.md','navigation-memory-soak.md','sidebar-goal.md','sidebar-navigation.md','sidebar-antislop-checks.md','open-note.md','improvement-session-2026-11-06.md','note-history.md','go-to-heading.md','review-notes.md','previous-save.md','reading-order-performance.md','help-and-shortcuts.md','evening-session-2026-11-06.md','evening-ui-checks.md','portable-release.md')){Copy-Item -LiteralPath (Join-Path $repoRoot ('docs\'+$name)) -Destination (Join-Path $destination $name)}
  Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\memory-investigation-2026-11-07.md') -Destination (Join-Path $destination 'memory-investigation-2026-11-07.md')
  Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\pdf-page-highlights.md') -Destination (Join-Path $destination 'pdf-page-highlights.md')
@@ -66,7 +71,7 @@ Test-Portable.ps1 is included for archive integrity verification. From the extra
   Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\toolbox-and-editor-2026-11-12.md') -Destination (Join-Path $destination 'toolbox-and-editor-2026-11-12.md')
   Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\workspace-layout-2026-11-20.md') -Destination (Join-Path $destination 'workspace-layout-2026-11-20.md')
  $files=Get-ChildItem -LiteralPath $destination -File | ForEach-Object {@{path=$_.Name;bytes=$_.Length;sha256=(Get-NotedSha256 $_.FullName)}}
- @{formatVersion=1;sourceCommit=$sourceCommit;createdAt=(Get-Date).ToUniversalTime().ToString('o');signed=$false;hardwareCertified=$false;files=@($files)} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $destination 'manifest.json') -Encoding utf8
+ @{formatVersion=1;previewIsolation='fresh-child-environment-v1';sourceCommit=$sourceCommit;createdAt=(Get-Date).ToUniversalTime().ToString('o');signed=$false;hardwareCertified=$false;files=@($files)} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $destination 'manifest.json') -Encoding utf8
  $zip=Join-Path $repoRoot ('output\Noted-'+$Label+'-'+$stamp+'-'+$sourceCommit.Substring(0,7)+'.zip')
  [IO.Compression.ZipFile]::CreateFromDirectory($destination,$zip,[IO.Compression.CompressionLevel]::Optimal,$true)
  $digest=Get-NotedSha256 $zip

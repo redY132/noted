@@ -61,6 +61,12 @@ try {
    if(-not $seen.ContainsKey($target)){throw 'PACKAGE_DOCUMENT_LINK_MISSING'}
   }} catch [System.Text.RegularExpressions.RegexMatchTimeoutException] {throw 'PACKAGE_DOCUMENT_LINK_SCAN_TIMEOUT'}
  }
+ $isolatedPreview=$false
+ if($manifest.PSObject.Properties.Name -contains 'previewIsolation'){
+  if($manifest.previewIsolation -ne 'fresh-child-environment-v1'){throw 'PACKAGE_ISOLATION_MARKER_INVALID'}
+  if(-not $seen.ContainsKey('Start-IsolatedPreview.ps1')){throw 'PACKAGE_ISOLATED_LAUNCHER_MISSING'}
+  $isolatedPreview=$true
+ }
  $guiSha256=($manifest.files | Where-Object path -eq 'noted.exe').sha256
- @{passed=$true;archive=$archivePath;sha256=$digest;sourceCommit=$manifest.sourceCommit;guiSha256=$guiSha256;files=$seen.Count;signed=$false;hardwareCertified=$false} | ConvertTo-Json -Compress
+ @{passed=$true;isolatedLauncher=$isolatedPreview;isolationRuntimeVerified=$false;archive=$archivePath;sha256=$digest;sourceCommit=$manifest.sourceCommit;guiSha256=$guiSha256;files=$seen.Count;signed=$false;hardwareCertified=$false} | ConvertTo-Json -Compress
 } finally {$zip.Dispose()}
