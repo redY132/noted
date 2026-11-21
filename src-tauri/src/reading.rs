@@ -164,7 +164,7 @@ impl Store {
             .tempdir_in(&root)
             .map_err(|_| "Could not stage reading source")?;
         atomic_write(&stage.path().join("source.bin"), &bytes)?;
-        let note = self.create_note(format!("Reading: {title}"), None)?;
+        let note = self.create_note("Reading source".into(), None)?;
         let s = Source {
             id: note.id,
             title,
@@ -274,6 +274,7 @@ mod tests {
         });
         let saved = store.reading_save(next, source.revision).unwrap();
         store.rebuild_index().unwrap();
+        assert!(store.search_notes("Generated source").unwrap().is_empty());
         assert!(store
             .search_notes("UnindexedReadingAnnotationSentinel")
             .unwrap()

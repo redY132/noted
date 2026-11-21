@@ -11,7 +11,7 @@ export const readingAPI={
  import:async(title:string,kind:'pdf'|'epub',bytes:Uint8Array)=>{
   validateReadingBytes(bytes,kind);if(!browserPreview)return native<ReadingSource>('reading_import',{title,kind,bytes:[...bytes]});
   if((await readingAPI.list()).length>=1000)throw Error('Reading library is limited to 1,000 sources.');
-  const note=await api.createNote(`Reading: ${title}`,null),source:ReadingSource={id:note.id,title,kind,digest:await readingDigest(bytes),revision:1,position:1,annotations:[]};validateReading(source);
+  const note=await api.createNote('Reading source',null),source:ReadingSource={id:note.id,title,kind,digest:await readingDigest(bytes),revision:1,position:1,annotations:[]};validateReading(source);
   await request('bytes','readwrite',s=>s.put(bytes,source.id));await request('sources','readwrite',s=>s.put(source));return source;
  },
  bytes:async(id:string)=>{if(!browserPreview)return new Uint8Array(await native<number[]>('reading_bytes',{id}));const source=await readingAPI.load(id),bytes=await request<Uint8Array>('bytes','readonly',s=>s.get(id));if(!bytes||await readingDigest(bytes)!==source.digest)throw Error('Source copy missing or damaged. Repair with the identical original file.');return bytes;},

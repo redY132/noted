@@ -5,6 +5,8 @@ another editor toolbar. Source files are copied, never edited in place. Sources
 and annotations stay in a separate local workspace collection excluded from
 note indexing and agent retrieval. Only an explicitly inserted citation becomes
 ordinary note content, subject to that note's existing access choices.
+The linked source note is an empty, generically titled bookmark. Neither the
+book title nor its passages/comments enter note indexing merely from import.
 
 The first vertical slice supports rendered PDF pages with an accessible,
 selectable extracted-text passage view, and text-only reflowable EPUB chapters.
