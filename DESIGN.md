@@ -1,5 +1,16 @@
 # Navigation direction
 
+## Review several reading citations, November 21
+
+Keep ENERGY 1 / RHYTHM 2 / MOTION 1 and the existing neutral reader. Selection
+checkboxes belong with saved annotations; a separate native review dialog makes
+the destination and copied text explicit before writing. Source quotes become
+blockquote blocks, comments remain ordinary text, and each passage keeps its own
+link. Cancel writes no citation blocks. Bound a review to 20 annotations and
+64,000 characters so the review stays manageable. Free-placement notes receive
+one new panel below existing content rather than moving existing panels. Use one
+Undo operation, preserve the return caret, and refuse a changed destination.
+
 ## Longer EPUB navigation, November 21
 
 Keep the same quiet reading desk, ENERGY 1 / RHYTHM 2 / MOTION 1. A collapsible

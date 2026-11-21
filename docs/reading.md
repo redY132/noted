@@ -66,3 +66,27 @@ of ordinary resume progress. Repeated titles or matching quotes never determine
 identity. Originals remain unchanged and repairs still require identical bytes.
 The text-only importer, archive limits, script rejection, blocked network
 resources, no DRM and no OCR boundaries are unchanged.
+
+## Review several citations
+
+Select for note chooses saved annotations in the current source. Selection stays
+while filtering and clears when closing or changing sources. Review selected
+shows the current destination note, complete quotes/comments and source links.
+Cancel or Escape adds no citation blocks. Confirm explicitly to copy up to 20
+annotations / 64,000 characters in chapter/page and passage order. Source quotes
+become blockquotes, comments stay ordinary paragraphs, and each annotation keeps
+its own link even when words repeat. The note's existing sharing choices apply.
+
+Flow notes receive blocks at the end. Free-placement notes or notes with free
+components receive one new movable panel below existing content; their existing
+nodes, coordinates and schema stay unchanged. A changed destination, document,
+title, edit permission or source requires a fresh review. No note is created or
+selected automatically. Existing citation links are recognized by exact source
+and annotation IDs; retries leave existing copied blocks untouched.
+
+One Undo removes the new group and Redo restores it in the current editor
+session. Undo does not delete source annotations or historical note backlinks.
+Source backlink updates follow the note save separately; if that update fails,
+review again after reopening to repair links without duplicating blocks. A note
+save failure leaves the inserted group recoverable in the draft. No source text
+is sent to a model or service by this workflow.
