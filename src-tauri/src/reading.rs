@@ -6,9 +6,13 @@ use std::{fs, path::PathBuf};
 type Result<T> = std::result::Result<T, String>;
 const MAX_BYTES: usize = 16 * 1024 * 1024;
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Summary {
     pub id: String,
     pub title: String,
+    pub kind: String,
+    pub position: u32,
+    pub copy_present: bool,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -134,9 +138,15 @@ impl Store {
                 continue;
             }
             let source = self.reading_load(&name)?;
+            let file = self.reading_dir(&source.id)?.join("source.bin");
+            let copy_present = crate::library::ordinary(&file, false).is_ok()
+                && fs::metadata(&file).map(|m| m.is_file()).unwrap_or(false);
             sources.push(Summary {
                 id: source.id,
                 title: source.title,
+                kind: source.kind,
+                position: source.position,
+                copy_present,
             });
             if sources.len() > 1000 {
                 return Err("Reading library exceeds limit".into());
@@ -303,6 +313,7 @@ mod tests {
             .reading_import("Generated".into(), "pdf".into(), original.clone())
             .unwrap();
         assert_eq!(store.reading_bytes(&s.id).unwrap(), original);
+        assert!(store.reading_list().unwrap()[0].copy_present);
         let mut edit = s.clone();
         edit.annotations.push(Annotation {
             id: uuid::Uuid::new_v4().to_string(),
@@ -321,6 +332,7 @@ mod tests {
         saved = store.reading_save(saved, rev).unwrap();
         saved.annotations[0].deleted = false;
         saved.annotations[0].comment = "Edited".into();
+        saved.position = 2;
         let rev = saved.revision;
         let saved = store.reading_save(saved, rev).unwrap();
         drop(store);
@@ -331,10 +343,15 @@ mod tests {
         );
         fs::remove_file(store.reading_dir(&s.id).unwrap().join("source.bin")).unwrap();
         assert!(store.reading_bytes(&s.id).is_err());
+        let summary = store.reading_list().unwrap();
+        assert_eq!(summary[0].kind, "pdf");
+        assert_eq!(summary[0].position, 2);
+        assert!(!summary[0].copy_present);
         assert!(store
             .reading_repair(&s.id, b"%PDF-wrong original".to_vec())
             .is_err());
         store.reading_repair(&s.id, original.clone()).unwrap();
+        assert!(store.reading_list().unwrap()[0].copy_present);
         assert_eq!(store.reading_bytes(&s.id).unwrap(), original);
         assert!(store.reading_load("../escape").is_err());
         let mut bad = saved.clone();

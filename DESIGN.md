@@ -466,3 +466,15 @@ gold remains saved annotation ink. Keep native named range inputs, visible
 keyboard focus, 44px targets, owned scrolling, both themes and reduced motion.
 A separate owned worker protects reading responsiveness; no fake-worker search
 fallback, no OCR, network, automatic note insertion, or new decorative assets.
+
+
+# Reading source library refinement
+
+ENERGY 1 / RHYTHM 2 / MOTION 1. Keep the existing collapsible library and native
+picker. Put one title/ID query and type filter above import/picker/repair controls,
+with a count that explains when the open source is outside the filter. Format,
+saved position and immutable IDs distinguish same-name copies. Presence is not
+integrity: explain that difference and keep identical-byte repair explicit.
+Filtering cannot navigate or clear a draft. Native labels, 44px targets, focus,
+wrapping help, stacked narrow layout and theme tokens remain unchanged. No extra
+library panel, animation, badge, icon asset, automatic selection or relinking.

@@ -2,7 +2,7 @@ import type{JSONContent}from'@tiptap/core';
 export const MAX_READING_BYTES=16*1024*1024;
 export interface ReadingAnnotation {id:string;page:number;start:number;end:number;quote:string;comment:string;deleted:boolean;citations:string[]}
 export interface ReadingSource {id:string;title:string;kind:'pdf'|'epub';digest:string;revision:number;position:number;annotations:ReadingAnnotation[]}
-export type ReadingSummary=Pick<ReadingSource,'id'|'title'>;
+export type ReadingSummary=Pick<ReadingSource,'id'|'title'|'kind'|'position'>&{copyPresent:boolean};
 export interface ReadingPage {label:string;text:string}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function validateReading(value:ReadingSource){

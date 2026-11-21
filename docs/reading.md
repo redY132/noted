@@ -159,3 +159,36 @@ query/source cancellation, a controlled worker deadline and startup failure,
 actual browser-process restart, citations and grouped Undo/Redo. Existing PDF
 and EPUB workflows remain covered. These are headless production-frontend
 checks, not native Windows reader interaction or scanned-document certification.
+
+
+## Finding a source in a larger library
+
+The existing Source library and import section now includes a title-or-ID filter
+and a PDF/EPUB type filter. They narrow the existing picker, not a second library.
+Filtering never opens another source or changes the open passage or draft.
+Enter in the title filter focuses the picker; explicitly choose a source to open
+it. No-match results keep the current reading surface intact. Filters reset when
+the reading tool opens, including when following an existing citation.
+
+Picker labels show PDF page or EPUB chapter position. Same-name sources include
+their immutable source IDs, so copies remain distinguishable and can be filtered
+by ID. Positions update after normal navigation and remain saved across restart.
+EPUB's existing exact text/scroll resume is retained; PDF resumes its saved page.
+There is no new automatic source selection, source relinking or note insertion.
+
+Copy unavailable means the managed local copy is absent or inaccessible at the
+last library refresh. Presence is metadata only, not a successful integrity
+check: the unchanged byte digest validation still runs when the source opens.
+A damaged copy can therefore be listed but will be rejected on opening. Repair
+still requires the byte-identical original, retains source and annotation IDs,
+and clears the unavailable indicator only after the repaired bytes verify.
+No source body is extracted or hashed merely to filter the library. The native
+summary adds format, saved position and file presence; browser preview checks
+IndexedDB key presence without fetching all source byte arrays. The library
+retains its 1,000-source limit. No new AI, network or access permissions.
+
+Verified with a generated 20-source library, duplicate names, mixed formats,
+missing-copy repair, dirty annotation filtering, ordinary citations, actual
+headless process restart, narrow/normal Dark and Light layouts, and the existing
+reader regressions. Native Windows UI remains unverified; core metadata and
+matching release binaries are checked separately. Original documents stay intact.
