@@ -35,3 +35,7 @@ areas vertically at narrow widths. No generated artwork or added motion.
 
 Validation uses generated PDF/EPUB documents and isolated stores/profiles only.
 No real notes, books, imported vaults, live models, desktop control or publishing.
+
+Filter annotations searches the current source’s saved quotes and comments. It
+retains keyboard focus, never changes marks or selection, and clears when a source
+is opened. PDF zoom is keyboard-accessible and does not alter stored anchors.

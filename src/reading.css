@@ -4,3 +4,5 @@
 .reading-pdf-scroll{max-width:100%;overflow:auto}.reading-pdf-stage{max-width:none}.reading-pdf-scroll[hidden]{display:none}
 
 .reading-pdf-zoom[hidden]{display:none}
+
+.reading-annotation-filter{margin-block:12px}
