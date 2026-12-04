@@ -28,3 +28,58 @@ test('find UI cancels pending navigation and typing never opens a result',async(
   input.value='same';input.dispatchEvent(new dom.window.Event('input'));ui.reset();await new Promise(resolve=>setTimeout(resolve,180));assert.equal(host.querySelectorAll('option').length,0);assert.equal(host.querySelector('details')!.hidden,true);
  }finally{ui.reset();dom.window.close();}
 });
+
+test('case and whole-word search preserve exact Unicode offsets without substring noise',()=>{
+ const text='🦉 art Art artist cart art_ art2 arté art\u0301 (art) a+b A+B';
+ const pages=[{label:'One',text}];
+ assert.deepEqual(findBookText(pages,'art',{wholeWord:true}).matches.map(m=>m.quote),['art','Art','art']);
+ assert.deepEqual(findBookText(pages,'art',{wholeWord:true,matchCase:true}).matches.map(m=>m.start),[text.indexOf('art'),text.indexOf('(art)')+1]);
+ assert.equal(findBookText(pages,'a+b',{matchCase:true}).matches.length,1);
+ assert.equal(findBookText(pages,'a+b').matches.length,2);
+ const unicode='中文 éé é e\u0301 𐐀word word';
+ assert.equal(findBookText([{label:'One',text:unicode}],'é',{wholeWord:true}).matches.length,1);
+ assert.equal(findBookText([{label:'One',text:unicode}],'e',{wholeWord:true}).matches.length,0);
+ assert.equal(findBookText([{label:'One',text:unicode}],'word',{wholeWord:true}).matches[0].start,unicode.lastIndexOf('word'));
+ for(const match of findBookText(pages,'art',{wholeWord:true}).matches)assert.equal(text.slice(match.start,match.end),match.quote);
+});
+
+test('filter changes rerun search without navigation, retain query, and reset on a new source',async()=>{
+ const dom=new JSDOM('<div id="host"></div>'),host=dom.window.document.querySelector<HTMLElement>('#host')!;let calls=0;
+ const ui=initializeBookFind(host,{clear(){},async open(){calls++;return true;}});
+ const input=host.querySelector<HTMLInputElement>('[data-reading-find-query]')!,caseBox=host.querySelector<HTMLInputElement>('[data-reading-find-case]')!,wordBox=host.querySelector<HTMLInputElement>('[data-reading-find-word]')!;
+ const flush=async()=>{input.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await new Promise(r=>setTimeout(r,0));};
+ try{
+  ui.setPages([{label:'One',text:'art Art artist'}]);input.value='art';input.dispatchEvent(new dom.window.Event('input'));await flush();assert.equal(host.querySelectorAll('option').length,3);
+  caseBox.checked=true;caseBox.dispatchEvent(new dom.window.Event('change'));assert.equal(calls,1);assert.equal(input.value,'art');await flush();assert.equal(host.querySelectorAll('option').length,2);
+  wordBox.checked=true;wordBox.dispatchEvent(new dom.window.Event('change'));await flush();assert.equal(host.querySelectorAll('option').length,1);
+  ui.setPages([{label:'Other',text:'Art'}]);assert.equal(input.value,'');assert.equal(caseBox.checked,false);assert.equal(wordBox.checked,false);
+ }finally{ui.reset();dom.window.close();}
+});
+
+test('changed PDF search filters abort pending search and discard stale results',async()=>{
+ const dom=new JSDOM('<div id="host"></div>'),host=dom.window.document.querySelector<HTMLElement>('#host')!;
+ const ui=initializeBookFind(host,{clear(){},async open(){return true;}});let oldSignal:AbortSignal|undefined,release:((v:any)=>void)|undefined;const seen:unknown[]=[];
+ try{
+  ui.setPdf(1,async(_q,_range,signal,_progress,options)=>{seen.push(options);if(seen.length===1){oldSignal=signal;return new Promise(r=>release=r);}return{matches:[],limited:false,moreMatches:false,coverage:'New search'};});
+  const input=host.querySelector<HTMLInputElement>('[data-reading-find-query]')!;input.value='Art';input.dispatchEvent(new dom.window.Event('input'));input.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter'}));await new Promise(r=>setTimeout(r,0));
+  const box=host.querySelector<HTMLInputElement>('[data-reading-find-case]')!;box.checked=true;box.dispatchEvent(new dom.window.Event('change'));assert.equal(oldSignal?.aborted,true);input.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter'}));await new Promise(r=>setTimeout(r,0));
+  release?.({matches:[{chapter:1,start:0,end:3,quote:'Art',title:'Old',context:'Old result'}],limited:false,moreMatches:false,coverage:'Old search'});await new Promise(r=>setTimeout(r,0));
+  assert.deepEqual(seen,[{matchCase:false,wholeWord:false},{matchCase:true,wholeWord:false}]);assert.equal(host.querySelectorAll('option').length,0);assert.equal(host.querySelector('[data-reading-find-coverage]')!.textContent,'New search');
+ }finally{ui.reset();dom.window.close();}
+});
+
+test('blocked result navigation explains recovery and permits retry',async()=>{
+ const dom=new JSDOM('<div id="host"></div>'),host=dom.window.document.querySelector<HTMLElement>('#host')!;let allowed=false;
+ const ui=initializeBookFind(host,{clear(){},async open(){return allowed;}});
+ try{ui.setPages([{label:'One',text:'target'}]);const input=host.querySelector<HTMLInputElement>('input')!;input.value='target';input.dispatchEvent(new dom.window.Event('input'));input.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter'}));await new Promise(r=>setTimeout(r,0));
+  assert.match(host.querySelector('[data-reading-find-status]')!.textContent!,/Save or cancel/);allowed=true;host.querySelector<HTMLButtonElement>('[data-reading-find-open]')!.click();await new Promise(r=>setTimeout(r,0));assert.match(host.querySelector('[data-reading-find-status]')!.textContent!,/Result 1 of 1/);
+ }finally{ui.reset();dom.window.close();}
+});
+
+test('scan cutoff is not a whole-word boundary inside the original source',()=>{
+ for(const suffix of ['x','2','_','\u0301','𐐀']){
+  const text=' '.repeat(MAX_BOOK_SCAN-3)+'art'+suffix;
+  const result=findBookText([{label:'Long',text}],'art',{wholeWord:true});assert.equal(result.matches.length,0);assert.equal(result.limited,true);
+ }
+ const result=findBookText([{label:'Long',text:' '.repeat(MAX_BOOK_SCAN-3)+'art.'}],'art',{wholeWord:true});assert.equal(result.matches.length,1);assert.equal(result.limited,true);
+});

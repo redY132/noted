@@ -8,6 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test src/*.test.ts",
+    "test:reading-review": "node --experimental-strip-types scripts/review-citation-smoke.mjs",
+    "test:reading-resume": "node --experimental-strip-types scripts/reading-citation-resume-smoke.mjs",
     "tauri": "tauri",
     "desktop": "tauri dev",
     "desktop:build": "tauri build --no-bundle -- --bin noted",

@@ -126,3 +126,80 @@ test('closing makes an exiting dialog inert and reopening restores keyboard inte
     h.ui.show(); await tick(); assert.equal(h.$<HTMLElement>('dialog').inert, false); assert.equal(h.dom.window.document.activeElement, h.$('#quick-open-search'));
   } finally { h.close(); }
 });
+
+test('retrying a failed later page retains earlier results and returns to the first new result', async () => {
+  const calls: unknown[][] = []; let fail = true;
+  const h = setup(async (query, cursor) => {
+    calls.push([query, cursor]);
+    if (cursor === 0) return page([note(1), note(2)], 2, 3);
+    if (fail) { fail = false; throw Error('Synthetic later page failed'); }
+    return page([note(2), note(3)], null, 3);
+  });
+  try {
+    h.ui.show(); await tick();
+    const input = h.$<HTMLInputElement>('#quick-open-search'); input.value = 'Synthetic'; input.dispatchEvent(new h.dom.window.Event('input')); await until(() => calls.length === 2);
+    const more = h.$<HTMLButtonElement>('[data-quick-more]'), retry = h.$<HTMLButtonElement>('[data-quick-retry]');
+    more.focus(); more.click(); await tick();
+    assert.equal(h.$('[data-quick-results]').children.length, 2);
+    assert.equal(retry.hidden, false);
+    retry.click(); await tick();
+    assert.deepEqual(calls, [['', 0], ['Synthetic', 0], ['Synthetic', 2], ['Synthetic', 2]], 'retry must request the failed cursor, not page one');
+    assert.equal(h.$('[data-quick-results]').children.length, 3);
+    assert.match(h.$('#quick-open-status').textContent!, /3 of 3/);
+    assert.equal(h.dom.window.document.activeElement, h.$('[data-quick-note="quick-3"]'));
+    h.$('[data-quick-note="quick-3"]').click(); await tick();
+    assert.deepEqual(h.opened, ['quick-3']);
+  } finally { h.close(); }
+});
+
+test('a pending page retry cannot restore old results after changing the query', async () => {
+  const calls: unknown[][] = [];
+  let pending: ((value: Page<NoteSummary>) => void) | undefined, failed = false;
+  const h = setup(async (query, cursor) => {
+    calls.push([query, cursor]);
+    if (query === 'New') return page([note(8)]);
+    if (cursor === 0) return page([note(1)], 1, 2);
+    if (!failed) { failed = true; throw Error('Synthetic paging failure'); }
+    return new Promise(resolve => { pending = resolve; });
+  });
+  try {
+    h.ui.show(); await tick();
+    const input = h.$<HTMLInputElement>('#quick-open-search'), more = h.$<HTMLButtonElement>('[data-quick-more]'), retry = h.$<HTMLButtonElement>('[data-quick-retry]');
+    more.focus(); more.click(); await tick();
+    assert.equal(h.dom.window.document.activeElement, retry);
+    assert.equal(retry.textContent, 'Retry loading more notes');
+    assert.match(h.$('#quick-open-status').textContent!, /still available/);
+    retry.click(); await until(() => !!pending);
+    input.focus(); input.value = 'New'; input.dispatchEvent(new h.dom.window.Event('input'));
+    await until(() => !!h.$('[data-quick-note="quick-8"]'));
+    pending!(page([note(2)], null, 2)); await tick();
+    assert.deepEqual(calls, [['', 0], ['', 1], ['', 1], ['New', 0]]);
+    assert.equal(h.$('[data-quick-results]').children.length, 1);
+    assert.equal(h.$('[data-quick-note="quick-2"]'), null);
+    assert.equal(retry.hidden, true);
+    assert.equal(h.dom.window.document.activeElement, input);
+  } finally { h.close(); }
+});
+
+test('repeated paging failure remains retryable and successful retry does not steal moved focus', async () => {
+  let attempts = 0, pending: ((value: Page<NoteSummary>) => void) | undefined;
+  const h = setup(async (_, cursor) => {
+    if (cursor === 0) return page([note(1)], 1, 2);
+    if (++attempts <= 2) throw Error('Synthetic paging failure');
+    return new Promise(resolve => { pending = resolve; });
+  });
+  try {
+    h.ui.show(); await tick();
+    const more = h.$<HTMLButtonElement>('[data-quick-more]'), retry = h.$<HTMLButtonElement>('[data-quick-retry]');
+    more.focus(); more.click(); await tick(); retry.click(); await tick();
+    assert.equal(h.dom.window.document.activeElement, retry);
+    assert.equal(h.$('[data-quick-results]').children.length, 1);
+    retry.click(); await until(() => !!pending);
+    const input = h.$('#quick-open-search'); input.focus();
+    pending!(page([note(2)], null, 2)); await tick();
+    assert.equal(h.$('[data-quick-results]').children.length, 2);
+    assert.equal(h.dom.window.document.activeElement, input);
+    assert.equal(retry.hidden, true);
+    assert.equal(attempts, 3);
+  } finally { h.close(); }
+});

@@ -24,3 +24,12 @@
   .review-dialog header { position: sticky; top: 0; z-index: 1; background: var(--ui-surface); }
   .review-dialog [data-review-list] { max-height: none; overflow: visible; }
 }
+
+.study-dialog [hidden] { display: none !important; }
+.study-dialog section > :not(:last-child) { margin-bottom: 10px; }
+.study-dialog fieldset { max-height: 25dvh; overflow: auto; border: 1px solid var(--ui-muted); }
+.study-dialog fieldset label { flex-direction: row; align-items: center; min-height: 38px; overflow-wrap: anywhere; }
+.study-dialog textarea { width: 100%; min-width: 0; color: var(--ui-text); background: var(--ui-surface); border: 1px solid var(--ui-muted); padding: 8px; font: inherit; resize: vertical; }
+.study-dialog [aria-pressed="true"] { outline: 1px solid var(--accent-text); }
+.study-dialog [data-study-picked] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.study-dialog [data-study-feedback] p { margin-block: 8px; }

@@ -12,9 +12,10 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
   host.innerHTML = `<dialog class="quick-open-dialog" aria-labelledby="quick-open-title"><header><h2 id="quick-open-title">Open note</h2><button type="button" data-quick-close>Close</button></header><label for="quick-open-search">Find a saved note<input id="quick-open-search" type="search" autocomplete="off" aria-describedby="quick-open-help quick-open-status" placeholder="Search titles, text or tags"></label><p id="quick-open-help">Search stays on this device. Use arrow keys to browse results and Enter to open a note.</p><p id="quick-open-status" role="status" aria-live="polite"></p><div data-quick-results aria-label="Matching saved notes"></div><div class="quick-open-actions"><button type="button" data-quick-more hidden>Show more notes</button><button type="button" data-quick-retry hidden>Retry search</button></div></dialog>`;
   const $ = <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector)!;
   const dialog = $<HTMLDialogElement>('dialog'), input = $<HTMLInputElement>('#quick-open-search'), results = $('[data-quick-results]');
+  const more = $<HTMLButtonElement>('[data-quick-more]'), retry = $<HTMLButtonElement>('[data-quick-retry]');
   dialog.inert = true;
   let ticket = 0, timer: ReturnType<typeof setTimeout> | undefined, items: NoteSummary[] = [], cursor: number | null = null, total = 0;
-  let searching = false, opening = false, restoreOnClose = true, returnFocus: HTMLElement | null = null;
+  let searching = false, opening = false, retryPage = false, restoreOnClose = true, returnFocus: HTMLElement | null = null;
   function status(text: string) { $('#quick-open-status').textContent = text; }
   function closeDialog(restore=true) { restoreOnClose=restore; ++ticket; clearTimeout(timer); searching = false; dialog.inert = true; dialog.close(); }
   function folderPath(id: string | null) {
@@ -47,8 +48,11 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
     if (!dialog.open || opening || !reset && cursor === null) return;
     clearTimeout(timer);
     const request = ++ticket, query = input.value.trim(), pageCursor = reset ? 0 : cursor!;
-    const pagingFocus = !reset && host.ownerDocument.activeElement === $('[data-quick-more]'), previousLength = items.length;
-    searching = true; results.setAttribute('aria-busy', 'true'); $('[data-quick-retry]').hidden = true;
+    const originalFocus = host.ownerDocument.activeElement, previousLength = items.length;
+    const keepPagingFocus = () => !reset && (originalFocus === more || originalFocus === retry) &&
+      (host.ownerDocument.activeElement === originalFocus || host.ownerDocument.activeElement === host.ownerDocument.body);
+    retryPage = false;
+    searching = true; results.setAttribute('aria-busy', 'true'); retry.hidden = true;
     if (reset) { items = []; cursor = null; results.replaceChildren(); $('[data-quick-more]').hidden = true; }
     status('Searching saved notes.'); controls();
     try {
@@ -57,14 +61,21 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
       const seen = new Set(reset ? [] : items.map(note => note.id));
       items = [...(reset ? [] : items), ...page.items.filter(note => { if (seen.has(note.id)) return false; seen.add(note.id); return true; })];
       cursor = page.nextCursor; total = page.total; searching = false; results.removeAttribute('aria-busy'); render();
-      if (pagingFocus) { const rows = results.querySelectorAll<HTMLButtonElement>('button'); rows[Math.min(previousLength, rows.length - 1)]?.focus(); }
+      if (keepPagingFocus()) {
+        const rows = results.querySelectorAll<HTMLButtonElement>('button');
+        (rows[Math.min(previousLength, rows.length - 1)] ?? input).focus();
+      }
       $('[data-quick-retry]').hidden = !indexing; $('[data-quick-retry]').textContent = indexing ? 'Refresh results' : 'Retry search';
       status(indexing ? `${total ? `${items.length} notes found so far. ` : ''}The search index is updating. ${total ? 'Refresh results to check for more notes.' : 'Results will refresh here.'}` : !total ? query ? 'No matching notes. Try another word.' : 'No saved notes yet. Close this dialog and create a note.' : `${items.length} of ${total} ${total === 1 ? 'note' : 'notes'}${query ? ' found' : ', recently written'}.`);
       if (indexing && !items.length) timer = setTimeout(() => void search(), 1000);
     } catch {
       if (request !== ticket || !dialog.open) return;
-      searching = false; results.removeAttribute('aria-busy'); $('[data-quick-retry]').hidden = false; $('[data-quick-retry]').textContent = 'Retry search';
-      status('Notes could not be searched. Your current note is unchanged. Retry the search.'); controls();
+      retryPage = !reset; searching = false; results.removeAttribute('aria-busy');
+      retry.hidden = false; retry.textContent = retryPage ? 'Retry loading more notes' : 'Retry search';
+      if (retryPage) more.hidden = true;
+      status(retryPage ? 'Could not load more notes. The results already shown are still available.' : 'Notes could not be searched. Your current note is unchanged. Retry the search.');
+      controls();
+      if (keepPagingFocus()) retry.focus();
     }
   }
   async function openNote(id: string) {
@@ -77,7 +88,7 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
     finally { opening = false; controls(); if (dialog.open) Array.from(results.querySelectorAll<HTMLButtonElement>('button')).find(row => row.dataset.quickNote === id)?.focus(); }
   }
   input.oninput = () => {
-    ++ticket; clearTimeout(timer); items = []; cursor = null; searching = true;
+    ++ticket; clearTimeout(timer); items = []; cursor = null; searching = true; retryPage = false;
     results.replaceChildren(); results.setAttribute('aria-busy', 'true'); $('[data-quick-more]').hidden = true; $('[data-quick-retry]').hidden = true;
     status('Searching saved notes.'); controls(); timer = setTimeout(() => void search(), 140);
   };
@@ -94,8 +105,8 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
     if ((event.key === 'Home' || event.key === 'End') && at >= 0) { event.preventDefault(); rows[event.key === 'Home' ? 0 : rows.length - 1].focus(); }
   });
   $('[data-quick-close]').onclick = () => closeDialog();
-  $('[data-quick-more]').onclick = () => void search(false);
-  $('[data-quick-retry]').onclick = () => void search();
+  more.onclick = () => void search(false);
+  retry.onclick = () => void search(!retryPage);
   dialog.addEventListener('cancel', event => { if (opening) event.preventDefault(); else { ++ticket; clearTimeout(timer); dialog.inert = true; } });
   dialog.addEventListener('close', () => {
     if (dialog.open) return;

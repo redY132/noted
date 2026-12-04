@@ -192,3 +192,40 @@ missing-copy repair, dirty annotation filtering, ordinary citations, actual
 headless process restart, narrow/normal Dark and Light layouts, and the existing
 reader regressions. Native Windows UI remains unverified; core metadata and
 matching release binaries are checked separately. Original documents stay intact.
+
+## Precise search filters
+
+Find in book and Find in PDF offer Match case and Whole words. Searches remain
+literal: punctuation is never a regular expression. Whole words excludes a match
+next to Unicode letters, numbers, combining marks or underscores. This is not a
+language-specific word segmenter. Original text and UTF-16 offsets are preserved,
+so opening and annotating a filtered result uses the same exact source anchor.
+
+Changing a filter keeps the query, cancels any earlier search or pending result
+jump, and recalculates results without navigating. Opening another source resets
+both filters. PDF ranges, scan/time/result limits, no-OCR behavior and all privacy
+boundaries are unchanged. A blocked result jump now explains that an unsaved
+annotation draft may need to be saved or canceled before retrying.
+
+## Review an individual citation
+
+In the normal note editor, Review citation on a saved annotation now uses the
+same destination-and-content preview as Review selected. It names the note,
+shows the quote, comment, source location and placement before anything is
+inserted. Cancel or Escape adds nothing. Confirm explicitly to insert the
+reviewed citation. A changed destination or source requires a new review.
+Single citations now share the quoted-block, free-placement panel, one-step
+Undo and duplicate-safe backlink retry behavior of citation groups.
+
+Reviewing one annotation does not clear other annotations selected for a group.
+After confirmation only the inserted annotation is removed from that selection.
+No source text is sent to AI or a network service.
+
+## Check a cited passage without losing your place
+
+Following a note citation opens the cited page or chapter in preview. Closing
+it or scrolling for context does not change the source's saved page/chapter
+or the device's saved EPUB text offset. Open the source normally to return to
+where you left off. Explicit reader navigation to another page, chapter, or
+search result ends the preview and resumes ordinary position tracking. A failed
+navigation or unavailable citation does not change the saved position.

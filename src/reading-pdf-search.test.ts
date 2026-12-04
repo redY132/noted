@@ -22,3 +22,11 @@ test('text and result limits never pretend the rest of the document was searched
  assert.equal(large.matches.length,0);assert.match(large.coverage,/Completed pages 1-2/);assert.match(large.coverage,/text limit/);assert.equal(pages,3);
  const capped=await searchPdfText(async()=>({count:3,page:async()=>({label:'Page 1',text:'target '.repeat(300)}),destroy:async()=>{}}),'target',{from:1,to:3,total:3},new AbortController().signal);assert.equal(capped.matches.length,200);assert.equal(capped.moreMatches,true);assert.match(capped.coverage,/200-result limit/);assert.match(capped.coverage,/No complete pages searched/);
 });
+
+test('PDF search applies case and word filters while retaining verified exact anchors',async()=>{
+ const text='Art art artist arté (art)',open=async()=>({count:1,page:async()=>({label:'Page 1',text}),destroy:async()=>{}});
+ const result=await searchPdfText(open,'art',{from:1,to:1,total:1},new AbortController().signal,()=>{},8000,{matchCase:true,wholeWord:true});
+ assert.deepEqual(result.matches.map(m=>m.start),[4,21]);
+ for(const match of result.matches){assert.equal(text.slice(match.start,match.end),match.quote);assert.match(match.pageDigest!,/^[a-f0-9]{64}$/);}
+ assert.equal(result.limited,false);
+});
