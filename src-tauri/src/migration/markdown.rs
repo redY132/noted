@@ -3,7 +3,7 @@ use super::Issue;
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashMap};
+use std::{collections::{BTreeMap, HashMap}, path::Path};
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Parsed {
     pub content: Value,
@@ -131,6 +131,14 @@ fn values(s: &str) -> Option<Vec<String>> {
     }
     Some(result)
 }
+pub fn literal(path: &str, source: &str, feature: &str, warning: &str) -> Parsed {
+    Parsed {
+        content: json!({"type":"doc","content":[{"type":"codeBlock","attrs":{"id":id(path,"source",0,0)},
+            "content":if source.is_empty(){vec![]}else{vec![text(source,&[])]}}]}),
+        locations: BTreeMap::new(), anchors: BTreeMap::new(), aliases: vec![], tags: vec![],
+        title: None, issues: vec![Issue::warning(path, 1, feature, warning)],
+    }
+}
 pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> {
     let mut result = Parsed {
         content: json!({"type":"doc","content":[]}),
@@ -141,6 +149,18 @@ pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> 
         title: None,
         issues: vec![],
     };
+    if profile == "logseq" && Path::new(path).parent() == Some(Path::new("journals")) {
+        let stem = Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("");
+        let date = stem.replace('_', "-");
+        if let Ok(day) = chrono::NaiveDate::parse_from_str(&date, "%Y-%m-%d") {
+            if day.to_string() == date && (stem == date || stem == date.replace('-', "_")) {
+                result.tags.extend(["daily".into(), format!("daily:{day}")]);
+            }
+        }
+        if result.tags.is_empty() {
+            result.issues.push(Issue::warning(path, 1, "journal-date", "Journal kept in its original folder. The filename does not identify a supported calendar date."));
+        }
+    }
     let mut lines = source.lines().map(str::to_owned).collect::<Vec<_>>();
     let mut front = String::new();
     if lines.first().is_some_and(|s| s.trim() == "---") {
@@ -194,7 +214,7 @@ pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> 
             }
             result.issues.push(Issue::warning(path,1,"metadata","Frontmatter retained in the recovery archive and a readable properties block; title, simple tags and aliases were also mapped."));
         } else {
-            return Err("Unclosed frontmatter; original source preserved".into());
+            return Ok(literal(path, source, "metadata", "Unclosed frontmatter. The whole note is shown verbatim in an inert source block."));
         }
     }
     let protected = Parser::new(source)
@@ -218,7 +238,8 @@ pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> 
             if protected.iter().any(|r| r.contains(&offset)) {
                 continue;
             }
-            let indent = l.chars().take_while(|c| c.is_whitespace()).count();
+            let prefix: String = l.chars().take_while(|c| c.is_whitespace()).collect();
+            let indent = prefix.chars().fold(0, |column, c| if c == '\t' { column + 4 - column % 4 } else { column + 1 });
             let trimmed = l.trim_start().to_string();
             if let Some(rest) = trimmed.strip_prefix("- ") {
                 page_props = false;
@@ -232,7 +253,7 @@ pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> 
                     if rest.starts_with(&format!("{status} ")) {
                         *l = format!(
                             "{}- [{}] {}",
-                            " ".repeat(indent),
+                            prefix,
                             if status == "DONE" { "x" } else { " " },
                             rest
                         );
@@ -280,6 +301,9 @@ pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> 
         let offset = *offsets.get(i).unwrap_or(&0);
         if protected.iter().any(|r| r.contains(&offset)) {
             continue;
+        }
+        if profile == "logseq" && ["SCHEDULED:", "DEADLINE:"].iter().any(|key| l.trim_start().starts_with(key)) {
+            result.issues.push(Issue::warning(path,i+1,"task-date","Scheduled date kept as source text; imported tasks do not create alarms."));
         }
         if (l.contains("{{") && !l.contains("{{embed ")) || l.contains("[!") {
             result.issues.push(Issue::warning(path,i+1,"source-syntax","Callout labels and non-embed macros remain inert source text rather than source-app behavior."));
@@ -341,6 +365,11 @@ pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> 
                             let lang = lang.split_whitespace().next().unwrap_or("");
                             if ["dataview", "dataviewjs", "query"].contains(&lang) {
                                 result.issues.push(Issue::warning(path,line,"query","Query code is retained as inert source text; it is not evaluated."));
+                            }
+                            if ["mermaid", "plantuml", "dot"].contains(&lang) {
+                                result.issues.push(Issue::warning(path,line,"diagram","Diagram source is preserved in a fenced code block."));
+                            } else if profile != "markdown" && !lang.is_empty() && !["dataview","dataviewjs","query"].contains(&lang) {
+                                result.issues.push(Issue::warning(path,line,"code","Fenced content is kept as code. Source-app extensions are not run."));
                             }
                             if lang.len() <= 80 {
                                 n["attrs"]["language"] = json!(lang);
@@ -470,6 +499,19 @@ pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> 
                 } else {
                     marks.iter().filter_map(|(_, m)| m.clone()).collect()
                 };
+                let in_code = stack.last().is_some_and(|f| f.node["type"] == "codeBlock" || f.node["type"] == "importImage");
+                if !in_code && m.is_empty() && matches!(profile, "obsidian" | "logseq") {
+                    for word in s.split_whitespace() {
+                        if let Some(raw) = word.strip_prefix('#') {
+                            let tag = raw.trim_end_matches([',', '.', ')', ';', '!', '?']);
+                            if !tag.is_empty() && tag.chars().all(|c| c.is_alphanumeric() || "_-/".contains(c))
+                                && tag.chars().any(char::is_alphabetic) && !result.tags.iter().any(|t| t == tag) {
+                                result.tags.push(tag.to_owned());
+                                if result.tags.len() > 100 { return Err("Note exceeds the 100 tag limit".into()); }
+                            }
+                        }
+                    }
+                }
                 push(stack.last_mut().unwrap(), text(&s, &m));
             }
             Event::Code(s) => push(
@@ -525,11 +567,9 @@ pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> 
                     path,
                     line,
                     "math",
-                    "Display math is retained as inert source code.",
+                    "Display math is retained in its original delimiters as inert code.",
                 ));
-                let mut n = node("codeBlock", next_id);
-                n["content"] = json!([text(&format!("$${s}$$"), &[])]);
-                push(stack.last_mut().unwrap(), n);
+                push(stack.last_mut().unwrap(), text(&format!("$${s}$$"), &[json!({"type":"code"})]));
             }
             Event::FootnoteReference(s) => {
                 push(stack.last_mut().unwrap(), text(&format!("[^{s}]"), &[]))
@@ -566,6 +606,27 @@ pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> 
         }
     }
     if profile == "obsidian" {
+        fn separate_ids(parent: &mut Value, anchors: &mut BTreeMap<String, Vec<String>>) {
+            let Some(nodes) = parent.get_mut("content").and_then(Value::as_array_mut) else { return };
+            let mut i = 0;
+            while i < nodes.len() {
+                separate_ids(&mut nodes[i], anchors);
+                if i > 0 && nodes[i]["type"] == "paragraph" && nodes[i]["content"].as_array().is_some_and(|a|
+                    a.len() == 1 && a[0]["type"] == "text" && a[0].get("marks").is_none()) {
+                    let marker = plain(&nodes[i]);
+                    if let Some(key) = marker.trim().strip_prefix('^').filter(|k|
+                        !k.is_empty() && k.len() <= 200 && k.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')) {
+                        if let Some(id) = nodes[i-1].pointer("/attrs/id").and_then(Value::as_str) {
+                            anchors.entry(format!("block:{key}")).or_default().push(id.to_string());
+                            nodes.remove(i);
+                            continue;
+                        }
+                    }
+                }
+                i += 1;
+            }
+        }
+        separate_ids(&mut result.content, &mut result.anchors);
         anchors(&mut result.content, &mut result.anchors);
     }
     if !front.is_empty() {

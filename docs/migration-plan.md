@@ -1,5 +1,7 @@
 # Migration from Markdown, Obsidian and Logseq
 
+The [December 3 compatibility report](migration-compatibility.md) covers the current folder importer, optional local previews, static SQLite route, fixtures and operational limits. The sections below record the November 4 baseline and its original design.
+
 Updated November 4, 2026. An offline exported-folder importer is implemented for **Markdown, Obsidian and Logseq file graphs**. Tests use temporary fixtures. A separate experimental developer SQLite adapter now converts and privately publishes supported static graphs in synthetic tests; the real trial remains blocked on unavailable required assets and unsupported fidelity cases, including after the separate supplied asset folder was checked. It never discloses graph contents to AI; see [the SQLite boundary and remaining gates](logseq-sqlite.md). The earlier design below records additional fidelity goals; it is not a claim that DB/EDN/Mirror, live synchronization or every source-app feature is supported.
 
 ## Delivered workflow and recovery

@@ -1004,7 +1004,7 @@ pub(crate) fn validate_node(node: &Value, depth: usize, ids: &mut HashSet<String
                                 {
                                     return false;
                                 }
-                                if s.starts_with("noted://note/") {
+                                if s.starts_with("noted://") {
                                     return crate::links::validate(s).is_ok();
                                 }
                                 s.strip_prefix("https://")
@@ -1161,7 +1161,7 @@ pub(crate) fn validate_node(node: &Value, depth: usize, ids: &mut HashSet<String
                     .pointer("/attrs/href")
                     .and_then(Value::as_str)
                     .ok_or("Link needs href")?;
-                if href.starts_with("noted://note/") {
+                if href.starts_with("noted://") {
                     crate::links::validate(href)?;
                 } else if !(href.starts_with("https://") || href.starts_with("http://"))
                     || href.chars().any(char::is_control)

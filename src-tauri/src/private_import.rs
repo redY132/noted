@@ -82,6 +82,9 @@ struct Images<'a> {
     note: &'a str,
     source_root: &'a Path,
     archive: &'a Path,
+    batch: &'a str,
+    expanded: &'a mut u64,
+    literal_blocks: &'a mut Vec<String>,
     files: &'a mut Vec<crate::migration::SourceFile>,
     sources: &'a mut Vec<SourceRecord>,
 }
@@ -155,7 +158,11 @@ fn read(path: &Path, max: u64) -> Result<Vec<u8>> {
     if fs::metadata(path).map_err(|_| IO)?.len() > max {
         return Err(INVALID.into());
     }
-    fs::read(path).map_err(|_| IO.into())
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    fs::File::open(path).map_err(|_| IO)?.take(max+1).read_to_end(&mut bytes).map_err(|_| IO)?;
+    if bytes.len() as u64 > max { return Err(INVALID.into()); }
+    Ok(bytes)
 }
 fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
@@ -371,8 +378,15 @@ fn block(
         };
         source_ok(&record)?;
         let bytes = read(path, 32 * 1024 * 1024)?;
-        let imported = crate::assets::import(images.root, images.note, &bytes, &asset.mime)
-            .map_err(|_| "GRAPH_ASSET_VALIDATION_FAILED")?;
+        if hash(&bytes) != asset.sha256 { return Err("PRIVATE_IMPORT_SOURCE_CHANGED".into()); }
+        *images.expanded += bytes.len() as u64;
+        if *images.expanded > 512 * 1024 * 1024 { return Err("GRAPH_ASSET_SIZE_LIMIT".into()); }
+        let disposition = match asset.mime.as_str() {
+            "application/pdf" if bytes.starts_with(b"%PDF-") && (8..=16 * 1024 * 1024).contains(&bytes.len()) => "linked-pdf",
+            "application/pdf" | "application/octet-stream" => "linked-attachment",
+            "image/png" | "image/jpeg" | "image/webp" | "image/gif" => "imported-image",
+            _ => return Err("GRAPH_ATTACHMENT_ADAPTER_REQUIRED".into()),
+        };
         let original_path = format!(
             "assets/{}",
             source_path
@@ -382,30 +396,44 @@ fn block(
                 .ok_or(INVALID)?
                 .replace('\\', "/")
         );
-        if let Some(existing) = images.files.iter().find(|f| f.path == original_path) {
+        if !crate::migration::safe_relative(&original_path) { return Err("GRAPH_ASSET_PATH_INVALID".into()); }
+        let file_id = if let Some(existing) = images.files.iter().find(|f| f.path == original_path) {
             if existing.sha256 != asset.sha256 || existing.bytes != asset.bytes {
                 return Err("PRIVATE_IMPORT_SOURCE_CHANGED".into());
             }
+            if existing.disposition != disposition { return Err("GRAPH_ASSET_VALIDATION_FAILED".into()); }
+            existing.id.clone()
         } else {
             let file_id = uuid::Uuid::new_v4().to_string();
             atomic_write(&images.archive.join(format!("{file_id}.source")), &bytes)?;
             images.files.push(crate::migration::SourceFile {
-                id: file_id,
+                id: file_id.clone(),
                 path: original_path.clone(),
                 bytes: asset.bytes,
                 sha256: asset.sha256.clone(),
                 source_created_at: None,
                 source_modified_at: None,
-                disposition: "imported-image".into(),
+                disposition: disposition.into(),
                 note_id: Some(images.note.into()),
             });
             images.sources.push(record);
+            file_id
+        };
+        if disposition == "imported-image" {
+            let image = crate::assets::import(images.root, images.note, &bytes, &asset.mime)
+                .map_err(|_| "GRAPH_ASSET_VALIDATION_FAILED")?;
+            vec![json!({"type":"localImage","attrs":{"id":b.id,"assetId":image.id,"alt":b.markdown}})]
+        } else {
+            let label = if b.markdown.is_empty() { &original_path } else { &b.markdown };
+            let url = format!("noted://attachment/{}/{file_id}", images.batch);
+            vec![paragraph(&b.id, vec![json!({"type":"text","text":label,"marks":[{"type":"link","attrs":{"href":url}}]})])]
         }
-        vec![
-            json!({"type":"localImage","attrs":{"id":b.id,"assetId":imported.id,"alt":b.markdown}}),
-        ]
     } else {
         match b.display.as_str() {
+            "source" => {
+                images.literal_blocks.push(b.id.clone());
+                vec![json!({"type":"codeBlock","attrs":{"id":b.id},"content":if b.markdown.is_empty(){vec![]}else{vec![text(&b.markdown)]}})]
+            }
             "code" => vec![
                 json!({"type":"codeBlock","attrs":{"id":b.id,"language":b.language},"content":if b.markdown.is_empty(){vec![]}else{vec![text(&b.markdown)]}}),
             ],
@@ -524,6 +552,8 @@ fn stage(bundle: &Bundle, path: &Path) -> Result<Manifest> {
     fs::create_dir_all(&archive).map_err(|_| IO)?;
     let mut asset_files = vec![];
     let mut asset_sources = vec![];
+    let mut expanded = 0;
+    let mut literal_blocks = Vec::new();
     let source_assets = bundle.asset_root.as_ref().map(PathBuf::from).unwrap_or(
         Path::new(&source.path)
             .parent()
@@ -539,6 +569,9 @@ fn stage(bundle: &Bundle, path: &Path) -> Result<Manifest> {
             note: &p.id,
             source_root: &source_assets,
             archive: &archive,
+            batch: &bundle.batch_id,
+            expanded: &mut expanded,
+            literal_blocks: &mut literal_blocks,
             files: &mut asset_files,
             sources: &mut asset_sources,
         };
@@ -627,6 +660,21 @@ fn stage(bundle: &Bundle, path: &Path) -> Result<Manifest> {
         .ok_or(INVALID)?
         .to_owned();
     summary.assets = asset_files.len();
+    let mut issues: Vec<_> = asset_files.iter().filter(|f| f.disposition.starts_with("linked-")).map(|f| {
+        let (feature, message) = if f.disposition == "linked-pdf" {
+            ("pdf-preview", "Archived PDF linked. Open its link to enable the optional local preview or choose Later.")
+        } else {
+            ("attachment", "Original bytes are linked for recovery. This file has no inline preview.")
+        };
+        crate::migration::Issue::warning(&f.path, 1, feature, message)
+    }).collect();
+    if literal_blocks.len() as u64 != *bundle.counts.get("literalBlocks").unwrap_or(&0) {
+        return Err("GRAPH_RECONCILIATION_FAILED".into());
+    }
+    for block in literal_blocks {
+        issues.push(crate::migration::Issue::warning(&filename, 1, "literal-block", &format!("Block {block} is preserved as inert source text.")));
+    }
+    let warnings = issues.len();
     let report = crate::migration::Report {
         format_version: 1,
         batch_id: bundle.batch_id.clone(),
@@ -661,10 +709,10 @@ fn stage(bundle: &Bundle, path: &Path) -> Result<Manifest> {
             })
             .collect(),
         excluded: vec![],
-        issues: vec![],
+        issues,
         assets: summary.assets,
         folders: 1,
-        warnings: 0,
+        warnings,
         blockers: 0,
         created_at: chrono::Utc::now().to_rfc3339(),
         review_digest: String::new(),
@@ -903,6 +951,10 @@ impl Store {
         }
         let bundle: Bundle =
             serde_json::from_slice(&read(bundle_path, 128 * 1024 * 1024)?).map_err(|_| INVALID)?;
+        if self.migration_reports().map_err(|_| "PRIVATE_IMPORT_REPORT_UNAVAILABLE")?.iter().any(|r|
+            r.profile == "logseq-sqlite-private" && r.source_digest == bundle.source.sha256) {
+            return Err("PRIVATE_IMPORT_ALREADY_IMPORTED".into());
+        }
         let holder = self.root.join("private-import-staging");
         if !holder.exists() {
             fs::create_dir(&holder).map_err(|_| IO)?;

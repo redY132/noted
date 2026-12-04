@@ -862,6 +862,14 @@ mod desktop {
         work(state, |s| s.migration_reports()).await
     }
     #[tauri::command]
+    pub async fn migration_attachment(state: State<'_, SharedStore>, batch: String, file: String) -> Result<crate::migration::SourceFile, String> {
+        work(state, move |s| s.migration_attachment(&batch, &file)).await
+    }
+    #[tauri::command]
+    pub async fn migration_preview_bytes(state: State<'_, SharedStore>, batch: String, file: String) -> Result<tauri::ipc::Response, String> {
+        work(state, move |s| s.migration_preview_bytes(&batch, &file).map(tauri::ipc::Response::new)).await
+    }
+    #[tauri::command]
     pub async fn export_migration_sources(
         state: State<'_, SharedStore>,
         batch: String,
@@ -1011,6 +1019,8 @@ mod desktop {
                 cancel_migration,
                 publish_migration,
                 migration_reports,
+                migration_attachment,
+                migration_preview_bytes,
                 export_migration_sources,
                 subscription_status,
                 start_subscription_formatting,

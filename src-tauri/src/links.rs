@@ -17,7 +17,20 @@ pub fn target(href: &str) -> Option<(&str, Option<&str>)> {
     }
     Some((note, block))
 }
+fn attachment(href: &str) -> Option<()> {
+    let tail = href.strip_prefix("noted://attachment/")?;
+    let (ids, page) = tail.split_once("#page=").map_or((tail, None), |(ids, page)| (ids, Some(page)));
+    let (batch, file) = ids.split_once('/')?;
+    crate::store::valid_id(batch).ok()?;
+    crate::store::valid_id(file).ok()?;
+    if let Some(page) = page {
+        let number = page.parse::<u16>().ok()?;
+        if !(1..=2000).contains(&number) || number.to_string() != page { return None; }
+    }
+    Some(())
+}
 pub fn validate(href: &str) -> Result<(), String> {
+    if attachment(href).is_some() { return Ok(()); }
     target(href)
         .map(|_| ())
         .ok_or_else(|| "Invalid note or block link".into())

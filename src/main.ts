@@ -15,6 +15,7 @@ import { SchemaRegistry } from './document-schema';
 import { builtinComponentDefinitions } from './component-runtime-examples';
 import { ComponentRuntimeHost, installComponentDefinition } from './component-runtime';
 import {initializeBackupUI} from './workspace-backup-ui';
+import {openImportedAttachment} from './migration-attachment';
 import {initializeMigrationUI} from './migration-ui';
 import './migration.css';
 import {validateRenderedDocument} from './render-validation';
@@ -527,6 +528,10 @@ function interceptEditorLink(event: MouseEvent) {
   if (window.getSelection()?.isCollapsed === false) return;
   const target = noteLinkTarget(anchor.getAttribute('href'));
   if (!target) { error('This link is not a supported note or web address.'); return; }
+  if (target.kind === 'attachment') {
+    void openImportedAttachment(target, api).catch(error);
+    return;
+  }
   if(target.kind==='note'&&target.blockId?.startsWith('reading-')){void flush().then(()=>readingUI.open(target.destination,target.blockId!.slice(8))).catch(error);return;}
   if (target.kind === 'note') void openNote(target.destination).then(()=>{if(target.blockId&&session?.note.id===target.destination&&editor&&!focusDestinationBlock(target.blockId))error('The linked block is missing. The note remains open.');});
   else if (browserPreview) window.open(target.destination, '_blank', 'noopener,noreferrer');

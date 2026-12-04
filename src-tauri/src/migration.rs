@@ -6,13 +6,14 @@ use crate::{
     store::{atomic_write, valid_id, Note, Presentation, Store},
 };
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     fs,
     io::{Read, Write},
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -23,6 +24,7 @@ fn err(e: impl std::fmt::Display) -> String {
 const MAX_FILES: usize = 10000;
 const MAX_TOTAL: u64 = 512 * 1024 * 1024;
 const MAX_FILE: u64 = 32 * 1024 * 1024;
+const MAX_PDF: u64 = 16 * 1024 * 1024;
 const MAX_TEXT: u64 = 2 * 1024 * 1024;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,7 +36,7 @@ pub struct Issue {
     pub message: String,
 }
 impl Issue {
-    fn warning(path: &str, line: usize, feature: &str, message: &str) -> Self {
+    pub(crate) fn warning(path: &str, line: usize, feature: &str, message: &str) -> Self {
         Self {
             path: path.into(),
             line,
@@ -122,8 +124,8 @@ fn local(path: &Path) -> Result<()> {
     }
     #[cfg(windows)]
     {
-        use std::path::Prefix;
-        if matches!(path.components().next(),Some(Component::Prefix(p))if matches!(p.kind(),Prefix::UNC(..)|Prefix::VerbatimUNC(..)))
+        use std::path::{Component, Prefix};
+        if !matches!(path.components().next(),Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)))
         {
             return Err(
                 "Choose a local exported copy; network shares are not supported for import".into(),
@@ -132,13 +134,15 @@ fn local(path: &Path) -> Result<()> {
     }
     Ok(())
 }
-fn safe_relative(value: &str) -> bool {
-    !value.is_empty()
-        && !value.contains('\\')
-        && !value.contains(':')
-        && Path::new(value)
-            .components()
-            .all(|c| matches!(c, Component::Normal(_)))
+pub(crate) fn safe_relative(value: &str) -> bool {
+    value.split('/').all(|part| {
+        let stem = part.split('.').next().unwrap_or("").to_ascii_uppercase();
+        !part.is_empty() && !part.ends_with([' ', '.'])
+            && !part.chars().any(|c| c.is_control() || "<>:\\\"|?*".contains(c))
+            && !matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
+            && !["COM", "LPT"].iter().any(|p| stem.strip_prefix(p)
+                .is_some_and(|n| matches!(n, "1"|"2"|"3"|"4"|"5"|"6"|"7"|"8"|"9"|"¹"|"²"|"³")))
+    })
 }
 fn read_bounded(path: &Path, max: u64) -> Result<Vec<u8>> {
     ordinary(path, false)?;
@@ -156,22 +160,25 @@ fn read_bounded(path: &Path, max: u64) -> Result<Vec<u8>> {
 fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
-fn inventory(root: &Path) -> Result<(Vec<(String, PathBuf)>, Vec<String>)> {
+fn inventory(root: &Path, profile: &str) -> Result<(Vec<(String, PathBuf)>, Vec<String>)> {
     fn visit(
         root: &Path,
         dir: &Path,
         depth: usize,
         files: &mut Vec<(String, PathBuf)>,
         excluded: &mut Vec<String>,
+        remaining: &mut usize,
+        profile: &str,
     ) -> Result<()> {
         ordinary(dir, true)?;
         if depth > 32 {
             return Err("Source folder nesting exceeds 32 levels".into());
         }
-        let mut entries = fs::read_dir(dir)
-            .map_err(err)?
-            .collect::<std::result::Result<Vec<_>, _>>()
-            .map_err(err)?;
+        let mut entries = Vec::new();
+        for entry in fs::read_dir(dir).map_err(err)? {
+            *remaining = remaining.checked_sub(1).ok_or("Import exceeds 30000 directory entries")?;
+            entries.push(entry.map_err(err)?);
+        }
         entries.sort_by_key(|e| e.file_name());
         for entry in entries {
             let p = entry.path();
@@ -180,13 +187,14 @@ fn inventory(root: &Path) -> Result<(Vec<(String, PathBuf)>, Vec<String>)> {
                 .to_str()
                 .ok_or("A source filename cannot be represented as Unicode")?
                 .to_string();
+            if !safe_relative(&name) { return Err(format!("Unportable source name: {name}")); }
             let relative = p
                 .strip_prefix(root)
                 .map_err(err)?
                 .to_str()
                 .ok_or("Invalid source filename")?
                 .replace('\\', "/");
-            if name.starts_with('.') || ["node_modules", "logseq"].contains(&name.as_str()) {
+            if name.starts_with('.') || name == "node_modules" || relative == "logseq" && profile == "logseq" {
                 excluded.push(relative);
                 if excluded.len() > MAX_FILES {
                     return Err("Too many excluded entries".into());
@@ -196,7 +204,7 @@ fn inventory(root: &Path) -> Result<(Vec<(String, PathBuf)>, Vec<String>)> {
             let m = fs::symlink_metadata(&p).map_err(err)?;
             ordinary(&p, m.is_dir())?;
             if m.is_dir() {
-                visit(root, &p, depth + 1, files, excluded)?;
+                visit(root, &p, depth + 1, files, excluded, remaining, profile)?;
             } else {
                 if files.len() >= MAX_FILES {
                     return Err("Import supports at most 10000 source files".into());
@@ -211,7 +219,7 @@ fn inventory(root: &Path) -> Result<(Vec<(String, PathBuf)>, Vec<String>)> {
     }
     let mut files = vec![];
     let mut excluded = vec![];
-    visit(root, root, 0, &mut files, &mut excluded)?;
+    visit(root, root, 0, &mut files, &mut excluded, &mut 30000, profile)?;
     Ok((files, excluded))
 }
 fn snapshot_digest(files: &[SourceFile]) -> String {
@@ -277,7 +285,7 @@ fn decode(s: &str) -> Option<String> {
         }
     }
     let s = String::from_utf8(out).ok()?;
-    (!s.chars().any(|c| c.is_control() || c == '\\')).then_some(s)
+    (!s.chars().any(char::is_control)).then(|| s.replace('\\', "/"))
 }
 fn path_from(source: &str, target: &str, root_relative: bool) -> Option<String> {
     if target.starts_with('/') || target.contains([':', '\\']) {
@@ -321,6 +329,7 @@ enum Target {
 }
 struct Resolver<'a> {
     metas: &'a [NoteMeta],
+    obsidian: bool,
     files: &'a [SourceFile],
     paths: HashMap<String, usize>,
     names: HashMap<String, Vec<usize>>,
@@ -329,9 +338,10 @@ struct Resolver<'a> {
     uuids: HashMap<String, Vec<(usize, String)>>,
 }
 impl<'a> Resolver<'a> {
-    fn new(metas: &'a [NoteMeta], files: &'a [SourceFile]) -> Self {
+    fn new(metas: &'a [NoteMeta], files: &'a [SourceFile], profile: &str) -> Self {
         let mut r = Self {
             metas,
+            obsidian: profile == "obsidian",
             files,
             paths: HashMap::new(),
             names: HashMap::new(),
@@ -428,17 +438,17 @@ impl<'a> Resolver<'a> {
                 .unwrap_or_default()
         } else {
             let mut candidates = vec![];
-            if let Some(p) = path_from(&source.path, &path, wiki) {
+            if let Some(p) = path_from(&source.path, &path, wiki && !path.starts_with("./") && !path.starts_with("../")) {
                 if let Some(&i) = self.paths.get(&no_ext(&p).to_lowercase()) {
                     candidates.push(i);
                 }
             }
-            if candidates.is_empty() && wiki {
+            if candidates.is_empty() && (wiki || self.obsidian && path.contains('/') && !path.starts_with('.')) {
                 if let Some(&i) = self.paths.get(&no_ext(&path).to_lowercase()) {
                     candidates.push(i);
                 }
             }
-            if candidates.is_empty() {
+            if candidates.is_empty() && wiki && !path.contains('/') {
                 if let Some(found) = self.names.get(&no_ext(&path).to_lowercase()) {
                     candidates = found.clone();
                 }
@@ -481,11 +491,11 @@ impl<'a> Resolver<'a> {
             };
             return Target::Note(m.id.clone(), block);
         }
-        let relative = path_from(&source.path, &path, wiki);
+        let relative = path_from(&source.path, &path, wiki && !path.starts_with("./") && !path.starts_with("../"));
         if let Some(i) = relative
             .as_ref()
             .and_then(|p| self.file_paths.get(&p.to_lowercase()))
-            .or_else(|| self.file_paths.get(&path.to_lowercase()))
+            .or_else(|| (wiki || self.obsidian && path.contains('/') && !path.starts_with('.')).then(|| self.file_paths.get(&path.to_lowercase())).flatten())
         {
             return Target::Asset(*i);
         }
@@ -510,6 +520,11 @@ fn href(id: &str, block: Option<&str>) -> String {
 }
 struct Conversion<'a> {
     profile: &'a str,
+    batch: &'a str,
+    preview_kinds: HashMap<usize, &'static str>,
+    linked_files: HashSet<usize>,
+    inline_images: HashSet<usize>,
+    snapshot_bytes: usize,
     resolver: Resolver<'a>,
     archive: &'a Path,
     store_root: &'a Path,
@@ -520,6 +535,28 @@ struct Conversion<'a> {
     references: usize,
 }
 impl Conversion<'_> {
+    fn attachment(&mut self, m: &NoteMeta, index: usize, line: usize, target: &str) -> String {
+        let file = &self.resolver.files[index];
+        self.linked_files.insert(index);
+        let kind = self.preview_kinds.get(&index).copied().unwrap_or("linked-attachment");
+        let pdf = kind == "linked-pdf";
+        let (feature, message) = match kind {
+            "linked-pdf" => ("pdf-preview","Open the link to enable the local PDF preview or choose Later."),
+            "linked-canvas" => ("canvas-preview","Open the link to enable a static Canvas preview or choose Later. Device links, plugins and external media stay inert."),
+            "linked-base" => ("base-preview","Open the link to enable a static Base definition view or choose Later. Filters and formulas stay as source."),
+            _ => ("attachment","Open the attachment link for its archived location and recovery instructions."),
+        };
+        self.issues.push(Issue::warning(&m.path, line, feature, &format!("{} — {message}", file.path)));
+        let mut url = format!("noted://attachment/{}/{}", self.batch, file.id);
+        if let Some((_, fragment)) = target.split_once('#') {
+            if let Some(page) = fragment.strip_prefix("page=").and_then(|v| v.parse::<u16>().ok()).filter(|v| pdf && (1..=2000).contains(v)) {
+                url.push_str(&format!("#page={page}"));
+            } else {
+                self.issues.push(Issue::warning(&m.path, line, "attachment-fragment", "The attachment opens at its start. The original fragment remains in the archived note."));
+            }
+        }
+        url
+    }
     fn diagnostic(&mut self, m: &NoteMeta, line: usize, feature: &str, target: &Target) {
         let message=match target{Target::Missing(s)|Target::Ambiguous(s)=>s.clone(),Target::Asset(i)=>format!("Attachment {} is retained in the recovery archive; this format has no inline/opening support",self.resolver.files[*i].path),_=>return};
         self.issues.push(if matches!(target, Target::Ambiguous(_)) {
@@ -548,10 +585,16 @@ impl Conversion<'_> {
             }
             return None;
         }
+        let (target, wiki, block) = if !wiki && self.profile == "logseq" {
+            if let Some(page) = target.strip_prefix("[[").and_then(|s| s.strip_suffix("]]")) { (page, true, false) }
+            else if let Some(id) = target.strip_prefix("((").and_then(|s| s.strip_suffix("))")) { (id, true, true) }
+            else { (target, wiki, block) }
+        } else { (target, wiki, block) };
         let result = self.resolver.target(m, target, wiki, block);
         match &result {
             Target::Note(id, b) => Some(href(id, b.as_deref())),
             Target::Web(url) => Some(url.clone()),
+            Target::Asset(i) => Some(self.attachment(m, *i, line, target)),
             _ => {
                 self.diagnostic(m, line, "link", &result);
                 None
@@ -574,6 +617,12 @@ impl Conversion<'_> {
         }
         if let Target::Asset(i) = r {
             let f = &self.resolver.files[i];
+            let path = f.path.clone();
+            let raster = ["png", "jpg", "jpeg", "gif", "webp"].contains(&Path::new(&path).extension().unwrap_or_default().to_string_lossy().to_lowercase().as_str());
+            if !raster {
+                let link = self.attachment(m, i, line, target);
+                return json!({"type":"text","text":if alt.is_empty() { path.as_str() } else { alt },"marks":[{"type":"link","attrs":{"href":link}}]});
+            }
             let key = (m.id.clone(), i);
             let asset = if let Some(id) = self.asset_cache.get(&key) {
                 Some(id.clone())
@@ -603,7 +652,20 @@ impl Conversion<'_> {
                 }
             };
             if let Some(asset) = asset {
-                return json!({"type":"localImage","attrs":{"id":id,"assetId":asset,"alt":alt.chars().take(2000).collect::<String>(),"width":640,"placement":"flow","animation":"none"}});
+                self.inline_images.insert(i);
+                let mut width = 640;
+                let mut description = alt;
+                if wiki {
+                    let (w, height) = alt.split_once('x').map_or((alt, None), |(w,h)| (w, Some(h)));
+                    if let Ok(requested) = w.parse::<u32>() {
+                        width = requested.clamp(160, 1200);
+                        description = target;
+                        if width != requested || height.is_some() {
+                            self.issues.push(Issue::warning(&m.path, line, "image-size", "Width uses Noted's 160–1200 range. Height follows the original aspect ratio."));
+                        }
+                    }
+                }
+                return json!({"type":"localImage","attrs":{"id":id,"assetId":asset,"alt":description.chars().take(2000).collect::<String>(),"width":width,"placement":"flow","animation":"none"}});
             }
         } else {
             self.diagnostic(m, line, "image", &r);
@@ -620,9 +682,14 @@ impl Conversion<'_> {
                             .as_deref()
                             .and_then(|id| body(&parsed.content, id))
                             .unwrap_or(parsed.content);
-                        let t = markdown::plain(&original);
+                        let t: String = markdown::plain(&original).chars().take(10000).collect();
+                        self.snapshot_bytes += t.len();
+                        if self.snapshot_bytes > 16 * 1024 * 1024 {
+                            self.issues.push(Issue::warning(&m.path,line,"embed-limit","Snapshot budget reached. A stable link replaces the embed."));
+                            return json!({"type":"text","text":target,"marks":[{"type":"link","attrs":{"href":href(id,anchor.as_deref())}}]});
+                        }
                         self.issues.push(Issue::warning(&m.path,line,"embed","A labelled plain-text snapshot and source link replace live transclusion; source bytes remain archived."));
-                        return json!({"type":"blockquote","attrs":{"id":format!("embed-{}",uuid::Uuid::new_v4())},"content":[{"type":"paragraph","attrs":{"id":format!("embed-text-{}",uuid::Uuid::new_v4())},"content":[{"type":"text","text":format!("Imported embed snapshot:\n{}",t.chars().take(10000).collect::<String>())}]},{"type":"paragraph","attrs":{"id":format!("embed-link-{}",uuid::Uuid::new_v4())},"content":[{"type":"text","text":"Source note","marks":[{"type":"link","attrs":{"href":href(&id,anchor.as_deref())}}]}]}]});
+                        return json!({"type":"blockquote","attrs":{"id":format!("embed-{}",uuid::Uuid::new_v4())},"content":[{"type":"paragraph","attrs":{"id":format!("embed-text-{}",uuid::Uuid::new_v4())},"content":[{"type":"text","text":format!("Imported embed snapshot:\n{}",t)}]},{"type":"paragraph","attrs":{"id":format!("embed-link-{}",uuid::Uuid::new_v4())},"content":[{"type":"text","text":"Source note","marks":[{"type":"link","attrs":{"href":href(&id,anchor.as_deref())}}]}]}]});
                     }
                 }
             }
@@ -691,6 +758,34 @@ impl Conversion<'_> {
                 .flat_map(|n| self.transform(m, n, code || kind == "codeBlock", line))
                 .collect();
         }
+        if self.profile == "logseq" {
+            if let Some(children) = v.get_mut("content").and_then(Value::as_array_mut) {
+                for index in 1..children.len() {
+                    if children[index-1]["type"] != "localImage" { continue; }
+                    let Some(text) = children[index]["text"].as_str() else { continue };
+                    let Some((props, tail)) = text.trim_start().strip_prefix("{:").and_then(|s| s.split_once('}')) else { continue };
+                    let mut width = None;
+                    let mut height = false;
+                    let mut known = true;
+                    for prop in props.split(',') {
+                        let mut words = prop.trim().trim_start_matches(':').split_whitespace();
+                        match (words.next(), words.next().and_then(|n| n.parse::<u32>().ok()), words.next()) {
+                            (Some("width"),Some(w),None) => width = Some(w),
+                            (Some("height"),Some(_),None) => height = true,
+                            _ => known = false,
+                        }
+                    }
+                    if !known { self.issues.push(Issue::warning(&m.path,line,"image-size","Unrecognized image attributes remain as source text.")); continue; }
+                    let tail = tail.to_owned();
+                    if let Some(w) = width { children[index-1]["attrs"]["width"] = json!(w.clamp(160,1200)); }
+                    if height || width.is_some_and(|w| !(160..=1200).contains(&w)) {
+                        self.issues.push(Issue::warning(&m.path,line,"image-size","Height follows the original aspect ratio. Width uses Noted's supported range."));
+                    }
+                    children[index]["text"] = json!(tail);
+                }
+                children.retain(|n| !(n["type"]=="text" && n["text"]==""));
+            }
+        }
         vec![v]
     }
     fn tokens(&mut self, m: &NoteMeta, v: Value, line: usize) -> Vec<Value> {
@@ -700,6 +795,7 @@ impl Conversion<'_> {
         }
         let mut template = v.clone();
         template.as_object_mut().unwrap().remove("text");
+        let highlight = if self.profile == "obsidian" { "==" } else { "^^" };
         let mut current_line = line;
         let mut out = vec![];
         let mut cursor = 0;
@@ -708,6 +804,7 @@ impl Conversion<'_> {
             let next = tail.char_indices().find_map(|(i, c)| {
                 let t = &tail[i..];
                 match c {
+                    '=' | '^' if t.starts_with(highlight) && t[2..].find(highlight).is_some_and(|n| n > 0) => Some((i, "highlight")),
                     '{' if t.starts_with("{{embed ") => Some((i, "embed")),
                     '!' if t.starts_with("![[") => Some((i, "image")),
                     '[' if t.starts_with("[[") => Some((i, "wiki")),
@@ -729,6 +826,7 @@ impl Conversion<'_> {
             let token_line = current_line + tail[..at].bytes().filter(|b| *b == b'\n').count();
             let token = &tail[at..];
             let (prefix, suffix) = match mode {
+                "highlight" => (2, highlight),
                 "embed" => (8, "}}"),
                 "image" => (3, "]]"),
                 "wiki" => (2, "]]"),
@@ -743,6 +841,14 @@ impl Conversion<'_> {
             let inner = &token[prefix..end];
             let (target, label) = inner.split_once('|').unwrap_or((inner, inner));
             let n = match mode {
+                "highlight" => {
+                    let mut n = template.clone();
+                    n["text"] = json!(inner);
+                    let mut marks = n["marks"].as_array().cloned().unwrap_or_default();
+                    marks.push(json!({"type":"highlight"}));
+                    n["marks"] = json!(marks);
+                    n
+                }
                 "image" => {
                     let r = self.resolver.target(m, target, true, false);
                     if matches!(r, Target::Asset(_)) {
@@ -808,9 +914,16 @@ impl Service {
             ordinary(p, true)?;
         }
         let source = source.canonicalize().map_err(err)?;
-        let (entries, excluded) = inventory(&source)?;
+        let (entries, excluded) = inventory(&source, profile)?;
+        let mut spellings = HashMap::new();
         let mut identities = std::collections::HashSet::new();
         for (path, _) in &entries {
+            for ancestor in Path::new(path).ancestors().filter_map(Path::to_str) {
+                let key = ancestor.to_lowercase().nfc().collect::<String>();
+                if spellings.insert(key, ancestor).is_some_and(|prior| prior != ancestor) {
+                    return Err(format!("Source names collide across platforms: {ancestor}"));
+                }
+            }
             if !identities.insert(path.to_lowercase()) {
                 return Err("Source paths collide after case folding; correct an exported copy before importing".into());
             }
@@ -827,11 +940,24 @@ impl Service {
         let mut files = vec![];
         let mut issues = vec![];
         let mut total = 0u64;
+        let mut preview_kinds = HashMap::new();
         for (path, file) in entries {
             let bytes = read_bounded(&file, MAX_FILE).map_err(|e| format!("{path}: {e}"))?;
             total += bytes.len() as u64;
             if total > MAX_TOTAL {
                 return Err("Source snapshot exceeds 512 MiB; choose a smaller export".into());
+            }
+            if path.to_ascii_lowercase().ends_with(".pdf") && bytes.starts_with(b"%PDF-") && (8..=MAX_PDF).contains(&(bytes.len() as u64)) {
+                preview_kinds.insert(files.len(), "linked-pdf");
+            } else if profile == "obsidian" && bytes.len() as u64 <= MAX_TEXT {
+                let lower = path.to_ascii_lowercase();
+                if lower.ends_with(".canvas") || lower.ends_with(".base") {
+                    if std::str::from_utf8(&bytes).is_ok() {
+                        preview_kinds.insert(files.len(), if lower.ends_with(".canvas") { "linked-canvas" } else { "linked-base" });
+                    } else {
+                        issues.push(Issue::warning(&path, 1, "encoding", "Attachment is archived. Its preview requires UTF-8 text."));
+                    }
+                }
             }
             let id = uuid::Uuid::new_v4().to_string();
             atomic_write(&archive.join(format!("{id}.source")), &bytes)?;
@@ -861,19 +987,20 @@ impl Service {
                 .and_then(|s| s.to_str())
                 .unwrap_or("")
                 .to_lowercase();
-            if ext != "md" && ext != "markdown" {
-                issues.push(Issue::warning(&f.path,1,"archived-source","Non-Markdown source is archived byte-for-byte. Referenced supported raster images can also be copied inline; other types remain archive-only."));
+            let org_source = profile == "logseq" && ext == "org";
+            if ext != "md" && ext != "markdown" && !org_source {
+                issues.push(Issue::warning(&f.path,1,"archived-source","Original bytes are archived. The file disposition records inline images, attachment links and available previews."));
                 continue;
             }
             if metas.len() >= 5000 {
-                return Err("Import supports at most 5000 Markdown notes per batch".into());
+                return Err("Import supports at most 5000 notes per batch".into());
             }
             if f.bytes > MAX_TEXT {
                 issues.push(Issue::blocked(
                     &f.path,
                     1,
                     "size",
-                    "Markdown file exceeds 2 MiB; it remains archived.",
+                    "Note file exceeds 2 MiB; it remains archived.",
                 ));
                 continue;
             }
@@ -885,7 +1012,10 @@ impl Service {
                     continue;
                 }
             };
-            match markdown::parse(&f.path, &source_text, profile) {
+            let parsed = if org_source {
+                Ok(markdown::literal(&f.path, &source_text, "org-source", "Org page kept as readable source. Outline commands, tasks and links remain literal."))
+            } else { markdown::parse(&f.path, &source_text, profile) };
+            match parsed {
                 Ok(parsed) => {
                     anchors_count += parsed.locations.len();
                     if anchors_count > 100000 {
@@ -940,10 +1070,16 @@ impl Service {
                 "",
                 1,
                 "empty",
-                "No supported UTF-8 Markdown notes were found.",
+                "No supported UTF-8 notes were found for this profile.",
             ));
         }
-        let resolver = Resolver::new(&metas, &files);
+        let mut note_paths = HashSet::new();
+        for m in &metas {
+            if !note_paths.insert(no_ext(&m.path).to_lowercase()) {
+                issues.push(Issue::blocked(&m.path, 1, "identity", "Two notes share the same extensionless path."));
+            }
+        }
+        let resolver = Resolver::new(&metas, &files, profile);
         for entries in resolver.uuids.values() {
             if entries.len() > 1 {
                 issues.push(Issue::blocked("",1,"identity","Duplicate source block/page UUIDs require correction in an exported copy before import."));
@@ -951,6 +1087,11 @@ impl Service {
         }
         let mut conversion = Conversion {
             profile,
+            batch: &batch,
+            preview_kinds,
+            linked_files: HashSet::new(),
+            inline_images: HashSet::new(),
+            snapshot_bytes: 0,
             resolver,
             archive: &archive,
             store_root: &root,
@@ -1039,7 +1180,14 @@ impl Service {
         }
         let assets = conversion.assets;
         issues.extend(std::mem::take(&mut conversion.issues));
+        let inline = std::mem::take(&mut conversion.inline_images);
+        let linked = std::mem::take(&mut conversion.linked_files);
+        let previews = std::mem::take(&mut conversion.preview_kinds);
         drop(conversion);
+        for i in inline { files[i].disposition = "imported-image".into(); }
+        for i in linked {
+            files[i].disposition = previews.get(&i).copied().unwrap_or("linked-attachment").into();
+        }
         if issues.len() > 20000 {
             return Err(
                 "Import produced more than 20000 diagnostics; choose a smaller export".into(),
@@ -1066,10 +1214,9 @@ impl Service {
             target: String::new(),
         };
         report.review_digest = hash(&serde_json::to_vec(&report).map_err(err)?);
-        atomic_write(
-            &archive.join("report.json"),
-            &serde_json::to_vec_pretty(&report).map_err(err)?,
-        )?;
+        let report_bytes = serde_json::to_vec_pretty(&report).map_err(err)?;
+        if report_bytes.len() > 16 * 1024 * 1024 { return Err("Import report exceeds 16 MiB; choose a smaller export".into()); }
+        atomic_write(&archive.join("report.json"), &report_bytes)?;
         drop(store);
         let mut plans = self
             .plans
@@ -1133,7 +1280,7 @@ impl Service {
         {
             return Err("Import into a new folder outside the source and active workspace".into());
         }
-        let (current, _) = inventory(&plan.source)?;
+        let (current, _) = inventory(&plan.source, &plan.report.profile)?;
         if current.len() != plan.report.files.len() {
             return Err("The source export changed after preview. Run a new dry run.".into());
         }
@@ -1215,7 +1362,8 @@ impl Store {
         }
         ordinary(&root, true)?;
         let mut reports = vec![];
-        for entry in fs::read_dir(root).map_err(err)?.take(100) {
+        for entry in fs::read_dir(root).map_err(err)? {
+            if reports.len() == 100 { return Err("More than 100 import reports in this workspace".into()); }
             let dir = entry.map_err(err)?.path();
             ordinary(&dir, true)?;
             let p = dir.join("report.json");
@@ -1230,6 +1378,32 @@ impl Store {
             }
         }
         Ok(reports)
+    }
+    pub fn migration_attachment(&self, batch: &str, file: &str) -> Result<SourceFile> {
+        valid_id(batch)?;
+        valid_id(file)?;
+        let imports = self.root.join("imports");
+        ordinary(&imports, true)?;
+        let dir = imports.join(batch);
+        ordinary(&dir, true)?;
+        let report: Report = serde_json::from_slice(&read_bounded(&dir.join("report.json"), 16 * 1024 * 1024)?).map_err(err)?;
+        if report.batch_id != batch { return Err("Migration report identity mismatch".into()); }
+        report.files.into_iter().find(|f| f.id == file && matches!(f.disposition.as_str(), "linked-pdf" | "linked-canvas" | "linked-base" | "linked-attachment"))
+            .ok_or_else(|| "Imported attachment is unavailable".into())
+    }
+    pub fn migration_preview_bytes(&self, batch: &str, file: &str) -> Result<Vec<u8>> {
+        let entry = self.migration_attachment(batch, file)?;
+        let limit = match entry.disposition.as_str() {
+            "linked-pdf" => MAX_PDF,
+            "linked-canvas" | "linked-base" => MAX_TEXT,
+            _ => return Err("This attachment has no local preview".into()),
+        };
+        let bytes = read_bounded(&self.root.join("imports").join(batch).join(format!("{file}.source")), limit)?;
+        if bytes.len() as u64 != entry.bytes || hash(&bytes) != entry.sha256 ||
+            (entry.disposition == "linked-pdf" && !bytes.starts_with(b"%PDF-")) {
+            return Err("Archived attachment failed verification".into());
+        }
+        Ok(bytes)
     }
     pub fn export_migration_sources(&self, batch: &str, target: &Path) -> Result<usize> {
         valid_id(batch)?;

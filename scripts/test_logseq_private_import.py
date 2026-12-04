@@ -7,8 +7,9 @@ from logseq_graph import convert
 from logseq_sqlite_snapshot import token,Rejected
 from logseq_private_import import run
 ROOT=Path(__file__).resolve().parent.parent
-PUBLISHER=ROOT/'src-tauri/target/debug/noted-private-import.exe'
-AGENT=ROOT/'src-tauri/target/debug/noted-agent.exe'
+SUFFIX = '.exe' if os.name == 'nt' else ''
+PUBLISHER = ROOT / 'src-tauri/target/debug' / ('noted-private-import' + SUFFIX)
+AGENT = ROOT / 'src-tauri/target/debug' / ('noted-agent' + SUFFIX)
 U=lambda n:{'uuid':f'11111111-1111-4111-8111-{n:012d}'}
 
 def graph():
@@ -195,6 +196,85 @@ class RichImportTests(unittest.TestCase):
             result=run(source,NODE,PUBLISHER,True,root/'workspace',asset_root=assets);self.assertEqual(result['status'],'imported',result);self.assertEqual(result['assets'],1)
             report=json.loads(next((root/'workspace/imports').glob('*/report.json')).read_text(encoding='utf-8'));self.assertEqual(len(report['files']),2);self.assertEqual(len(list((root/'workspace/assets').glob('*/*.image'))),2)
 
+    @unittest.skipUnless(PUBLISHER.exists(),'Build the native importer first')
+    def test_static_snapshot_pdf_attachment_and_repeat(self):
+        import shutil
+        with tempfile.TemporaryDirectory(prefix='noted-static-pdf-') as tmp:
+            root=Path(tmp); datoms,schema=graph()
+            for a,v in [('block/title','Read fixture'),('block/uuid',U(8)),('block/parent',1),('block/page',1),('block/order','a3'),('logseq.property.asset/type',K('pdf'))]:
+                d=[8,K(a),v,536870913];datoms[token(d)]=d
+            source=database(root/'export',datoms,schema); before=source.read_bytes()
+            assets=source.parent/'assets';assets.mkdir()
+            pdf=assets/(U(8)['uuid']+'.pdf')
+            shutil.copyfile(ROOT/'scripts/fixtures/migration/obsidian/assets/guide.pdf',pdf)
+            dest=root/'workspace';result=run(source,NODE,PUBLISHER,True,dest)
+            self.assertEqual(result['status'],'imported',result);self.assertEqual(result['privateDenied'],4)
+            report=json.loads(next((dest/'imports').glob('*/report.json')).read_text())
+            f=next(f for f in report['files'] if f['disposition']=='linked-pdf')
+            self.assertEqual((dest/'imports'/report['batchId']/(f['id']+'.source')).read_bytes(),pdf.read_bytes())
+            saved={p.name:p.read_bytes() for p in (dest/'notes').glob('*.json')}
+            self.assertTrue(any(b'noted://attachment/' in b for b in saved.values()))
+            self.assertEqual(run(source,NODE,PUBLISHER,True,dest)['code'],'PRIVATE_IMPORT_ALREADY_IMPORTED')
+            self.assertEqual(saved,{p.name:p.read_bytes() for p in (dest/'notes').glob('*.json')})
+            self.assertEqual(source.read_bytes(),before)
+    @unittest.skipUnless(PUBLISHER.exists(),'Build the native importer first')
+    def test_static_generic_attachment_bytes_are_recoverable(self):
+        import io,zipfile
+        doc=io.BytesIO()
+        with zipfile.ZipFile(doc,'w') as z:
+            z.writestr('word/document.xml','<document>Fixture</document>')
+        with tempfile.TemporaryDirectory(prefix='noted-static-attachments-') as tmp:
+            root=Path(tmp); d,s=graph(); expected={}
+            for e,(ext,content) in enumerate([('txt',b'line one\n'),('csv',b'A,B\n1,2\n'),('docx',doc.getvalue())],8):
+                for a,v in [('block/title','Fixture '+ext),('block/uuid',U(e)),('block/parent',1),('block/page',1),('block/order',f'b{e}'),('logseq.property.asset/type',K(ext))]:
+                    row=[e,K(a),v,536870913];d[token(row)]=row
+                expected[U(e)['uuid']+'.'+ext]=content
+            source=database(root/'export',d,s);assets=source.parent/'assets';assets.mkdir()
+            for name,data in expected.items():(assets/name).write_bytes(data)
+            dest=root/'workspace';result=run(source,NODE,PUBLISHER,True,dest)
+            self.assertEqual(result['status'],'imported',result)
+            report=json.loads(next((dest/'imports').glob('*/report.json')).read_text())
+            files=[f for f in report['files'] if f['disposition']=='linked-attachment']
+            self.assertEqual(len(files),3)
+            for f in files:
+                archived=dest/'imports'/report['batchId']/(f['id']+'.source')
+                self.assertEqual(archived.read_bytes(),expected[Path(f['path']).name])
+    @unittest.skipUnless(PUBLISHER.exists(),'Build the native importer first')
+    def test_reviewed_source_mode_preserves_dynamic_block_and_original_archive(self):
+        with tempfile.TemporaryDirectory(prefix='noted-literal-') as tmp:
+            root=Path(tmp); datoms,schema=graph()
+            for key,d in list(datoms.items()):
+                if d[0]==4 and d[1]==K('block/title'):del datoms[key]
+            literal='{{query fixture-only}} <script>fixtureOnly()</script>'
+            row=[4,K('block/title'),literal,536870913];datoms[token(row)]=row
+            row=[2,K('logseq.property.node/display-type'),K('math'),536870913];datoms[token(row)]=row
+            source=database(root/'export',datoms,schema);dest=root/'workspace'
+            self.assertEqual(run(source,NODE,PUBLISHER)['code'],'GRAPH_VISUAL_ADAPTER_REQUIRED')
+            result=run(source,NODE,PUBLISHER,True,dest,keep_source_blocks=True)
+            self.assertEqual(result['status'],'imported',result)
+            self.assertNotIn('fixtureOnly',json.dumps(result))
+            notes=list((dest/'notes').glob('*.json'))
+            self.assertTrue(any(literal in p.read_text() for p in notes))
+            report=json.loads(next((dest/'imports').glob('*/report.json')).read_text())
+            self.assertEqual(sum(i['feature']=='literal-block' for i in report['issues']),2)
+            self.assertEqual(next((dest/'imports').glob('*/*.source')).read_bytes(),source.read_bytes())
+    def test_live_wal_is_refused_without_touching_committed_records(self):
+        with tempfile.TemporaryDirectory(prefix='noted-wal-') as tmp:
+            root=Path(tmp);source=database(root/'export');db=sqlite3.connect(source)
+            try:
+                self.assertEqual(db.execute('pragma journal_mode=wal').fetchone()[0],'wal')
+                db.execute('pragma wal_autocheckpoint=0')
+                db.execute("insert into kvs values(9000,'synthetic wal-only row',null)");db.commit()
+                paths=[source,Path(str(source)+'-wal'),Path(str(source)+'-shm')]
+                self.assertTrue(all(p.exists() for p in paths))
+                snap={p:(p.stat().st_mtime_ns,p.read_bytes()) for p in paths}
+                dest=root/'workspace';result=run(source,NODE,PUBLISHER,True,dest)
+                self.assertEqual(result['code'],'SOURCE_HAS_SQLITE_SIDECARS');self.assertFalse(dest.exists())
+                self.assertEqual(snap,{p:(p.stat().st_mtime_ns,p.read_bytes()) for p in paths})
+                self.assertEqual(db.execute('select count(*) from kvs where addr=9000').fetchone()[0],1)
+                detached=root/'detached.sqlite';detached.write_bytes(source.read_bytes())
+                self.assertEqual(run(detached,NODE,PUBLISHER)['code'],'SOURCE_REQUIRES_STATIC_SQLITE_EXPORT')
+            finally:db.close()
     @unittest.skipUnless(PUBLISHER.exists(),'Build the native importer first')
     def test_driver_never_discloses_unsupported_private_canary(self):
         with tempfile.TemporaryDirectory(prefix='noted-private-fixture-') as tmp:

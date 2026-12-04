@@ -1,0 +1,30 @@
+{
+  "nodes": [
+    {
+      "id": "one",
+      "type": "text",
+      "text": "Cold room",
+      "x": -40,
+      "y": 20,
+      "width": 150,
+      "height": 80
+    },
+    {
+      "id": "two",
+      "type": "link",
+      "url": "https://example.invalid/canvas-only",
+      "x": 170,
+      "y": 20,
+      "width": 200,
+      "height": 80
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge",
+      "fromNode": "one",
+      "toNode": "two",
+      "label": "points to"
+    }
+  ]
+}

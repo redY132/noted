@@ -324,7 +324,7 @@ pub fn validate_href(value: &Value) -> Result<()> {
     if s.len() > 2048 || s.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err("Invalid image link".into());
     }
-    if s.starts_with("noted://note/") {
+    if s.starts_with("noted://") {
         return crate::links::validate(s);
     }
     if s.strip_prefix("https://")

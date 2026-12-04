@@ -120,6 +120,11 @@ class Snapshot:
         if p.drive.startswith('\\\\'):reject('SOURCE_NOT_LOCAL')
         if not p.is_file() or p.is_symlink() or p.resolve()!=p:reject('SOURCE_NOT_ORDINARY')
         if any(sidecars(p)):reject('SOURCE_HAS_SQLITE_SIDECARS')
+        # A detached WAL-mode main file cannot prove all committed frames were copied.
+        with p.open('rb') as stream:
+            header=stream.read(20)
+        if header.startswith(b'SQLite format 3\x00') and 2 in header[18:20]:
+            reject('SOURCE_REQUIRES_STATIC_SQLITE_EXPORT')
         if getattr(p.stat(),'st_file_attributes',0)&0x400:reject('SOURCE_NOT_ORDINARY')
         if p.stat().st_size>256*1024*1024:reject('SOURCE_TOO_LARGE')
         original=fingerprint(p);original_stat=(p.stat().st_size,p.stat().st_mtime_ns);before=sidecars(p);deadline=time.monotonic()+90

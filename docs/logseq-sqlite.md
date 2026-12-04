@@ -1,5 +1,7 @@
 # Logseq SQLite: private converter and blocked personal trial
 
+See the [December 3 compatibility report](migration-compatibility.md) for linked local PDFs and attachments, the static export gate, optional inert block conversion and duplicate snapshot protection. Earlier trial results below describe their original build.
+
 Updated November 4, 2026. The app's existing import screen supports exported Markdown/Obsidian/Logseq **file graphs**. A separate experimental developer adapter now reconstructs supported SQLite graphs, converts static content and publishes a validated private folder through a lock-owned native operation. Synthetic end-to-end imports pass. The selected personal graph is **not imported**: its preflight found missing asset files and unsupported constructs. No personal folder or access policy was changed.
 
 ## Importer-only content boundary

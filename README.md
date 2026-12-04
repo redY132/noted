@@ -208,10 +208,10 @@ is created by the build or test workflows.
 vault copies and Logseq file graphs into a separate workspace. Review the loss
 report and explicitly accept supported fallbacks before publication. Original
 bytes remain recoverable, supported heading/block links use stable IDs, and
-new workspaces start unshared. See [migration scope and limits](docs/migration-plan.md).
+new workspaces start unshared. Linked PDF, Canvas and Base files offer optional local previews. See the [tested format and feature table](docs/migration-compatibility.md).
 
 The developer SQLite adapter is a separate, gated path. Missing asset bytes or
-unsupported live/dynamic features block publication. It is not full Logseq DB
+unsupported structures block publication. An explicit source-preservation option keeps eligible math and dynamic blocks as inert text. It is not full Logseq DB
 parity or an ordinary in-app SQLite import. Keep the original export; use
 generated fixtures for automated testing. See [SQLite conversion and privacy](docs/logseq-sqlite.md).
 

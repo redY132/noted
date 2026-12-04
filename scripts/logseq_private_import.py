@@ -23,10 +23,10 @@ def native(exe,bundle,workspace=None,publish=False):
         return v
     except Exception:return {'status':'blocked','code':'NATIVE_DIAGNOSTIC_REJECTED','imported':False}
 
-def _run(source,node,publisher,publish=False,workspace=None,asset_root=None,asset_audit=None):
+def _run(source,node,publisher,publish=False,workspace=None,asset_root=None,asset_audit=None,keep_source_blocks=False):
     reader=Snapshot(source,node,Path(__file__).with_name('logseq-transit-codec.mjs'))
     try:
-        bundle=reader.read(consumer=lambda datoms,schema:convert(datoms,schema,Path(asset_root).absolute() if asset_root is not None else Path(source).absolute().parent/'assets',asset_audit))
+        bundle=reader.read(consumer=lambda datoms,schema:convert(datoms,schema,Path(asset_root).absolute() if asset_root is not None else Path(source).absolute().parent/'assets',asset_audit,keep_source_blocks))
         p=Path(source);bundle['source']={'path':str(p.absolute()),'sha256':fingerprint(p),'bytes':p.stat().st_size,'modifiedNs':p.stat().st_mtime_ns}
         if not reader.source_unchanged or not reader.sidecars_unchanged:raise Rejected('SOURCE_INTEGRITY_CHANGED')
         # Not in the repository or a note directory; no payload is logged.
@@ -42,9 +42,9 @@ def _run(source,node,publisher,publish=False,workspace=None,asset_root=None,asse
         return {'status':'blocked','code':error.code,'imported':False,**counts,'sourceUnchanged':getattr(reader,'source_unchanged',None),'sidecarsUnchanged':getattr(reader,'sidecars_unchanged',None),'noteContentDisclosed':False}
     except Exception:
         return {'status':'blocked','code':'PRIVATE_IMPORT_FAILED','imported':False,'sourceUnchanged':getattr(reader,'source_unchanged',None),'sidecarsUnchanged':getattr(reader,'sidecars_unchanged',None),'noteContentDisclosed':False}
-def run(source,node,publisher,publish=False,workspace=None,asset_root=None):
+def run(source,node,publisher,publish=False,workspace=None,asset_root=None,keep_source_blocks=False):
     audit=[]
-    result=_run(source,node,publisher,publish,workspace,asset_root,audit)
+    result=_run(source,node,publisher,publish,workspace,asset_root,audit,keep_source_blocks)
     unchanged=True
     for entry in audit:
         try:
@@ -55,7 +55,7 @@ def run(source,node,publisher,publish=False,workspace=None,asset_root=None):
     return {**result,'assetsChecked':len(audit),'assetsUnchanged':unchanged}
 def main():
     p=argparse.ArgumentParser(description='Importer-only SQLite migration; fixed diagnostics, no content output.')
-    p.add_argument('--source',required=True);p.add_argument('--node',required=True);p.add_argument('--publisher',required=True);p.add_argument('--workspace');p.add_argument('--assets');p.add_argument('--publish',action='store_true');args=p.parse_args()
+    p.add_argument('--source',required=True);p.add_argument('--node',required=True);p.add_argument('--publisher',required=True);p.add_argument('--workspace');p.add_argument('--assets');p.add_argument('--publish',action='store_true');p.add_argument('--keep-source-blocks',action='store_true',help='Keep supported math and dynamic block text as inert code. Originals remain archived.');args=p.parse_args()
     if args.publish and not args.workspace:p.error('--publish requires --workspace')
-    print(json.dumps(run(args.source,args.node,args.publisher,args.publish,args.workspace,args.assets),sort_keys=True))
+    print(json.dumps(run(args.source,args.node,args.publisher,args.publish,args.workspace,args.assets,args.keep_source_blocks),sort_keys=True))
 if __name__=='__main__':main()

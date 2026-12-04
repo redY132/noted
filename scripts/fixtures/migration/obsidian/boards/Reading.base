@@ -1,0 +1,9 @@
+filters: file.hasTag("lab")
+formulas:
+  label: 'if(score > 3, "large", "small")'
+views:
+  - type: table
+    name: Lab inventory
+    order:
+      - file.name
+      - note.score

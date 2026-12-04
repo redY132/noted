@@ -10,10 +10,13 @@ from logseq_sqlite_snapshot import keyword,mapping,token,reject,fingerprint
 from logseq_values import background_color,visible_markup
 
 PAGE_TAGS={'logseq.class/Page','logseq.class/Journal','logseq.class/Tag','logseq.class/Property'}
+ASSET_MIME = {'png':'image/png', 'jpg':'image/jpeg', 'jpeg':'image/jpeg', 'webp':'image/webp',
+              'gif':'image/gif', 'pdf':'application/pdf', 'txt':'application/octet-stream',
+              'csv':'application/octet-stream', 'docx':'application/octet-stream'}
 STRUCTURAL={'block/title','block/raw-title','block/name','block/uuid','block/page','block/parent','block/order','block/created-at','block/updated-at','block/tx-id','block/format','block/collapsed?'}
 UUID=re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 
-def convert(datoms,schema,asset_root=None,asset_audit=None):
+def convert(datoms,schema,asset_root=None,asset_audit=None,keep_source_blocks=False):
     aliases={};types={}
     for k,v in schema['map']:
         if type(k) is int and keyword(v):aliases[k]=keyword(v)
@@ -120,7 +123,7 @@ def convert(datoms,schema,asset_root=None,asset_audit=None):
             if not isinstance(extension,str) or not re.fullmatch(r'[A-Za-z0-9]{1,12}',extension):
                 counts['unsupportedAssetFormats']+=1;continue
             extension=extension.lower()
-            if extension not in {'png','jpg','jpeg','webp','gif'}:counts['unsupportedAssetFormats']+=1
+            if extension not in ASSET_MIME:counts['unsupportedAssetFormats']+=1
             if one(e,'logseq.property.asset/external-url'):
                 counts['externalAssets']+=1;continue
             uid=source_uuid(e)
@@ -137,8 +140,8 @@ def convert(datoms,schema,asset_root=None,asset_audit=None):
                 if expected is not None:
                     if not isinstance(expected,str) or not re.fullmatch(r'[0-9a-fA-F]{64}',expected):counts['unsupportedAssetChecksums']+=1
                     elif checked['sha256']!=expected.lower():counts['assetChecksumMismatches']+=1
-                if extension in {'png','jpg','jpeg','webp','gif'}:
-                    asset_data[e]={**checked,'mime':{'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp','gif':'image/gif'}[extension]}
+                if extension in ASSET_MIME:
+                    asset_data[e]={**checked,'mime':ASSET_MIME[extension]}
         wanted={one(e,'logseq.property.asset/checksum').lower() for e,_ext in missing if isinstance(one(e,'logseq.property.asset/checksum'),str) and re.fullmatch(r'[0-9a-fA-F]{64}',one(e,'logseq.property.asset/checksum'))}
         if wanted and asset_root.is_dir():
             # Exact SHA-256 matching handles renamed/legacy files without
@@ -167,16 +170,20 @@ def convert(datoms,schema,asset_root=None,asset_audit=None):
                 if checked is None:continue
                 counts['missingAssetFiles']-=1;counts['checksumResolvedAssets']+=1;resolved_asset_ids.add(e)
                 if one(e,'logseq.property.asset/remote-metadata') is not None:counts['unavailableRemoteAssets']-=1
-                if extension in {'png','jpg','jpeg','webp','gif'}:
-                    asset_data[e]={**checked,'mime':{'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp','gif':'image/gif'}[extension]}
+                if extension in ASSET_MIME:
+                    asset_data[e]={**checked,'mime':ASSET_MIME[extension]}
     counts['missingRequiredAssets']=len(required_assets-{e for e in resolved_asset_ids})
+    literal_blocks=set()
     counts['recycledBlocks']=0;counts['backgroundStyles']=0
     for e in authored:
         if one(e,'logseq.property/deleted-at') is not None:
             counts['recycledNodes']+=1
             if e not in page_candidates:counts['recycledBlocks']+=1
         display=keyword(one(e,'logseq.property.node/display-type'))
-        if display not in (None,'code','quote'):counts['unsupportedVisuals']+=1
+        if display not in (None,'code','quote'):
+            if keep_source_blocks and display=='math' and e not in page_candidates:
+                literal_blocks.add(e)
+            else:counts['unsupportedVisuals']+=1
         background=one(e,'logseq.property/background-color')
         if background is not None:
             if background_color(entities,background) is None or e in page_candidates:counts['unsupportedVisuals']+=1
@@ -185,7 +192,11 @@ def convert(datoms,schema,asset_root=None,asset_audit=None):
         if not isinstance(title,str):counts['unsupportedVisuals']+=1
         elif display!='code':
             visible=visible_markup(title)
-            if '{{' in visible or '<script' in visible.lower() or '$$' in visible:counts['dynamicNodes']+=1
+            if '{{' in visible or '<script' in visible.lower() or '$$' in visible:
+                if keep_source_blocks and e not in page_candidates and e not in asset_ids:
+                    literal_blocks.add(e)
+                else:counts['dynamicNodes']+=1
+    counts['literalBlocks']=len(literal_blocks)
     # This is diagnostics, not permission to discard a construct.
     for key,code in [('assetChecksumMismatches','GRAPH_ASSET_CHECKSUM_MISMATCH'),('unsupportedAssetChecksums','GRAPH_ASSET_CHECKSUM_FORMAT_REQUIRED'),('missingAssetFiles','GRAPH_ASSET_FILES_REQUIRED'),('unsupportedAssetFormats','GRAPH_ATTACHMENT_ADAPTER_REQUIRED'),('externalAssets','GRAPH_EXTERNAL_ASSET_REVIEW_REQUIRED'),('recycledBlocks','GRAPH_RECYCLE_ADAPTER_REQUIRED'),('unsupportedVisuals','GRAPH_VISUAL_ADAPTER_REQUIRED'),('dynamicNodes','GRAPH_DYNAMIC_ADAPTER_REQUIRED')]:
         if counts.get(key,0):
@@ -275,7 +286,7 @@ def convert(datoms,schema,asset_root=None,asset_audit=None):
         if not isinstance(language,str) or len(language)>128:reject('GRAPH_VISUAL_ADAPTER_REQUIRED')
         status=ident(one(e,'logseq.property/status'))
         checked=True if status=='logseq.property/status.done' else False if status and status.startswith('logseq.property/status.') else None
-        return {'id':block_ids[e],'asset':asset_data.get(e),'markdown':one(e,'block/title',one(e,'block/raw-title','')),'display':keyword(one(e,'logseq.property.node/display-type')) or 'markdown','background':background_color(entities,one(e,'logseq.property/background-color')),'heading':heading,'language':language,'checked':checked,'properties':properties(e),'children':[node(c,depth+1) for c in children[e]]}
+        return {'id':block_ids[e],'asset':asset_data.get(e),'markdown':one(e,'block/title',one(e,'block/raw-title','')),'display':'source' if e in literal_blocks else keyword(one(e,'logseq.property.node/display-type')) or 'markdown','background':background_color(entities,one(e,'logseq.property/background-color')),'heading':heading,'language':language,'checked':checked,'properties':properties(e),'children':[node(c,depth+1) for c in children[e]]}
     output=[]
     for p in sorted(pages):
         if len(label(p).encode('utf-8'))>1024:reject('GRAPH_TITLE_LIMIT')
