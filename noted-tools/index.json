@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "tools": [
+    "tools/sketch/tool.json",
+    "tools/statistics/tool.json",
+    "tools/upper/tool.json",
+    "tools/lower/tool.json",
+    "tools/title/tool.json",
+    "tools/sort/tool.json",
+    "tools/unique/tool.json",
+    "tools/insert-date/tool.json",
+    "tools/insert-time/tool.json",
+    "tools/insert-timestamp/tool.json",
+    "tools/meeting/tool.json",
+    "tools/cornell/tool.json",
+    "tools/journal/tool.json",
+    "tools/research/tool.json",
+    "tools/project/tool.json",
+    "tools/decision/tool.json",
+    "tools/retrospective/tool.json",
+    "tools/book/tool.json",
+    "tools/weekly/tool.json",
+    "tools/progress-tracker/tool.json"
+  ]
+}

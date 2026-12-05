@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "id": "research",
+  "version": 1,
+  "name": "Research brief",
+  "description": "Insert an editable research brief template.",
+  "action": {
+    "type": "template",
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "Question"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Evidence"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Sources"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Open questions"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      }
+    ]
+  }
+}

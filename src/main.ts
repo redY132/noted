@@ -78,6 +78,11 @@ import './writing-width.css';
 import './paragraph-typography.css';
 import './table-insert.css';
 import './authoring-dialog.css';
+import { initializeMarketplace } from './tool-marketplace';
+import { initializeThemeStudio } from './theme-studio';
+import { initializeVimControls } from './vim-controls';
+import { insertLocalImage as insertSketchImage } from './note-components';
+import './customization.css';
 import { initializeToolbox } from './toolbox-ui';
 import './toolbox.css';
 import {createNoteWithFocus} from './note-creation-focus';
@@ -213,7 +218,17 @@ previousSaveUI = initializePreviousSave($('#previous-save-host'), {
   open: async id => { await openNote(id); return session?.note.id === id; }, focusEditor: () => editor?.view.focus(),
 });
 initializeHelp($('#help-host'), { menu: $('#view-popover'), focusEditor: () => editor?.view.focus() });
-initializeToolbox({setPanel:(panel,open)=>shell.setPanel(panel,open),beforeChange:writingPosition.capture,afterChange:writingPosition.restore});
+const writingToolbox=initializeToolbox({setPanel:(panel,open)=>shell.setPanel(panel,open),beforeChange:writingPosition.capture,afterChange:writingPosition.restore});
+initializeThemeStudio($('#appearance-popover'));
+const vimControls=initializeVimControls($('#appearance-popover'),()=>editor);
+const marketButtons=[$('#appearance-popover'),$('#toolbox-dialog header')].map(host=>{const button=document.createElement('button');button.type='button';button.textContent='Tool marketplace';host.append(button);return button;});
+initializeMarketplace({getEditor:()=>editor,report:error,core:writingToolbox.tools(),runCore:writingToolbox.runIncluded,canRunCore:writingToolbox.canRun,update:writingToolbox.setAddons,openButtons:marketButtons,
+  async saveSketch(target,file){
+    const noteId=session?.note.id;if(!noteId || editor!==target || !target.isEditable)throw Error('Reopen the original note to insert the drawing.');
+    const asset=await api.importAsset(noteId,file);
+    if(editor!==target || target.isDestroyed || session?.note.id!==noteId || !target.isEditable)throw Error('The note changed while saving the drawing.');
+    insertSketchImage(target,asset.id,file.name);target.view.focus();
+  }});
 $('#customize-folder').onclick = () => library.open('folders', selectedFolder && selectedFolder !== 'all' ? selectedFolder : undefined);
 initializeSemanticControls({current:()=>session?.note.id??null,changed:()=>void connectionsUI.refresh(),error});
 let releaseAssets = () => {};
@@ -426,9 +441,10 @@ function showNote(note: Note) {
     extensions: createEditorExtensions(() => session?.note.presentation.schemaId ?? 'default', { resolveAsset, runtime:componentRuntime,noteId:note.id,copyAsset:api.copyAsset,error }), editable: !navigating,
     editorProps: { attributes: { 'aria-label': 'Note content', role: 'textbox', 'aria-multiline': 'true', spellcheck: 'true' } },
     onSelectionUpdate: ({ editor: current }) => { editingUI.sync(current); componentUI.sync(); },
-    onTransaction: ({ editor: current, transaction }) => { if(transaction.docChanged){readingLayoutVersion++;readingResize.changed();} editingUI.sync(current, transaction.docChanged); componentUI.sync(); schemaUI.sync(); },
+    onTransaction: ({ editor: current, transaction }) => { vimControls.refresh(current); if(transaction.docChanged){readingLayoutVersion++;readingResize.changed();} editingUI.sync(current, transaction.docChanged); componentUI.sync(); schemaUI.sync(); },
     onUpdate: () => { edit(() => {}); clearTimeout(countTimer); countTimer = setTimeout(wordCount, 500); },
   });
+  vimControls.attach(editor);
   wordCount(); updateSaveState(); editingUI.sync(); editingUI.reset(); componentUI.sync(); schemaUI.sync(); connectionsUI.changed(); void renderList();
 }
 function captureCurrentVisit() {

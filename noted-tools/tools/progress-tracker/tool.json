@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "id": "progress-tracker",
+  "version": 1,
+  "name": "Progress tracker",
+  "description": "Track ten steps with an interactive progress counter inside a note.",
+  "action": {
+    "type": "component",
+    "definition": {
+      "manifest": {
+        "formatVersion": 1,
+        "id": "market.progress",
+        "version": 1,
+        "name": "Progress tracker",
+        "fallback": "Progress tracker",
+        "properties": {
+          "label": {
+            "type": "string",
+            "default": "Progress"
+          }
+        },
+        "persistentState": {
+          "done": {
+            "type": "number",
+            "default": 0,
+            "min": 0,
+            "max": 10
+          }
+        },
+        "transientState": {},
+        "searchText": [
+          "label"
+        ]
+      },
+      "source": "({render({properties,state},ui){return ui.row([ui.text(properties.label+' '+state.done+'/10'),ui.button('Back','back'),ui.button('Advance','next')]);},reduce({state},event){return {state:{done:Math.min(10,Math.max(0,state.done+(event.id==='next'?1:-1)))}};}})"
+    }
+  }
+}

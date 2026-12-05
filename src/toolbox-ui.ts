@@ -52,6 +52,7 @@ export function initializeToolbox(o:Options){
  routes.splice(3,0,['#shell-show-note-folder','Show note in folder','Locate the open note: save its draft and reveal its folder path in Browse.','Notes']);
  for(const [selector,label,detail,group] of routes){const source=doc.querySelector<HTMLButtonElement>(selector);if(!source)continue;tools.push({id:selector.slice(1),label,detail,category:group,glyph:'≡',stateSource:selector==='#shell-show-note-folder'?source:undefined,available:()=>!source.disabled,run(){source.click();}});}
  let storage:Storage|undefined;try{storage=localStorage;}catch{}
+ const included=tools.slice();
  const ids=tools.map(t=>t.id);let firstRun=true;try{firstRun=!storage?.getItem(toolboxKey);}catch{}
  let state=readToolbox(storage,ids),opener:HTMLElement|null=null,customizing=false,restoreOnClose=true;
  for(const t of tools)if(t.source){const marker=doc.createComment(`tool:${t.id}`);t.source.before(marker);homes.set(t.source,{marker,html:t.source.innerHTML});}
@@ -107,5 +108,11 @@ export function initializeToolbox(o:Options){
  const changes=new MutationObserver(syncPins);changes.observe(pane,{attributes:true,attributeFilter:['hidden','inert']});const properties=doc.querySelector('#component-properties');if(properties)changes.observe(properties,{attributes:true,subtree:true,attributeFilter:['hidden','disabled']});for(const t of tools)if(t.stateSource)changes.observe(t.stateSource,{attributes:true,attributeFilter:['disabled','aria-pressed','aria-label']});
  for(const [selector,label,icon] of [['#copy-block-link','Copy block link',symbols.url],['#trash-current','Move note to Trash',svg('<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>')]]){const b=$<HTMLButtonElement>(selector),marker=doc.createComment(`note-action:${b.id}`);b.before(marker);fixedHomes.set(b,{marker,html:b.innerHTML});b.classList.add('hotbar-note-action');b.setAttribute('aria-label',label);b.title=label;b.innerHTML=icon;$('.hotbar-note-actions').append(b);}
  if(firstRun){o.setPanel('formatting',false);o.setPanel('components',false);persist();}layout();const stopFocus=initializeHotbarFocus($('.hotbar-pins'));
- return{show,tools:()=>tools.map(t=>({id:t.id,label:t.label,category:t.category})),destroy(){stopFocus();if(dialog.open)close(false);changes.disconnect();doc.removeEventListener('keydown',shortcut);if($('#toolbox-toggle').onclick===show)$('#toolbox-toggle').onclick=null;for(const {source,listener} of usageListeners)source.removeEventListener('click',listener);for(const [source,home] of [...homes,...fixedHomes]){source.classList.remove('hotbar-tool','hotbar-note-action');delete source.dataset.toolId;source.innerHTML=home.html;home.marker.replaceWith(source);}for(const [source,marker]of advancedHomes)marker.replaceWith(source);rack.remove();bar.remove();host.remove();}};
+ function setAddons(addons:{id:string;label:string;detail:string;run:()=>void;available:()=>boolean}[]){
+   tools.splice(included.length,tools.length-included.length,...addons.map(t=>({...t,category:'Advanced',glyph:'+'})));
+   ids.splice(0,ids.length,...tools.map(t=>t.id));
+   const stored=readToolbox(storage,ids);state.pins=stored.pins;persist();layout();if(dialog.open)render();
+ }
+ function runIncluded(id:string){const tool=included.find(t=>t.id===id);if(tool?.available())execute(tool);}
+ return{show,setAddons,runIncluded,canRun:(id:string)=>Boolean(included.find(t=>t.id===id)?.available()),tools:()=>tools.map(t=>({id:t.id,label:t.label,category:t.category})),destroy(){stopFocus();if(dialog.open)close(false);changes.disconnect();doc.removeEventListener('keydown',shortcut);if($('#toolbox-toggle').onclick===show)$('#toolbox-toggle').onclick=null;for(const {source,listener} of usageListeners)source.removeEventListener('click',listener);for(const [source,home] of [...homes,...fixedHomes]){source.classList.remove('hotbar-tool','hotbar-note-action');delete source.dataset.toolId;source.innerHTML=home.html;home.marker.replaceWith(source);}for(const [source,marker]of advancedHomes)marker.replaceWith(source);rack.remove();bar.remove();host.remove();}};
 }

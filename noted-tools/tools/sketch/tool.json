@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "id": "sketch",
+  "version": 1,
+  "name": "Freehand sketch",
+  "description": "Draw with a pen or mouse and insert the drawing as a local image.",
+  "action": {
+    "type": "sketch"
+  }
+}

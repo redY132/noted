@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "id": "statistics",
+  "version": 1,
+  "name": "Writing statistics",
+  "description": "Count words and characters and estimate reading time.",
+  "action": {
+    "type": "statistics"
+  }
+}

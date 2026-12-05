@@ -46,6 +46,7 @@
     "parse5": "8.0.1",
     "pdfjs-dist": "6.5.438",
     "quickjs-emscripten-core": "0.32.0",
+    "vim-prosemirror": "0.2.1",
     "yaml": "2.9.1"
   },
   "devDependencies": {

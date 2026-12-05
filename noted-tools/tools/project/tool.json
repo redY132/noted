@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "id": "project",
+  "version": 1,
+  "name": "Project plan",
+  "description": "Insert an editable project plan template.",
+  "action": {
+    "type": "template",
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "Outcome"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Milestones"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Next actions"
+      },
+      {
+        "kind": "task",
+        "text": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "id": "book",
+  "version": 1,
+  "name": "Book notes",
+  "description": "Insert an editable book notes template.",
+  "action": {
+    "type": "template",
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "Bibliography"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Key ideas"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Quotations"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "My response"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      }
+    ]
+  }
+}
