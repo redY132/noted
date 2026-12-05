@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { documentFromEditor, documentToEditor } from './document-model.ts';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { Editor, type JSONContent } from '@tiptap/core';
@@ -210,5 +211,22 @@ test('imported backgrounds render locally, survive editor roundtrip and reject a
     editor.commands.setContent('<p data-note-background="url(https://invalid.test/CANARY)">Inert</p>');
     assert.equal(editor.getJSON().content![0].attrs!.noteBackground, null);
     assert.equal(editor.view.dom.querySelector('[data-note-background]'), null);
+  } finally { editor.destroy(); }
+});
+
+test('lifting the middle item of an imported list keeps both fragments independently saveable', () => {
+  const editor = makeEditor([{ type: 'bulletList', attrs: { id: 'page-imported' }, content: [item('one'), item('two'), item('three')] }]);
+  try {
+    editor.commands.setTextSelection(at(editor, 'two'));
+    assert.ok(editor.commands.liftListItem('listItem'));
+    const saved = documentFromEditor(editor.getJSON(), 'test-note');
+    const reopened = documentToEditor(saved);
+    const lists = reopened.content!.filter(node => node.type === 'bulletList');
+    assert.equal(lists.length, 2);
+    assert.equal(lists[0].attrs?.id, 'page-imported');
+    assert.notEqual(lists[0].attrs?.id, lists[1].attrs?.id);
+    assert.equal(lists[0].content![0].content![0].content![0].text, 'one');
+    assert.equal(lists[1].content![0].content![0].content![0].text, 'three');
+    assert.deepEqual(documentFromEditor(reopened, 'test-note').readingOrder, saved.readingOrder);
   } finally { editor.destroy(); }
 });

@@ -1,5 +1,7 @@
 import { Extension, type Command, type Extensions } from '@tiptap/core';
 import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model';
+import { Plugin } from '@tiptap/pm/state';
+import { Mapping } from '@tiptap/pm/transform';
 import StarterKit from '@tiptap/starter-kit';
 import UniqueID from '@tiptap/extension-unique-id';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
@@ -35,6 +37,49 @@ export function normalizeTextColor(value: unknown): string | null {
   return channels.every(channel => channel <= 255)
     ? `#${channels.map(channel => channel.toString(16).padStart(2, '0')).join('')}` : null;
 }
+
+// List lifts can copy a wrapper whose original is outside UniqueID's changed range.
+const DistinctBlockIds = Extension.create({
+  name: 'distinctBlockIds',
+  priority: 10,
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      appendTransaction(transactions, oldState, state) {
+        if (!transactions.some(transaction => transaction.docChanged)) return null;
+        const first = new Map<string, number>();
+        const duplicates = new Map<string, number[]>();
+        state.doc.descendants((node, pos) => {
+          const id = node.attrs.id;
+          if (typeof id !== 'string') return;
+          const original = first.get(id);
+          if (original === undefined) first.set(id, pos);
+          else if (duplicates.has(id)) duplicates.get(id)!.push(pos);
+          else duplicates.set(id, [original, pos]);
+        });
+        if (!duplicates.size) return null;
+
+        // Prefer the surviving original even when a copy was inserted before it.
+        const mapping = new Mapping();
+        for (const transaction of transactions) mapping.appendMapping(transaction.mapping);
+        const keep = new Map<string, number>();
+        oldState.doc.descendants((node, pos) => {
+          const id = node.attrs.id;
+          if (!duplicates.has(id) || keep.has(id)) return;
+          const mapped = mapping.mapResult(pos, 1);
+          if (!mapped.deleted && state.doc.nodeAt(mapped.pos)?.attrs.id === id) keep.set(id, mapped.pos);
+        });
+        const repair = state.tr;
+        for (const [id, positions] of duplicates) {
+          const original = keep.get(id) ?? positions[0];
+          for (const pos of positions) {
+            if (pos !== original) repair.setNodeAttribute(pos, 'id', crypto.randomUUID());
+          }
+        }
+        return repair;
+      },
+    })];
+  },
+});
 
 const SafeColor = Color.extend({
   addGlobalAttributes() {
@@ -205,6 +250,7 @@ export function createEditorExtensions(getSchemaId: () => SchemaId = () => 'defa
     LocalImage.configure(componentOptions),
     InteractiveComponent.configure(componentOptions),
     AssetClipboard.configure(componentOptions),
+    DistinctBlockIds,
     UniqueID.configure({ types: ['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'horizontalRule', 'taskList', 'taskItem', 'table', 'tableRow', 'tableCell', 'tableHeader', 'notePanel', 'localImage', 'interactiveComponent'] }),
   ];
 }
