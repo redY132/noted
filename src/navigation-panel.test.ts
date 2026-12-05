@@ -85,6 +85,26 @@ test('hierarchy expands at the selected branch and has a keyboard path back to i
   } finally { h.close(); }
 });
 
+test('folder navigation preserves unchanged rows and lets a reader jump to any ancestor', () => {
+  const h = setup();
+  try {
+    h.ui.setFolders(folders,'all');
+    const row = (folder:string) => h.root.querySelector<HTMLButtonElement>('[data-folder="'+folder+'"]')!;
+    const parent = row(id(1)), search = h.root.querySelector('#search');
+    parent.click();
+    assert.equal(row(id(1)), parent);
+    const child = row(id(2));
+    h.ui.setFolders([...folders], id(1));
+    assert.equal(row(id(2)), child);
+    child.click();
+    row(id(3)).click();
+    h.root.querySelector<HTMLButtonElement>('[data-ancestor="'+id(1)+'"]')!.click();
+    assert.equal(h.selected.at(-1), id(1));
+    assert.equal(h.root.querySelector('#search'), search);
+    assert.equal(document.activeElement, row(id(1)));
+  } finally { h.close(); }
+});
+
 test('progressive directories start collapsed and Back reverses each level without retaining ancestors', () => {
   const h=setup();
   try {

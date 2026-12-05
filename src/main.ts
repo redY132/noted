@@ -182,7 +182,13 @@ initializeMigrationUI($('#workspace-migration-host'),{native:!browserPreview,api
 const shell = initializeShell({appearance,getEditor:()=>editor,newNote:()=>void newNote(),quickOpen:()=>{if(!navigating)quickOpenUI?.show($('#view-toggle'));},showNoteFolder:()=>void showNoteInFolder(),workspace:()=>$<HTMLDialogElement>('#workspace-dialog').showModal(),closeTransient:()=>connectionsUI.close(),navigationChanged:open=>{if(!open)noteLocationTicket++;navigationUI?.setOpen(open);}},initialLayout);
 const connectionsUI = initializeConnectionsUI({api,current:()=>session?.note ?? null,open:async id=>{await openNote(id);return session?.note.id===id;},folder:folderPath,error});
 navigationUI = initializeNavigation($('#navigation-panel'), {
-  select: collection => { noteLocationTicket++;selectedFolder = collection; $<HTMLInputElement>('#search').value = ''; renderFolders(); void renderList(); },
+  select: collection => {
+    noteLocationTicket++;
+    selectedFolder = collection;
+    clearTimeout(searchTimer);
+    $<HTMLInputElement>('#search').value = '';
+    void renderList();
+  },
   open: async id => { await openNote(id); return session?.note.id === id; },
   close: () => shell.setPanel('navigation', false),
   focusEditor: () => editor?.view.focus(), edges: ids => api.edges(ids),
@@ -564,7 +570,7 @@ $('#copy-block-link').onclick=()=>{const id=editor&&currentBlockId(editor),note=
 $('#new-note').onclick = () => { void newNote(); };
 $('#empty-new').onclick = () => { void newNote(); };
 $('#daily-note').onclick = () => { void dailyNote().catch(error); };
-$('#all-notes').onclick = () => { noteLocationTicket++;selectedFolder = 'all'; navigationUI?.choose('all'); renderFolders(); void renderList(); };
+$('#all-notes').onclick = () => { noteLocationTicket++;selectedFolder = 'all'; navigationUI?.choose('all'); void renderList(); };
 $('#note-list').onclick = event => { if ((event.target as HTMLElement).closest('#show-more')) { void renderList(false); return; } const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-note]'); if (button) void openNote(button.dataset.note!).then(() => { if (session?.note.id === button.dataset.note) navigationUI?.noteOpened(); }); };
 $('#search').oninput = () => { noteLocationTicket++;clearTimeout(searchTimer); searchGeneration++; searchTimer = setTimeout(() => { void renderList(); }, 180); };
 $('#note-title').oninput = () => { const title = $<HTMLTextAreaElement>('#note-title').value; edit(n => { n.title = title; }); if(session){noteHistory.update(session.note);historyUI?.sync();} const handle=$<HTMLButtonElement>('#header-connection-handle [data-connect-source]'); handle.dataset.sourceTitle=title || 'Untitled'; handle.setAttribute('aria-label','Connections for '+(title || 'Untitled')); $('#breadcrumb').textContent = `${folderPath(session!.note.folderId)}  /  ${title || 'Untitled'}`; };

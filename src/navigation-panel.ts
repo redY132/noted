@@ -12,14 +12,14 @@ export const navigationMarkup = `
   <button type="button" class="primary" id="new-note">New note <kbd>Ctrl N</kbd></button>
   <nav class="navigation" aria-label="Collections"><button type="button" class="nav-item selected" id="all-notes" aria-current="true">All notes <small id="total-count">0</small></button><button type="button" class="nav-item" id="daily-note">Today's note</button></nav>
   <div class="section-label">Folders<button type="button" id="add-folder" aria-label="Create folder" title="Create folder">+</button></div>
-  <nav id="folders" class="folders" aria-label="Folders"></nav>
+  <nav id="folders" class="folders" aria-label="Folders"><div id="directory-folders"></div><div id="directory-notes"></div></nav>
   <div class="library-actions"><button type="button" id="manage-folders">Manage folders</button><button type="button" id="open-trash">Trash</button><button type="button" id="open-review">Review notes</button><button type="button" id="open-study">Study notes</button><button type="button" id="open-agent">Agent access</button></div>
   <div class="sidebar-bottom"><span id="workspace-label">Local workspace</span><button type="button" id="workspace-info" aria-label="Workspace details" title="Workspace details">ⓘ</button></div>
  </div>
  <section id="notes-panel" class="collection-directory" aria-label="Notes">
-  <header class="list-heading"><div><button type="button" id="navigation-back">Back to folders</button><h1 id="collection-title">All notes</h1><span id="list-description">Recently written</span></div><span id="list-count">0</span></header>
+  <header class="list-heading"><div><nav class="folder-path" aria-label="Folder path"><span id="folder-ancestors"></span><button type="button" id="navigation-back">Back to folders</button></nav><h1 id="collection-title">All notes</h1><span id="list-description">Recently written</span></div><span id="list-count">0</span></header>
   <div class="collection-actions"><button type="button" id="customize-folder" hidden>Customize folder</button><button type="button" id="collection-new-note">New note</button></div>
-  <label class="collection-search" for="search">Find in this collection<input id="search" type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off"></label>
+  <label class="collection-search" for="search"><span id="collection-search-label">Find in this collection</span><input id="search" type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off"></label>
   <p id="collection-status" role="status" hidden></p><div id="note-list" class="note-list" aria-label="Notes in this collection"></div>
  </section>
  <section id="folder-graph" class="folder-graph" aria-label="Collection graph">
@@ -85,7 +85,14 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   let nodeMarkupKey='';
   let pointerPreview: string | null = null;
   let pointerDriven=true, lastPointer:{x:number;y:number}|null=null;
-  let restoringFolderFocus = false;
+  let pendingListSlide = 0;
+  let notesQuery = '';
+  const previousMarkup = new WeakMap<HTMLElement, string>();
+  function updateRows(container: HTMLElement, markup: string) {
+    if (previousMarkup.get(container) === markup) return;
+    container.innerHTML = markup;
+    previousMarkup.set(container, markup);
+  }
   type DirectoryPage = {folder: string; items: NoteSummary[]; total: number; nextCursor: number | null; loading: boolean; failed: boolean};
   let parentPage: DirectoryPage | null = null, currentCursor: number | null = null, currentLoaded = false;
   function listen(target: EventTarget, name: string, action: EventListener) { target.addEventListener(name,action); cleanup.push(()=>target.removeEventListener(name,action)); }
@@ -213,7 +220,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   function previewId(target:EventTarget|null){const el=target instanceof Element?target.closest<HTMLElement>('[data-note],[data-folder-graph-note]'):null;return el&&root.contains(el)?el.dataset.folderGraphNote??el.dataset.note??null:null;}
   function focusId(){return previewId(document.activeElement);}
   function highlight(value:string|null){const changed=highlighted!==value;highlighted=value;const id=value??active;if(id&&notes.some(n=>n.id===id)&&!shown.some(n=>n.id===id))updateGraph();else if(changed)paintHighlight();}
-  function folderRow(folder:Folder){return '<button type="button" class="folder-row '+(selected===folder.id?'selected':'')+'" data-folder="'+escape(folder.id)+'" aria-current="'+(selected===folder.id)+'">'+folderIconMarkup(folderAppearance.get(folder.id))+'<span>'+escape(folder.name)+'</span></button>';}
+  function folderRow(folder:Folder){return '<button type="button" class="folder-row" data-folder="'+escape(folder.id)+'">'+folderIconMarkup(folderAppearance.get(folder.id))+'<span>'+escape(folder.name)+'</span></button>';}
   async function loadParent(page: DirectoryPage) {
     if(!options.parentNotes || page.loading || page.nextCursor===null)return;
     page.loading=true;page.failed=false;renderFolders();
@@ -236,44 +243,70 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
       if(parentPage){const page=parentPage;queueMicrotask(()=>{if(parentPage===page&&!destroyed)void loadParent(page);});}
     }
     const files=parentPage;
-    $('#folders').innerHTML=(parent?'':'<button type="button" class="folder-row" data-folder="" aria-current="'+(selected===null)+'">'+folderIconMarkup()+'<span>Unfiled</span></button>')+
+    updateRows($('#directory-folders'), (parent?'':'<button type="button" class="folder-row" data-folder="">'+folderIconMarkup()+'<span>Unfiled</span></button>')+
       folders.filter(f=>(f.parentId??null)===parent||!parent&&f.parentId&&!folders.some(p=>p.id===f.parentId)).map(folderRow).join('')+
-      (files?'<p class="parent-files-label">Notes ('+files.items.length+' / '+files.total+')</p>'+files.items.map(n=>'<button type="button" class="folder-row parent-file" data-explorer-parent-note="'+escape(n.id)+'" title="'+escape(n.title||'Untitled')+'"><span aria-hidden="true">·</span><span>'+escape(n.title||'Untitled')+'</span></button>').join('')+(files.loading?'<p class="folder-hint" role="status">Loading notes…</p>':files.nextCursor!==null?'<button type="button" class="folder-row" data-parent-more>'+ (files.failed?'Retry loading notes':'Show more notes')+'</button>':''):'')+
-      (folders.length?'':'<p class="folder-hint">Create a folder to organize your notes.</p>');
-    children.innerHTML=selected&&selected!=='all'?folders.filter(f=>f.parentId===selected).map(folderRow).join(''):'';
+      (folders.length?'':'<p class="folder-hint">Create a folder to organize your notes.</p>'));
+    updateRows($('#directory-notes'), files?'<p class="parent-files-label">Notes ('+files.items.length+' / '+files.total+')</p>'+files.items.map(n=>'<button type="button" class="folder-row parent-file" data-explorer-parent-note="'+escape(n.id)+'" title="'+escape(n.title||'Untitled')+'"><span aria-hidden="true">·</span><span>'+escape(n.title||'Untitled')+'</span></button>').join('')+(files.loading?'<p class="folder-hint" role="status">Loading notes…</p>':files.nextCursor!==null?'<button type="button" class="folder-row" data-parent-more>'+ (files.failed?'Retry loading notes':'Show more notes')+'</button>':''):'');
+    updateRows(children, selected&&selected!=='all'?folders.filter(f=>f.parentId===selected).map(folderRow).join(''):'');
+    for (const row of root.querySelectorAll<HTMLElement>('[data-folder]')) {
+      const current = (row.dataset.folder || null) === selected;
+      row.classList.toggle('selected', current);
+      row.setAttribute('aria-current', String(current));
+    }
+    const ancestors = folderAncestors(folders, selected).slice(0, -2);
+    updateRows($('#folder-ancestors'), ancestors.map(id => '<button type="button" data-ancestor="'+escape(id)+'">'+
+      escape(folders.find(folder => folder.id === id)!.name)+'</button><span aria-hidden="true"> / </span>').join(''));
+    text('#collection-search-label', selected && selected !== 'all' ? 'Search this folder and subfolders' : 'Find in this collection');
     children.hidden=!children.childElementCount;
     parentButton.hidden=!parent||browsing;
     const parentName=parent?folders.find(f=>f.id===parent)?.name??'parent folder':null;
     parentButton.setAttribute('aria-label','Back to '+(parentName??'folders'));
-    text('#navigation-back',parentName?'Back to '+parentName:'Back to folders');
+    text('#navigation-back', parentName ?? 'Back to folders');
+    $('#navigation-back').setAttribute('aria-label', 'Back to '+(parentName ?? 'folders'));
     text('.navigation-heading span',parent?folders.find(f=>f.id===parent)?.name??'Folders':'Browse notes');
     $('#all-notes').setAttribute('aria-current',String(selected==='all'));$('#all-notes').classList.toggle('selected',selected==='all');
     $('#customize-folder').hidden=!selected||selected==='all';
     text('#collection-title',selected==='all'?'All notes':selected===null?'Unfiled':folders.find(f=>f.id===selected)?.name??'Folder');
     if(focused!==undefined||focusedNote||focusedMore){
-      restoringFolderFocus=true;
-      try{root.querySelector<HTMLElement>(focusedNote?'[data-explorer-parent-note="'+focusedNote+'"]':focusedMore?'[data-parent-more]':'[data-folder="'+focused+'"]')?.focus({preventScroll:true});}
-      finally{restoringFolderFocus=false;}
+      root.querySelector<HTMLElement>(focusedNote?'[data-explorer-parent-note="'+focusedNote+'"]':focusedMore?'[data-parent-more]':'[data-folder="'+focused+'"]')?.focus({preventScroll:true});
     }
     layout();
   }
+  function slideIn(element: HTMLElement, distance: number) {
+    animate(element, [{transform:'translateX('+distance+'px)', opacity:.45}, {transform:'translateX(0)', opacity:1}], 220);
+  }
   function choose(value:Collection) {
-    const backward=folderAncestors(folders,value).length<folderAncestors(folders,selected).length,wasBrowsing=browsing;
+    const wasBrowsing = browsing;
+    const from = folderAncestors(folders, selected), to = folderAncestors(folders, value);
+    const changed = value !== selected;
+    const distance = from.includes(value ?? '') || to.length < from.length ? -20 : 20;
+    const parentChanged = from.at(-2) !== to.at(-2);
+    const rows = $('#folders');
     stopMotion();
-    if(open&&browsing&&!motion?.matches&&typeof directory.animate==='function'){
-      const rect=directory.getBoundingClientRect(),r=root.getBoundingClientRect(),ghost=ghostOf(directory);
-      Object.assign(ghost.style,{position:'absolute',left:rect.left-r.left+'px',top:rect.top-r.top+'px',width:rect.width+'px',height:rect.height+'px',zIndex:'3'});
-      root.append(ghost);const exit=animate(ghost,[{transform:'translateX(0)',opacity:1},{transform:'translateX('+(backward?'110%':'-110%')+')',opacity:0}]);
+    pendingListSlide = open && changed ? distance : 0;
+    if (open && browsing && parentChanged && !motion?.matches && typeof rows.animate === 'function') {
+      const rect = rows.getBoundingClientRect(), bounds = root.getBoundingClientRect();
+      const ghost = ghostOf(rows);
+      Object.assign(ghost.style, {position:'absolute', left:rect.left-bounds.left+'px', top:rect.top-bounds.top+'px',
+        width:rect.width+'px', height:rect.height+'px', minHeight:'0', zIndex:'2', overflow:'hidden'});
+      root.append(ghost);
+      ghost.scrollTop = rows.scrollTop;
+      const exit = animate(ghost, [{transform:'translateX(0)', opacity:1}, {transform:'translateX('+(-distance)+'px)', opacity:0}], 180);
       void exit?.finished.catch(()=>{}).finally(()=>{ghost.remove();ghosts.delete(ghost);});
     }
     if(selected!==value){
-      if(currentLoaded&&!$<HTMLInputElement>('#search').value&&selected&&selected!=='all'&&folders.find(f=>f.id===value)?.parentId===selected)
+      if(currentLoaded&&!notesQuery&&!$<HTMLInputElement>('#search').value&&selected&&selected!=='all'&&folders.find(f=>f.id===value)?.parentId===selected)
         parentPage={folder:selected,items:[...notes],total,nextCursor:currentCursor,loading:false,failed:false};
       currentLoaded=false;notes=[];total=0;edges=[];shown=[];highlighted=null;pointerPreview=null;$('#note-list').replaceChildren();++epoch;clearTimeout(edgeTimer);edgeKey='';layoutKey='';stopGraph();
     }
     selected=value;browsing=true;renderFolders();showNotes();
-    animate(directory,[{transform:'translateX('+(backward?'-100%':'100%')+')',opacity:.1},{transform:'translateX(0)',opacity:1}]);
-    animate(popup,[{transform:'translateX('+(backward?'-60%':'60%')+')',opacity:0},{transform:'translateX(0)',opacity:1}]);
+    if (parentChanged) rows.scrollTop = 0;
+    if (changed) {
+      children.scrollTop = 0;
+      $('#note-list').scrollTop = 0;
+      if (open && parentChanged) slideIn(rows, distance);
+      if (open && !children.hidden) slideIn(children, distance);
+    }
     if(!wasBrowsing){const ticket=transitionEpoch;requestAnimationFrame(()=>{if(ticket===transitionEpoch)graphArrival();});}
   }
   function back(){
@@ -285,13 +318,20 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   $('#collection-new-note').onclick=()=>$('#new-note').click();$('#folder-graph-refresh').onclick=()=>updateGraph(true);
   listen(root,'click',event=>{
     if((event.target as Element).closest('[data-parent-more]')){if(parentPage)void loadParent(parentPage);return;}
+    const ancestor=(event.target as Element).closest<HTMLElement>('[data-ancestor]');
+    if (ancestor) {
+      choose(ancestor.dataset.ancestor!);
+      options.select(selected);
+      $('#folders').querySelector<HTMLElement>('[aria-current="true"]')?.focus({preventScroll:true});
+      return;
+    }
     const folder=(event.target as Element).closest<HTMLElement>('[data-folder]');
     if(folder){choose(folder.dataset.folder||null);options.select(selected);return;}
     const target=(event.target as Element).closest<HTMLElement>('[data-folder-graph-note],[data-explorer-parent-note]');
     const id=target?.dataset.folderGraphNote??target?.dataset.explorerParentNote;
     if(id){if((event as MouseEvent).detail&&suppressClick===id){suppressClick=null;return;}suppressClick=null;void options.open(id).then(success=>{if(success){options.close();options.focusEditor();}});}
   });
-  listen(root,'focusin',event=>{if(!restoringFolderFocus&&animations.size)stopMotion();pointerDriven=false;pointerPreview=null;highlight(previewId(event.target));});
+  listen(root,'focusin',event=>{pointerDriven=false;pointerPreview=null;highlight(previewId(event.target));});
   listen(root,'focusout',event=>highlight(pointerPreview??previewId((event as FocusEvent).relatedTarget)));
   listen(root,'pointermove',event=>{
     const e=event as PointerEvent,moved=!lastPointer||lastPointer.x!==e.clientX||lastPointer.y!==e.clientY;
@@ -361,10 +401,15 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(layout);observer?.observe(canvas);observer?.observe(directory);
   showNotes();
   return {
-    setOpen(value:boolean){open=value;if(!value){browsing=false;loading=false;highlighted=null;pointerPreview=null;graph.setAttribute('aria-busy','false');++epoch;clearTimeout(edgeTimer);edgeKey='';layoutKey='';stopGraph();stopMotion();}else{directory.scrollTop=0;renderFolders();}showNotes();},
+    setOpen(value:boolean){open=value;if(!value){pendingListSlide=0;browsing=false;loading=false;highlighted=null;pointerPreview=null;graph.setAttribute('aria-busy','false');++epoch;clearTimeout(edgeTimer);edgeKey='';layoutKey='';stopGraph();stopMotion();}else{directory.scrollTop=0;renderFolders();}showNotes();},
     setFolders(value:Folder[],collection:Collection){folders=value;selected=collection;renderFolders();},
     choose,showNotes,
-    setNotes(value:NoteSummary[],count:number,current:string|null,nextCursor:number|null=null){notes=value;total=count;currentCursor=nextCursor;currentLoaded=true;active=current;pointerPreview=null;const focused=focusId();highlighted=notes.some(n=>n.id===focused)?focused:null;popup.removeAttribute('aria-busy');$('#collection-status').hidden=true;layout();updateGraph(true);},
+    setNotes(value:NoteSummary[],count:number,current:string|null,nextCursor:number|null=null){
+      notesQuery=$<HTMLInputElement>('#search').value.trim();
+      popup.classList.toggle('show-search-paths', Boolean(notesQuery));
+      if (pendingListSlide && open && browsing) slideIn($('#note-list'), pendingListSlide);
+      pendingListSlide=0;
+      notes=value;total=count;currentCursor=nextCursor;currentLoaded=true;active=current;pointerPreview=null;const focused=focusId();highlighted=notes.some(n=>n.id===focused)?focused:null;popup.removeAttribute('aria-busy');$('#collection-status').hidden=true;layout();updateGraph(true);},
     loading(){popup.setAttribute('aria-busy','true');$('#collection-status').hidden=false;text('#collection-status','Loading notes in this collection.');},
     failed(){popup.removeAttribute('aria-busy');$('#collection-status').hidden=false;text('#collection-status','Notes could not load. Select the collection again to retry.');},
     noteOpened(){options.close();options.focusEditor();},

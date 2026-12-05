@@ -649,12 +649,34 @@ impl Store {
         } else {
             "rowid IN (SELECT rowid FROM picker_search WHERE picker_search MATCH ?1 UNION SELECT rowid FROM note_search WHERE note_search MATCH ?1)"
         };
-        let condition=format!("{search} AND (?2 IS NULL OR COALESCE(json_extract(summary,'$.folderId'),'')=?2) AND (?3 IS NULL OR id<>?3)");
+        let mut scope = folder_id.map(str::to_owned);
+        let folder_filter = if let Some(root) = folder_id.filter(|id| !id.is_empty() && !q.is_empty()) {
+            let folders = self.list_folders()?;
+            let mut children = HashMap::<&str, Vec<&str>>::new();
+            for folder in &folders {
+                if let Some(parent) = folder.parent_id.as_deref() {
+                    children.entry(parent).or_default().push(&folder.id);
+                }
+            }
+            let mut branch = vec![root];
+            let mut index = 0;
+            while index < branch.len() {
+                if let Some(ids) = children.get(branch[index]) {
+                    branch.extend_from_slice(ids);
+                }
+                index += 1;
+            }
+            scope = Some(serde_json::to_string(&branch).map_err(err)?);
+            "json_extract(summary,'$.folderId') IN (SELECT value FROM json_each(?2))"
+        } else {
+            "(?2 IS NULL OR COALESCE(json_extract(summary,'$.folderId'),'')=?2)"
+        };
+        let condition = format!("{search} AND {folder_filter} AND (?3 IS NULL OR id<>?3)");
         let total: usize = self
             .db
             .query_row(
                 &format!("SELECT count(*) FROM notes WHERE {condition}"),
-                params![terms, folder_id, exclude],
+                params![terms, scope, exclude],
                 |r| r.get::<_, i64>(0).map(|n| n as usize),
             )
             .map_err(err)?;
@@ -663,7 +685,7 @@ impl Store {
             .query_map(
                 params![
                     terms,
-                    folder_id,
+                    scope,
                     exclude,
                     q,
                     limit as i64,
@@ -1464,6 +1486,31 @@ mod tests {
             24
         );
     }
+    #[test]
+    fn folder_search_includes_only_its_branch_before_pagination() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut store = Store::open(temp.path()).unwrap();
+        let root = store.create_folder("Root".into(), None).unwrap();
+        let child = store.create_folder("Child".into(), Some(root.id.clone())).unwrap();
+        let leaf = store.create_folder("Leaf".into(), Some(child.id.clone())).unwrap();
+        let sibling = store.create_folder("Other".into(), None).unwrap();
+        for folder in [&root, &child, &leaf, &sibling] {
+            store.create_note("Needle".into(), Some(folder.id.clone())).unwrap();
+        }
+        store.create_note("Needle".into(), None).unwrap();
+        let page = |q, folder, cursor| store.list_notes_page(q, folder, cursor, 2).unwrap();
+        let first = page("needle", Some(&root.id), 0);
+        assert_eq!((first.total, first.next_cursor), (3, Some(2)));
+        let second = page("needle", Some(&root.id), 2);
+        assert_eq!((second.total, second.next_cursor), (3, None));
+        let found: HashSet<_> = first.items.into_iter().chain(second.items)
+            .map(|note| note.folder_id.unwrap()).collect();
+        assert_eq!(found, HashSet::from([root.id.clone(), child.id.clone(), leaf.id]));
+        assert_eq!(page(" ", Some(&root.id), 0).total, 1);
+        assert_eq!(page("needle", Some(""), 0).total, 1);
+        assert_eq!(page("needle", None, 0).total, 5);
+    }
+
     #[test]
     fn cached_startup_reconciles_external_changes_and_preserves_relations() {
         let temp = tempfile::tempdir().unwrap();

@@ -80,6 +80,10 @@ html[data-panel-navigation=true] #app { grid-template-columns: var(--navigation-
 .collection-directory .note-card:hover { background: var(--ui-hover); }
 .collection-directory .note-card-title { display: block; font-size: .8125rem; line-height: 1.4; white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip; }
 .collection-directory .note-card-location { display: none; }
+.collection-directory.show-search-paths .note-card-location { display: block; color: var(--ui-muted); font-size: .75rem; overflow-wrap: anywhere; }
+.folder-path { display: flex; flex-wrap: wrap; align-items: center; color: var(--ui-muted); }
+#folder-ancestors { display: contents; }
+.folder-path button { max-width: 100%; overflow-wrap: anywhere; padding: 4px; text-align: start; text-decoration: underline; text-underline-offset: 4px; }
 .collection-directory .note-card-bottom { margin-top: 5px; color: var(--ui-muted); font-size: .6875rem; gap: 6px; }
 .collection-directory .connection-handle { position: absolute; right: 0; top: 8px; width: 44px; height: 44px; background: transparent; border: 0; color: var(--ui-text); }
 .collection-directory .show-more { min-height: 44px; width: 100%; font-size: .8125rem; margin-top: 5px; }

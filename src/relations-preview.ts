@@ -53,9 +53,31 @@ export function previewRelationOperation(state:PreviewRelations,command:string,a
   }
   const folderPath=(id:string|null):string => {const seen=new Set<string>();let result='';while(id&&!seen.has(id)){seen.add(id);const f=folders.find(f=>f.id===id);if(!f)break;result=f.name+' '+result;id=f.parentId;}return result;};
   const query=String(args.query??'').toLocaleLowerCase().trim();
-  const matches=notes.filter(n=>!query||query.split(/\s+/).every(t=>(n.title+' '+n.tags.join(' ')+' '+folderPath(n.folderId)).toLocaleLowerCase().includes(t))).sort((a,b)=>Number(b.title.toLocaleLowerCase().includes(query))-Number(a.title.toLocaleLowerCase().includes(query))||b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
-  if(command==='list_notes_page')return page(matches.filter(n=>args.folderId===undefined||(args.folderId===''?n.folderId===null:n.folderId===args.folderId)).map(summary),args);
-  if(command==='picker_notes')return page(matches.filter(n=>n.id!==source).map(n=>({note:summary(n),connected:pair(source,n.id).value.connected})),args);
+  const words = query.split(/\s+/);
+  const matchingNotes = (candidates: Note[]) => candidates.filter(note => {
+    if (!query) return true;
+    const body = command === 'list_notes_page' ? authored(note.content) : '';
+    const text = [note.title, ...note.tags, folderPath(note.folderId), body].join(' ').toLocaleLowerCase();
+    return words.every(word => text.includes(word));
+  }).sort((a,b)=>Number(b.title.toLocaleLowerCase().includes(query))-Number(a.title.toLocaleLowerCase().includes(query))||b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
+  if (command === 'list_notes_page') {
+    const folder = args.folderId;
+    if (typeof folder !== 'string') return page(matchingNotes(notes).map(summary), args);
+    const scope = new Set<string | null>([folder || null]);
+    if (query && folder) {
+      const children = new Map<string, string[]>();
+      for (const { id, parentId } of folders) {
+        if (!parentId) continue;
+        if (!children.has(parentId)) children.set(parentId, []);
+        children.get(parentId)!.push(id);
+      }
+      for (const id of scope) {
+        if (id) for (const child of children.get(id) ?? []) scope.add(child);
+      }
+    }
+    return page(matchingNotes(notes.filter(note => scope.has(note.folderId))).map(summary), args);
+  }
+  if(command==='picker_notes')return page(matchingNotes(notes.filter(n=>n.id!==source)).map(n=>({note:summary(n),connected:pair(source,n.id).value.connected})),args);
   if(command==='connection_search'){
     if(!uuid.test(source)||!notes.some(n=>n.id===source))throw Error('Connection source is unavailable.');
     if(args.scope!=='connected'&&args.scope!=='workspace')throw Error('Choose a valid search scope.');
