@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "id": "decision",
+  "version": 1,
+  "name": "Decision record",
+  "description": "Insert an editable decision record template.",
+  "action": {
+    "type": "template",
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "Context"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Options"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Decision"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Consequences"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "id": "sort",
+  "version": 1,
+  "name": "Sort lines",
+  "description": "Alphabetize selected lines inside a block.",
+  "action": {
+    "type": "transform",
+    "operation": "sort"
+  }
+}

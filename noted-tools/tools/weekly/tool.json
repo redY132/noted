@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "id": "weekly",
+  "version": 1,
+  "name": "Weekly review",
+  "description": "Insert an editable weekly review template.",
+  "action": {
+    "type": "template",
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "Highlights"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Unfinished work"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Next week"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "id": "insert-date",
+  "version": 1,
+  "name": "Insert date",
+  "description": "Insert the current date at the cursor.",
+  "action": {
+    "type": "date",
+    "format": "date"
+  }
+}

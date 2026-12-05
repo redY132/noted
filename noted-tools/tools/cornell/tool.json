@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "id": "cornell",
+  "version": 1,
+  "name": "Cornell notes",
+  "description": "Insert an editable cornell notes template.",
+  "action": {
+    "type": "template",
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "Cues"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Notes"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Summary"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      }
+    ]
+  }
+}

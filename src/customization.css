@@ -1,0 +1,28 @@
+.customization-dialog { width:min(44rem,94vw);max-height:85vh;overflow:auto;background:var(--ui-surface);color:var(--ui-text); }
+.customization-dialog header,.customization-dialog footer {display:flex;gap:.7rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.customization-dialog header h2 {margin:.3rem 0;font-size:1.45rem}
+.customization-dialog button {padding:.45rem .7rem;border:1px solid var(--ui-border);border-radius:.3rem}
+.theme-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.8rem;margin:1rem 0}
+.theme-fields label {display:grid;gap:.3rem;font-size:.85rem}
+.theme-fields input,.theme-fields select {max-width:100%;min-height:2rem}
+[data-custom-interfacefont] body,[data-custom-interfacefont] :is(button,input,select,textarea,dialog) {font-family:var(--studio-interface-font),sans-serif}
+[data-custom-writingfont] .document .tiptap {font-family:var(--studio-writing-font),serif}
+[data-custom-fontsize] .document .tiptap {font-size:var(--studio-type-size)}
+[data-custom-ink] .document :is(.tiptap,.note-title) {color:var(--studio-ink)}
+[data-custom-paper] :is(#note-pane,.document-scroll,.workspace) {background-color:var(--studio-paper)}
+[data-custom-canvas] :is(#app,.sidebar,.note-list-panel) {background-color:var(--studio-canvas)}
+[data-custom-borderwidth] :is(.writing-hotbar button,.customization-dialog button,.editor-topbar,.note-list-panel) {border-style:solid;border-color:var(--studio-border,var(--ui-border));border-width:var(--studio-border-width)}
+[data-custom-cornerradius] #app button,[data-custom-cornerradius] dialog button {border-radius:var(--studio-radius)}
+[data-studio-banner="true"] #note-pane .document::before {content:"";display:block;height:var(--studio-banner-height);margin-bottom:1rem;background:var(--studio-banner-image,none) center/cover no-repeat,var(--studio-banner,transparent)}
+[data-studio-texture="dots"] .document-scroll {background-image:radial-gradient(var(--ui-border) 1px,transparent 1px);background-size:16px 16px}
+[data-studio-texture="ruled"] .document-scroll {background-image:repeating-linear-gradient(transparent 0 27px,var(--ui-border) 27px 28px)}
+#writing-hotbar .hotbar-pins {justify-content:var(--studio-toolbar,flex-start);flex:1}
+[data-studio-buttons="compact"] #writing-hotbar .hotbar-tool {padding:2px 4px;min-width:24px}
+[data-custom-graphbackground] #connections-panel svg.connection-graph,[data-custom-graphbackground] #connections-panel .connection-graph-stage,[data-custom-graphbackground] #connections-panel svg:has(.connection-node) {background-color:var(--studio-graph)}
+[data-custom-graphnode] #connections-panel .connection-node circle {fill:var(--studio-node)}
+[data-custom-graphedge] #connections-panel .connection-edge {stroke:var(--studio-edge)}
+[data-custom-graphlinewidth] #connections-panel .connection-edge {stroke-width:var(--studio-edge-width)}
+[data-studio-labels="false"] #connections-panel .connection-node-label {display:none}
+.market-list {display:grid;gap:.4rem;margin:.8rem 0}.market-row {display:flex;gap:.75rem;align-items:center;justify-content:space-between;border-bottom:1px solid var(--ui-border);padding:.5rem 0}
+.market-row small {display:block;color:var(--ui-muted)}.market-actions{display:flex;gap:.35rem;align-items:center}.customization-dialog input[type=search]{width:100%;margin:.8rem 0;padding:.5rem}
+.sketch-pad {display:block;border:1px solid var(--ui-border);width:100%;height:auto;touch-action:none;background:white}

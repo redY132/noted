@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "id": "meeting",
+  "version": 1,
+  "name": "Meeting notes",
+  "description": "Insert an editable meeting notes template.",
+  "action": {
+    "type": "template",
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "Agenda"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Decisions"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Action items"
+      },
+      {
+        "kind": "task",
+        "text": ""
+      }
+    ]
+  }
+}

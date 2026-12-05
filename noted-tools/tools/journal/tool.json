@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "id": "journal",
+  "version": 1,
+  "name": "Daily reflection",
+  "description": "Insert an editable daily reflection template.",
+  "action": {
+    "type": "template",
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "What happened?"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "What did I learn?"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "Tomorrow"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "id": "retrospective",
+  "version": 1,
+  "name": "Retrospective",
+  "description": "Insert an editable retrospective template.",
+  "action": {
+    "type": "template",
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "What went well?"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "What was difficult?"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      },
+      {
+        "kind": "heading",
+        "text": "One change to try"
+      },
+      {
+        "kind": "paragraph",
+        "text": ""
+      }
+    ]
+  }
+}
