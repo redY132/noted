@@ -33,6 +33,40 @@ function at(editor: Editor, text: string): number {
   assert.notEqual(found, -1, `text exists: ${text}`);
   return found;
 }
+
+test('math and static HTML preview retain editable source through save and reopen', () => {
+  const html = '<div><b>Lab</b><br><sub>2</sub></div>';
+  const source = 'Inline $x^2$, $$a+b$$, $z$ and <sup>2</sup>.';
+  const editor = makeEditor([p(source), { type: 'codeBlock', attrs: { id: 'html', language: 'noted-html' },
+    content: [{ type: 'text', text: html }] }]);
+  try {
+    const dom = editor.view.dom;
+    assert.equal(dom.querySelectorAll('.noted-markup-preview .katex').length, 3);
+    assert.equal(dom.querySelector('.noted-markup-preview .katex-display') !== null, true);
+    assert.equal(dom.querySelector('.noted-markup-preview b')?.textContent, 'Lab');
+    assert.equal(dom.querySelector('.noted-markup-preview sup')?.textContent, '2');
+    assert.equal(json(editor).content?.[0].content?.[0].text, source);
+    const reopened = makeEditor(editor.getJSON().content!);
+    try {
+      assert.equal(reopened.view.dom.querySelectorAll('.katex').length, 3);
+      const target = reopened.view.dom.querySelector('.noted-markup-preview b')!;
+      target.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      assert.equal(reopened.state.selection.$head.parent.textContent, html);
+      assert.ok(reopened.view.dom.querySelector('pre.noted-markup-editing'));
+    } finally { reopened.destroy(); }
+  } finally { editor.destroy(); }
+});
+
+test('code samples, prices and unsupported HTML remain source text', () => {
+  const source = 'Prices $5 and $10, <img src="https://example.invalid/x"> and <span onclick="x()">sample</span>.';
+  const editor = makeEditor([p(source), { type: 'paragraph', content: [{ type: 'text', text: '$code$', marks: [{ type: 'code' }] }] },
+    { type: 'codeBlock', attrs: { language: 'html' }, content: [{ type: 'text', text: '<b>example</b>' }] }]);
+  try {
+    assert.equal(editor.view.dom.querySelector('.noted-markup-preview, img, [onclick]'), null);
+    assert.ok(editor.view.dom.textContent?.includes(source));
+  } finally { editor.destroy(); }
+});
+
 function key(editor: Editor, value: string, shiftKey = false) {
   const event = new dom.window.KeyboardEvent('keydown', { key: value, code: value, bubbles: true, cancelable: true, shiftKey });
   editor.view.dom.dispatchEvent(event);

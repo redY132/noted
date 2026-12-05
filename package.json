@@ -38,6 +38,9 @@
     "@tiptap/pm": "3.32.0",
     "@tiptap/starter-kit": "3.32.0",
     "d3-force": "^3.0.0",
+    "katex": "0.19.1",
+    "mathlive": "0.111.4",
+    "parse5": "8.0.1",
     "quickjs-emscripten-core": "0.32.0"
   },
   "devDependencies": {

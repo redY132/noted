@@ -55,7 +55,7 @@ class RichImportTests(unittest.TestCase):
         self.assertTrue(any(x['name']=='Priority' and x['values'][0]['text']=='42' for x in p['properties']))
         self.assertIsNone(b['references'][U(6)['uuid']]['blockId']);self.assertGreater(b['counts']['archivedProperties'],0);self.assertFalse(any(x['name']=='block/tags' for x in p['properties']));self.assertEqual(p['children'][1]['properties'][0]['values'][0]['text'],'Done')
     def test_unsupported_rich_visuals_assets_recycle_and_dynamic_blocks_fail_without_payload_diagnostics(self):
-        for attribute,value,code in [('logseq.property.asset/type',K('png'),'GRAPH_ASSET_ADAPTER_REQUIRED'),('logseq.property/deleted-at',1234,'GRAPH_RECYCLE_ADAPTER_REQUIRED'),('logseq.property.node/display-type',K('math'),'GRAPH_VISUAL_ADAPTER_REQUIRED')]:
+        for attribute,value,code in [('logseq.property.asset/type',K('png'),'GRAPH_ASSET_ADAPTER_REQUIRED'),('logseq.property/deleted-at',1234,'GRAPH_RECYCLE_ADAPTER_REQUIRED'),('logseq.property.node/display-type',K('unknown-display'),'GRAPH_VISUAL_ADAPTER_REQUIRED')]:
             datoms,schema=graph();d=[2,K(attribute),value,536870913];datoms[token(d)]=d
             with self.assertRaises(Rejected) as error:convert(datoms,schema)
             self.assertEqual(error.exception.code,code);self.assertNotIn('Synthetic',str(error.exception))

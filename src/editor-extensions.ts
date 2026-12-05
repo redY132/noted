@@ -15,6 +15,7 @@ import { DocumentOrder } from './document-editor.ts';
 import { SchemaPresentation } from './document-schema.ts';
 import { InteractiveComponent } from './interactive-components.ts';
 import { AssetClipboard } from './asset-clipboard.ts';
+import { MathSource, MarkupPreview } from './markup-preview.ts';
 import { NoteBackground } from './note-background.ts';
 
 export const MAX_INDENT = 8;
@@ -198,6 +199,8 @@ export function createEditorExtensions(getSchemaId: () => SchemaId = () => 'defa
     DocumentOrder,
     SchemaPresentation,
     NoteBackground,
+    MathSource,
+    MarkupPreview,
     NotePanel,
     LocalImage.configure(componentOptions),
     InteractiveComponent.configure(componentOptions),

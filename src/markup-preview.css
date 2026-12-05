@@ -1,0 +1,12 @@
+.tiptap .noted-markup-source,
+.tiptap.ProseMirror-focused[contenteditable="true"] .noted-markup-editing .noted-markup-preview { display: none; }
+.tiptap.ProseMirror-focused[contenteditable="true"] .noted-markup-editing .noted-markup-source { display: inline; }
+.noted-markup-preview { cursor: text; }
+.noted-equation { width: min(32rem, 94vw); }
+.noted-equation form { display: grid; gap: 1rem; }
+.noted-equation form > label { margin: 0; }
+.noted-equation math-field { display: block; padding: .6rem; font-size: 1.4rem; }
+.noted-equation textarea { width: 100%; padding: .5rem; font-family: monospace; }
+.noted-equation footer { display: flex; gap: .75rem; justify-content: flex-end; }
+.noted-equation [role=status]:empty { display: none; }
+.noted-markup-preview .katex-display { overflow-x: auto; overflow-y: hidden; }

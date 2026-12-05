@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { openEquation } from './markup-preview.ts';
 import { closeHistory } from '@tiptap/pm/history';
 import type { SchemaId } from './model.ts';
 import { indentationHint, normalizeTextColor } from './editor-extensions.ts';
@@ -24,7 +25,7 @@ export const editingMarkup = `
   </div>
   <label class="format-select"><span class="sr-only">Text alignment</span><select id="text-align" aria-label="Text alignment"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option><option value="mixed" disabled>Mixed alignment</option></select></label>
   <div class="format-buttons" role="group" aria-label="Blocks">
-   ${button('blockquote','Block quote','❝')}${button('codeBlock','Code block','{ }')}${button('rule','Horizontal rule','―')}
+   ${button('blockquote','Block quote','❝')}${button('codeBlock','Code block','{ }')}${button('math','Insert or edit equation','Equation','Ctrl+Shift+M')}${button('rule','Horizontal rule','―')}
   </div>
  </div>
  <div class="format-row">
@@ -158,6 +159,7 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
     case 'indent': chain.indent().run(); break;
     case 'outdent': chain.outdent().run(); break;
     case 'blockquote': chain.toggleBlockquote().run(); break;
+    case 'math': openEquation(editor.view); break;
     case 'codeBlock': chain.toggleCodeBlock().run(); break;
     case 'rule': chain.setHorizontalRule().run(); break;
     case 'clear': chain.unsetAllMarks().run(); break;

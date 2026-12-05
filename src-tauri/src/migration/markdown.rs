@@ -349,13 +349,9 @@ pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> 
                         n
                     }
                     Tag::HtmlBlock => {
-                        result.issues.push(Issue::warning(
-                            path,
-                            line,
-                            "html",
-                            "Raw HTML is retained as inert code text; it is never executed.",
-                        ));
-                        node("codeBlock", next_id)
+                        let mut n = node("codeBlock", next_id);
+                        n["attrs"]["language"] = json!("noted-html");
+                        n
                     }
                     Tag::List(start) => {
                         let mut n = node(
@@ -503,33 +499,16 @@ pub fn parse(path: &str, source: &str, profile: &str) -> Result<Parsed, String> 
                 }
             }
             Event::Html(s) | Event::InlineHtml(s) => {
-                result.issues.push(Issue::warning(
-                    path,
-                    line,
-                    "html",
-                    "HTML remains literal text/code and is not executed.",
-                ));
-                push(stack.last_mut().unwrap(), text(&s, &[]));
+                if s.to_ascii_lowercase().contains("<script") {
+                    result.issues.push(Issue::warning(path, line, "html", "Scripts are retained as source text."));
+                }
+                let active = marks.iter().filter_map(|(_, m)| m.clone()).collect::<Vec<_>>();
+                push(stack.last_mut().unwrap(), text(&s, &active));
             }
-            Event::InlineMath(s) => {
-                result.issues.push(Issue::warning(
-                    path,
-                    line,
-                    "math",
-                    "Math is preserved as source notation without a renderer.",
-                ));
-                push(stack.last_mut().unwrap(), text(&format!("${s}$"), &[]));
-            }
-            Event::DisplayMath(s) => {
-                result.issues.push(Issue::warning(
-                    path,
-                    line,
-                    "math",
-                    "Display math is retained as inert source code.",
-                ));
-                let mut n = node("codeBlock", next_id);
-                n["content"] = json!([text(&format!("$${s}$$"), &[])]);
-                push(stack.last_mut().unwrap(), n);
+            Event::InlineMath(_) | Event::DisplayMath(_) => {
+                let mut active = marks.iter().filter_map(|(_, m)| m.clone()).collect::<Vec<_>>();
+                active.push(json!({"type":"mathSource"}));
+                push(stack.last_mut().unwrap(), text(&body[range], &active));
             }
             Event::FootnoteReference(s) => {
                 push(stack.last_mut().unwrap(), text(&format!("[^{s}]"), &[]))

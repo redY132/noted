@@ -177,16 +177,17 @@ def convert(datoms,schema,asset_root=None,asset_audit=None):
             counts['recycledNodes']+=1
             if e not in page_candidates:counts['recycledBlocks']+=1
         display=keyword(one(e,'logseq.property.node/display-type'))
-        if display not in (None,'code','quote'):counts['unsupportedVisuals']+=1
+        if display not in (None,'code','quote') and not (display=='math' and e not in page_candidates):
+            counts['unsupportedVisuals']+=1
         background=one(e,'logseq.property/background-color')
         if background is not None:
             if background_color(entities,background) is None or e in page_candidates:counts['unsupportedVisuals']+=1
             else:counts['backgroundStyles']+=1
         title=one(e,'block/title',one(e,'block/raw-title',''))
         if not isinstance(title,str):counts['unsupportedVisuals']+=1
-        elif display!='code':
+        elif display not in ('code','math'):
             visible=visible_markup(title)
-            if '{{' in visible or '<script' in visible.lower() or '$$' in visible:counts['dynamicNodes']+=1
+            if '{{' in visible or '<script' in visible.lower():counts['dynamicNodes']+=1
     # This is diagnostics, not permission to discard a construct.
     for key,code in [('assetChecksumMismatches','GRAPH_ASSET_CHECKSUM_MISMATCH'),('unsupportedAssetChecksums','GRAPH_ASSET_CHECKSUM_FORMAT_REQUIRED'),('missingAssetFiles','GRAPH_ASSET_FILES_REQUIRED'),('unsupportedAssetFormats','GRAPH_ATTACHMENT_ADAPTER_REQUIRED'),('externalAssets','GRAPH_EXTERNAL_ASSET_REVIEW_REQUIRED'),('recycledBlocks','GRAPH_RECYCLE_ADAPTER_REQUIRED'),('unsupportedVisuals','GRAPH_VISUAL_ADAPTER_REQUIRED'),('dynamicNodes','GRAPH_DYNAMIC_ADAPTER_REQUIRED')]:
         if counts.get(key,0):

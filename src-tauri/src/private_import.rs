@@ -264,7 +264,7 @@ fn resolve_inline(v: &mut Value, refs: &BTreeMap<String, Reference>, code: bool)
                 || code
                 || child["marks"]
                     .as_array()
-                    .is_some_and(|a| a.iter().any(|m| m["type"] == "code" || m["type"] == "link"))
+                    .is_some_and(|a| a.iter().any(|m| m["type"] == "code" || m["type"] == "link" || m["type"] == "mathSource"))
             {
                 resolve_inline(&mut child, refs, code)?;
                 next.push(child);
@@ -406,8 +406,8 @@ fn block(
         ]
     } else {
         match b.display.as_str() {
-            "code" => vec![
-                json!({"type":"codeBlock","attrs":{"id":b.id,"language":b.language},"content":if b.markdown.is_empty(){vec![]}else{vec![text(&b.markdown)]}}),
+            "code" | "math" => vec![
+                json!({"type":"codeBlock","attrs":{"id":b.id,"language":if b.display == "math" { "math" } else { &b.language }},"content":if b.markdown.is_empty(){vec![]}else{vec![text(&b.markdown)]}}),
             ],
             "markdown" | "quote" => {
                 let parsed = crate::migration::markdown::parse(&b.id, &b.markdown, "markdown")

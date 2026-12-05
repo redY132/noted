@@ -1114,6 +1114,7 @@ pub(crate) fn validate_node(node: &Value, depth: usize, ids: &mut HashSet<String
                 "highlight",
                 "subscript",
                 "superscript",
+                "mathSource",
                 "textStyle",
             ]
             .contains(&kind)
