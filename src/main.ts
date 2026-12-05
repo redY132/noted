@@ -546,7 +546,7 @@ function interceptEditorLink(event: MouseEvent) {
   const anchor = (event.target instanceof Element ? event.target : null)?.closest('a');
   if (!anchor || !$('#editor').contains(anchor)) return;
   event.preventDefault();
-  // Clicking an image selects it for editing; Ctrl/Cmd-click follows its link.
+  // The image node handles enlargement. Ctrl/Cmd-click follows its link.
   if (anchor.closest('.local-image') && !event.ctrlKey && !event.metaKey) return;
   event.stopPropagation();
   if (event.type !== 'click' || event.button !== 0 || event.shiftKey || navigating) return;

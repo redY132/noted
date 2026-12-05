@@ -369,3 +369,39 @@ test('new independent panels preserve words and inherit nearby free placement wi
     editor.commands.undo(); assert.deepEqual(editor.getJSON(), before);
   } finally { editor.destroy(); }
 });
+
+test('enlarging a nested image is view-only and its dialog follows the editor lifetime', async () => {
+  const proto = dom.window.HTMLDialogElement.prototype;
+  const showModal = proto.showModal;
+  const close = proto.close;
+  proto.showModal = function () { this.open = true; };
+  proto.close = function () { this.open = false; };
+  const panel = panelFixture('Panel', 'image-panel');
+  panel.content!.push({ type: 'localImage', attrs: { id: 'inside', assetId: crypto.randomUUID(), alt: 'Diagram' } });
+  const editor = make([panel], async () => 'blob:http://localhost/diagram');
+  try {
+    await Promise.resolve();
+    const before = editor.getJSON();
+    const link = editor.view.dom.querySelector<HTMLAnchorElement>('.image-link')!;
+    const preview = () => document.querySelector<HTMLDialogElement>('dialog.image-preview[open]');
+    link.querySelector('img')!.click();
+    assert.equal(preview()?.querySelector('img')?.getAttribute('src'), 'blob:http://localhost/diagram');
+    assert.equal(preview()?.querySelector('img')?.alt, 'Diagram');
+    preview()!.querySelector('button')!.click();
+    assert.equal(preview(), null);
+    link.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    assert.equal(preview(), null);
+    link.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    preview()!.dispatchEvent(new dom.window.Event('cancel', { cancelable: true }));
+    assert.equal(preview(), null);
+    link.click();
+    assert.ok(preview());
+    assert.deepEqual(editor.getJSON(), before);
+    assert.equal(editor.can().undo(), false);
+  } finally {
+    editor.destroy();
+    proto.showModal = showModal;
+    proto.close = close;
+  }
+  assert.equal(document.querySelector('.image-preview'), null);
+});

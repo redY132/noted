@@ -333,6 +333,33 @@ export const NotePanel = TiptapNode.create({
   },
 });
 
+function openImagePreview(source: string, alt: string, onDismiss: () => void) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'image-preview';
+  dialog.setAttribute('aria-label', 'Enlarged image');
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = 'Close';
+  close.autofocus = true;
+  const image = document.createElement('img');
+  image.alt = alt;
+  image.draggable = false;
+  dialog.append(image, close);
+  document.body.append(dialog);
+  const playback = attachImagePlayback(image);
+  playback.setSource(source);
+  const dismiss = () => {
+    if (dialog.open) dialog.close();
+    playback.destroy();
+    dialog.remove();
+    onDismiss();
+  };
+  dialog.addEventListener('click', dismiss);
+  dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+  dialog.showModal();
+  return dismiss;
+}
+
 export const LocalImage = TiptapNode.create<ComponentOptions>({
   name: 'localImage', group: 'block', atom: true, draggable: true,
   addOptions: () => ({}),
@@ -349,16 +376,37 @@ export const LocalImage = TiptapNode.create<ComponentOptions>({
       const status = document.createElement('span'); status.className = 'image-status'; status.textContent = 'Loading local image…';
       dom.append(link, status);
       const playback = attachImagePlayback(image);
-      image.addEventListener('error', () => { if (!disposed) { status.hidden = false; status.textContent = 'Local image could not be displayed'; } });
+      let source = '';
+      let dismissPreview: (() => void) | undefined;
+      link.setAttribute('role', 'button');
+      link.setAttribute('aria-haspopup', 'dialog');
+      const enlarge = (event: MouseEvent | KeyboardEvent) => {
+        if (!source || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        dismissPreview?.();
+        dismissPreview = openImagePreview(source, image.alt, () => { dismissPreview = undefined; });
+      };
+      link.addEventListener('click', event => { if (event.button === 0) enlarge(event); });
+      link.addEventListener('keydown', event => {
+        if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) enlarge(event);
+      });
+      image.addEventListener('error', () => { if (!disposed) { source = ''; link.tabIndex = -1; status.hidden = false; status.textContent = 'Local image could not be displayed'; } });
       const render = (next: DocumentNode, load: boolean) => {
         applyLayout(dom, next); image.alt = next.attrs.alt;
         const href = normalizeNoteLink(next.attrs.href);
-        if (href) { link.href = href; link.title = 'Ctrl+click to follow image link'; } else { link.removeAttribute('href'); link.removeAttribute('title'); }
+        if (href) link.href = href; else link.removeAttribute('href');
+        link.title = href ? 'Enlarge image (Ctrl+click to follow link)' : 'Enlarge image';
+        link.setAttribute('aria-label', image.alt ? 'Enlarge image: ' + image.alt : 'Enlarge image');
         if (!load || !visible) return;
+        dismissPreview?.();
+        dismissPreview = undefined;
+        source = '';
+        link.tabIndex = -1;
         const ticket = ++generation; image.removeAttribute('src'); status.hidden = false;
         const asset = this.options.resolveAsset?.(next.attrs.assetId);
         if (!asset) { status.textContent = 'Local image unavailable'; return; }
-        void asset.then(url => { if (disposed || ticket !== generation) return; playback.setSource(url); status.hidden = true; }, () => { if (!disposed && ticket === generation) status.textContent = 'Local image unavailable'; });
+        void asset.then(url => { if (disposed || ticket !== generation) return; source = url; link.tabIndex = 0; playback.setSource(url); status.hidden = true; }, () => { if (!disposed && ticket === generation) status.textContent = 'Local image unavailable'; });
       };
       render(node, true);
       const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
@@ -372,7 +420,7 @@ export const LocalImage = TiptapNode.create<ComponentOptions>({
       const cleanupMove = moveHandle(editor, dom, getPos, () => current, extent.update);
       return { dom, update(next) { if (next.type !== current.type) return false; const load = next.attrs.assetId !== current.attrs.assetId; current = next; render(next, load); extent.update(); motion.refresh(); return true; },
         destroy() {
-          disposed = true; observer?.disconnect(); cleanup(); cleanupMove(); extent.destroy(); motion.destroy(); playback.destroy();
+          disposed = true; dismissPreview?.(); observer?.disconnect(); cleanup(); cleanupMove(); extent.destroy(); motion.destroy(); playback.destroy();
           // Clearing src after ProseMirror detached the note can register a
           // fresh browser viewport listener. Remove the image afterward so its
           // removal steps clear that listener and it cannot retain the note.
