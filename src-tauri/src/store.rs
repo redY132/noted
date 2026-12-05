@@ -910,6 +910,7 @@ pub(crate) fn validate_node(node: &Value, depth: usize, ids: &mut HashSet<String
                     kind == "doc" && crate::document::schema_reference(value).is_ok()
                 }
                 "schemaPolicy" => kind == "doc" && crate::document::schema_policy(value).is_ok(),
+                "hideBullets" => kind == "bulletList" && value.is_boolean(),
                 "noteBackground" => {
                     ["paragraph", "heading", "codeBlock", "blockquote", "table"].contains(&kind)
                         && (value.is_null() || value.as_str().is_some_and(valid_background))
@@ -1861,4 +1862,15 @@ mod tests {
         valid.content = json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Reference","marks":[{"type":"link","attrs":{"href":"https://example.com","target":null,"rel":null,"class":null,"title":null}}]}]}]});
         assert!(store.save_note(valid, 1).is_ok());
     }
+    #[test]
+    fn bullet_marker_format_survives_native_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open(dir.path()).unwrap();
+        let mut note = store.create_note("Outline".into(), None).unwrap();
+        note.content = json!({"type":"doc","content":[{"type":"bulletList","attrs":{"id":"page","hideBullets":true},"content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}]});
+        let saved = store.save_note(note, 1).unwrap();
+        let reopened = store.load_note(&saved.id).unwrap();
+        assert_eq!(reopened.content.pointer("/content/0/attrs/hideBullets"), Some(&json!(true)));
+    }
+
 }

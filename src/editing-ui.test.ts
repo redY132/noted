@@ -6,6 +6,7 @@ import { createEditorExtensions } from './editor-extensions.ts';
 import { editingMarkup, initializeEditingUI } from './editing-ui.ts';
 import { applyParagraphAppearance, applyParagraphTypography, paragraphTargets } from './paragraph-typography.ts';
 import { insertStartingTable, tableInsertionTarget } from './table-insert.ts';
+import { documentFromEditor, documentToEditor } from './document-model.ts';
 import { AllSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 import { bindSchemaRegistry, SchemaRegistry } from './document-schema.ts';
@@ -752,5 +753,39 @@ test('URL validation keeps rejected addresses open and applies a canonical valid
     assert.equal(h.editor.getAttributes('link').href,'https://example.com/path');
     assert.equal(h.editor.state.doc.textContent,'Alpha Beta');
     h.button('url').click();assert.equal(field.value,'https://example.com/path');
+  } finally { h.dispose(); }
+});
+
+test('Hide note bullets keeps nesting, block IDs, tasks and numbering through undo and reopen', () => {
+  const item = (id: string, ...content: JSONContent[]) => ({ type: 'listItem', attrs: {id}, content });
+  const row = (id: string) => ({type: 'paragraph', attrs: {id}, content: [text(id)]});
+  const lists = [{type: 'bulletList', attrs: {id: 'page'}, content: [item('outer', row('parent'),
+    {type: 'bulletList', attrs: {id: 'nested'}, content: [item('inner', row('child'))]},
+    {type: 'orderedList', attrs: {id: 'numbers', start: 3}, content: [item('number', row('third'))]},
+    {type: 'taskList', attrs: {id: 'tasks'}, content: [{type:'taskItem', attrs:{id:'task',checked:true}, content:[row('done')]}]},
+  )]}];
+  const h = harness(lists);
+  try {
+    const before = h.editor.getJSON();
+    const button = h.button('hideBullets');
+    button.click();
+    const formatted = h.editor.getJSON();
+    assert.equal(button.getAttribute('aria-pressed'), 'true');
+    const saved = documentFromEditor(formatted, 'synthetic');
+    const restored = documentToEditor(saved);
+    const reopened = harness(restored.content!);
+    try {
+      const dom = reopened.editor.view.dom;
+      assert.equal(dom.querySelectorAll('ul[data-hide-bullets="true"]').length, 2);
+      assert.ok(dom.querySelector('ul[data-hide-bullets] > li > ul[data-hide-bullets] > li'));
+      assert.ok(dom.querySelector('ol[start="3"] > li'));
+      assert.ok(dom.querySelector('li[data-checked="true"]'));
+      reopened.button('hideBullets').click();
+      assert.equal(dom.querySelectorAll('[data-hide-bullets]').length, 0);
+    } finally { reopened.dispose(); }
+    assert.ok(h.editor.commands.undo());
+    assert.deepEqual(h.editor.getJSON(), before);
+    assert.ok(h.editor.commands.redo());
+    assert.deepEqual(h.editor.getJSON(), formatted);
   } finally { h.dispose(); }
 });

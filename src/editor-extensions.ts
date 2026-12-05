@@ -81,6 +81,20 @@ const DistinctBlockIds = Extension.create({
   },
 });
 
+const BulletMarkers = Extension.create({
+  name: 'bulletMarkers',
+  addGlobalAttributes: () => [{
+    types: ['bulletList'],
+    attributes: {
+      hideBullets: {
+        default: false,
+        parseHTML: element => element.getAttribute('data-hide-bullets') === 'true',
+        renderHTML: attrs => attrs.hideBullets ? { 'data-hide-bullets': 'true' } : {},
+      },
+    },
+  }],
+});
+
 const SafeColor = Color.extend({
   addGlobalAttributes() {
     return [{ types: ['textStyle'], attributes: { color: {
@@ -250,6 +264,7 @@ export function createEditorExtensions(getSchemaId: () => SchemaId = () => 'defa
     LocalImage.configure(componentOptions),
     InteractiveComponent.configure(componentOptions),
     AssetClipboard.configure(componentOptions),
+    BulletMarkers,
     DistinctBlockIds,
     UniqueID.configure({ types: ['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'horizontalRule', 'taskList', 'taskItem', 'table', 'tableRow', 'tableCell', 'tableHeader', 'notePanel', 'localImage', 'interactiveComponent'] }),
   ];

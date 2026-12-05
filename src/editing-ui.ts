@@ -27,7 +27,7 @@ export const editingMarkup = `
  </div>
  <div class="format-row">
   <div class="format-buttons" role="group" aria-label="Lists and indentation">
-   ${button('bulletList','Bullet list','• List','Ctrl+Shift+8')}${button('orderedList','Numbered list','1. List','Ctrl+Shift+7')}${button('taskList','Checklist','☑ List','Ctrl+Shift+9')}${button('outdent','Decrease indent','⇤','Shift+Tab')}${button('indent','Increase indent','⇥','Tab')}
+   ${button('bulletList','Bullet list','• List','Ctrl+Shift+8')}${button('hideBullets','Hide bullets in this note, keeping indentation','Hide note bullets')}${button('orderedList','Numbered list','1. List','Ctrl+Shift+7')}${button('taskList','Checklist','☑ List','Ctrl+Shift+9')}${button('outdent','Decrease indent','⇤','Shift+Tab')}${button('indent','Increase indent','⇥','Tab')}
   </div>
   <label class="format-select"><span class="sr-only">Text alignment</span><select id="text-align" aria-label="Text alignment"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option><option value="justify">Justify</option><option value="mixed" disabled>Mixed alignment</option></select></label>
   <div class="format-buttons" role="group" aria-label="Blocks">
@@ -67,6 +67,31 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
  $('#block-type').closest('label')!.insertAdjacentHTML('afterend','<button type="button" id="paragraph-typography-open" aria-haspopup="dialog" aria-controls="paragraph-typography-dialog">Paragraph appearance</button>');
  $('#paragraph-typography-open').onclick=()=>typography.open();
  $('#custom-color-open').onclick=()=>customColor.open();
+ // Selection changes reuse the positions from the same immutable document.
+ let bulletDoc: Editor['state']['doc'] | undefined;
+ let bulletLists: {pos: number; hidden: boolean}[] = [];
+ function noteBullets(editor: Editor) {
+   if (bulletDoc !== editor.state.doc) {
+     bulletDoc = editor.state.doc;
+     bulletLists = [];
+     bulletDoc.descendants((node, pos) => {
+       if (node.type.name === 'bulletList') bulletLists.push({pos, hidden: node.attrs.hideBullets === true});
+     });
+   }
+   return bulletLists;
+ }
+ function toggleNoteBullets(editor: Editor) {
+   const lists = noteBullets(editor);
+   if (!editor.isEditable || !lists.length) return;
+   const hide = lists.some(list => !list.hidden);
+   const tr = closeHistory(editor.state.tr);
+   for (const list of lists) {
+     if (list.hidden !== hide) tr.setNodeAttribute(list.pos, 'hideBullets', hide);
+   }
+   editor.view.dispatch(tr);
+   editor.view.dispatch(closeHistory(editor.state.tr));
+   editor.view.focus();
+ }
  function tableCommand(editor: Editor, command: string, dry = false): boolean {
    const chain = dry ? editor.can().chain() : editor.chain().focus();
    switch(command) {
@@ -168,6 +193,7 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
     case 'code': chain.toggleCode().run(); break;
     case 'subscript': chain.toggleSubscript().run(); break;
     case 'superscript': chain.toggleSuperscript().run(); break;
+    case 'hideBullets': toggleNoteBullets(editor); break;
     case 'bulletList': chain.toggleBulletList().run(); break;
     case 'orderedList': chain.toggleOrderedList().run(); break;
     case 'taskList': chain.toggleTaskList().run(); break;
@@ -255,9 +281,14 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
      if(!active && !editor.state.selection.empty && editor.state.doc.rangeHasMark(editor.state.selection.from,editor.state.selection.to,editor.schema.marks[action])) active='mixed';
     } else if(['bulletList','orderedList','taskList'].includes(action)) active=editor.isActive(action) && nearestList(editor.state.selection.$from)===action && nearestList(editor.state.selection.$to)===action;
     else if(['blockquote','codeBlock'].includes(action)) active=editor.isActive(action);
-    if(marks.includes(action) || ['bulletList','orderedList','taskList','blockquote','codeBlock'].includes(action)) b.setAttribute('aria-pressed',String(active));
+    if (action === 'hideBullets') {
+      const lists = noteBullets(editor);
+      active = lists.some(list => list.hidden) && (lists.every(list => list.hidden) || 'mixed');
+    }
+    if(marks.includes(action) || ['hideBullets','bulletList','orderedList','taskList','blockquote','codeBlock'].includes(action)) b.setAttribute('aria-pressed',String(active));
     b.classList.toggle('is-active',active===true);b.classList.toggle('is-mixed',active==='mixed');
     let enabled=editor.isEditable;
+    if(action==='hideBullets') enabled &&= noteBullets(editor).length > 0;
     if(action==='undo') enabled &&= editor.can().undo();
     if(action==='redo') enabled &&= editor.can().redo();
     if(action==='indent') enabled &&= editor.can().indent();
