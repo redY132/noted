@@ -1,4 +1,7 @@
 import { Editor, getSchema } from '@tiptap/core';
+import 'katex/dist/katex.min.css';
+import 'mathlive/fonts.css';
+import './markup-preview.css';
 import { closeHistory } from '@tiptap/pm/history';
 import { createEditorExtensions } from './editor-extensions';
 import { editingMarkup, initializeEditingUI } from './editing-ui';

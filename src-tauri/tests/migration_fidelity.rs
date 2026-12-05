@@ -155,6 +155,7 @@ fn obsidian_fixture_round_trip() {
         "tableHeader",
         "taskItem",
         "[!tip]",
+        "mathSource",
         "$x^2$",
         "$$x+y$$",
         "graph TD",
@@ -192,7 +193,7 @@ fn obsidian_fixture_round_trip() {
         "pdf-preview",
         "attachment",
         "diagram",
-        "math",
+
         "query",
         "html",
         "source-syntax",

@@ -181,19 +181,17 @@ def convert(datoms,schema,asset_root=None,asset_audit=None,keep_source_blocks=Fa
             counts['recycledNodes']+=1
             if e not in page_candidates:counts['recycledBlocks']+=1
         display=keyword(one(e,'logseq.property.node/display-type'))
-        if display not in (None,'code','quote'):
-            if keep_source_blocks and display=='math' and e not in page_candidates:
-                literal_blocks.add(e)
-            else:counts['unsupportedVisuals']+=1
+        if display not in (None,'code','quote') and not (display=='math' and e not in page_candidates):
+            counts['unsupportedVisuals']+=1
         background=one(e,'logseq.property/background-color')
         if background is not None:
             if background_color(entities,background) is None or e in page_candidates:counts['unsupportedVisuals']+=1
             else:counts['backgroundStyles']+=1
         title=one(e,'block/title',one(e,'block/raw-title',''))
         if not isinstance(title,str):counts['unsupportedVisuals']+=1
-        elif display!='code':
+        elif display not in ('code','math'):
             visible=visible_markup(title)
-            if '{{' in visible or '<script' in visible.lower() or '$$' in visible:
+            if '{{' in visible or '<script' in visible.lower():
                 if keep_source_blocks and e not in page_candidates and e not in asset_ids:
                     literal_blocks.add(e)
                 else:counts['dynamicNodes']+=1
