@@ -854,6 +854,7 @@ pub(crate) fn validate_node(node: &Value, depth: usize, ids: &mut HashSet<String
         "doc",
         "paragraph",
         "heading",
+        "indentGroup",
         "bulletList",
         "orderedList",
         "listItem",
@@ -910,6 +911,7 @@ pub(crate) fn validate_node(node: &Value, depth: usize, ids: &mut HashSet<String
                     kind == "doc" && crate::document::schema_reference(value).is_ok()
                 }
                 "schemaPolicy" => kind == "doc" && crate::document::schema_policy(value).is_ok(),
+                "inset" => kind == "indentGroup" && value.is_boolean(),
                 "hideBullets" => kind == "bulletList" && value.is_boolean(),
                 "noteBackground" => {
                     ["paragraph", "heading", "codeBlock", "blockquote", "table"].contains(&kind)
@@ -1183,6 +1185,7 @@ pub(crate) fn validate_node(node: &Value, depth: usize, ids: &mut HashSet<String
     if [
         "doc",
         "blockquote",
+        "indentGroup",
         "bulletList",
         "orderedList",
         "listItem",
@@ -1214,7 +1217,8 @@ pub(crate) fn validate_node(node: &Value, depth: usize, ids: &mut HashSet<String
             .ok_or("Missing child type")?;
         let allowed = match kind {
             "doc" | "blockquote" | "listItem" | "taskItem" | "tableCell" | "tableHeader"
-            | "notePanel" => [
+            | "notePanel" | "indentGroup" => [
+                "indentGroup",
                 "paragraph",
                 "heading",
                 "bulletList",

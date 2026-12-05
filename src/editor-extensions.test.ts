@@ -230,3 +230,21 @@ test('lifting the middle item of an imported list keeps both fragments independe
     assert.deepEqual(documentFromEditor(reopened, 'test-note').readingOrder, saved.readingOrder);
   } finally { editor.destroy(); }
 });
+
+test('converted Logseq paragraphs can start a fresh visible bullet list', () => {
+  const row = {type:'indentGroup',attrs:{id:'item-logseq-row',inset:true},content:[p('first'),p('second')]};
+  const editor = makeEditor([{type:'indentGroup',attrs:{id:'page-outline'},content:[row]}], () => 'outline');
+  try {
+    assert.equal(editor.view.dom.querySelectorAll('ul,li').length,0);
+    editor.commands.setTextSelection(at(editor,'second'));
+    assert.ok(editor.commands.toggleBulletList());
+    const saved = documentFromEditor(editor.getJSON(),'fixture');
+    const reopened = makeEditor(documentToEditor(saved).content!);
+    try {
+      assert.equal(reopened.view.dom.querySelectorAll('ul > li').length,1);
+      assert.equal(reopened.view.dom.querySelector('ul > li')?.textContent,'second');
+      assert.equal(reopened.view.dom.querySelector('ul')?.hasAttribute('data-hide-bullets'),false);
+      assert.equal(reopened.view.dom.querySelector('[data-inset] > p')?.textContent,'first');
+    } finally { reopened.destroy(); }
+  } finally { editor.destroy(); }
+});

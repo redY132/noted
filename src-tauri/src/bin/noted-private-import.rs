@@ -34,6 +34,28 @@ fn run() -> Result<(String, noted_core::private_import::Summary), String> {
     Err("INVALID_ARGUMENTS".into())
 }
 fn main() {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args.len() == 5
+        && args[0] == "--workspace"
+        && args[2] == "--convert-logseq-outline"
+        && (args[4] == "--check" || args[4] == "--apply")
+    {
+        let result = noted_core::store::Store::open_cached(PathBuf::from(&args[1]))
+            .map_err(|_| "WORKSPACE_UNAVAILABLE".to_string())
+            .and_then(|mut store| {
+                store
+                    .convert_logseq_batch(args[3].to_str().unwrap_or(""), args[4] == "--apply")
+                    .map_err(|_| "CONVERSION_FAILED".to_string())
+            });
+        match result {
+            Ok(counts) => println!("{counts}"),
+            Err(code) => {
+                println!("{}", serde_json::json!({"code":code}));
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     let value = match run() {
         Ok((status, summary)) => {
             let mut v = serde_json::to_value(summary).unwrap();

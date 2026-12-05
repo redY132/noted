@@ -89,7 +89,7 @@ fn inspect(profile: &str) -> (Value, String) {
         if n.title == "Graph fixture" {
             fn nested_task(node: &Value) -> bool {
                 let children = node["content"].as_array().map(Vec::as_slice).unwrap_or(&[]);
-                (node["type"] == "listItem"
+                (node["type"] == "indentGroup" && node["attrs"]["inset"] == true
                     && children.first().is_some_and(|first| {
                         first.to_string().contains("Parent written with tabs")
                     })

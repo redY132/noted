@@ -1,4 +1,4 @@
-import { Extension, type Command, type Extensions } from '@tiptap/core';
+import { Extension, Node as TiptapNode, type Command, type Extensions } from '@tiptap/core';
 import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import { Mapping } from '@tiptap/pm/transform';
@@ -79,6 +79,19 @@ const DistinctBlockIds = Extension.create({
       },
     })];
   },
+});
+
+// Each imported row retains its block anchor and contains ordinary editable blocks.
+const IndentGroup = TiptapNode.create({
+  name: 'indentGroup',
+  group: 'block',
+  content: 'block+',
+  addAttributes() {
+    return { inset: { default: false, parseHTML: el => el.hasAttribute('data-inset'),
+      renderHTML: attrs => attrs.inset ? { 'data-inset': '' } : {} } };
+  },
+  parseHTML: () => [{ tag: 'div[data-indent-group]' }],
+  renderHTML: ({ HTMLAttributes }) => ['div', { ...HTMLAttributes, 'data-indent-group': '' }, 0],
 });
 
 const BulletMarkers = Extension.create({
@@ -264,8 +277,9 @@ export function createEditorExtensions(getSchemaId: () => SchemaId = () => 'defa
     LocalImage.configure(componentOptions),
     InteractiveComponent.configure(componentOptions),
     AssetClipboard.configure(componentOptions),
+    IndentGroup,
     BulletMarkers,
     DistinctBlockIds,
-    UniqueID.configure({ types: ['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'horizontalRule', 'taskList', 'taskItem', 'table', 'tableRow', 'tableCell', 'tableHeader', 'notePanel', 'localImage', 'interactiveComponent'] }),
+    UniqueID.configure({ types: ['indentGroup', 'paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'codeBlock', 'horizontalRule', 'taskList', 'taskItem', 'table', 'tableRow', 'tableCell', 'tableHeader', 'notePanel', 'localImage', 'interactiveComponent'] }),
   ];
 }

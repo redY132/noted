@@ -595,7 +595,8 @@ fn stage(bundle: &Bundle, path: &Path) -> Result<Manifest> {
         if content.is_empty() {
             content.push(paragraph(&p.block_id, vec![]));
         }
-        let content = json!({"type":"doc","content":content});
+        let mut content = json!({"type":"doc","content":content});
+        crate::logseq_outline::convert(&mut content, true);
         let date = chrono::Utc::now().to_rfc3339();
         let n = Note {
             format_version: 2,

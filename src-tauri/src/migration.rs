@@ -1134,6 +1134,9 @@ impl Service {
             content = markdown::normalize(content)
                 .pop()
                 .ok_or("Empty normalized document")?;
+            if profile == "logseq" {
+                crate::logseq_outline::convert(&mut content, false);
+            }
             let document = crate::document::migrate(&m.id, &content);
             let now = chrono::Utc::now().to_rfc3339();
             let n = Note {

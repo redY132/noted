@@ -10,6 +10,7 @@ pub mod library;
 pub mod links;
 pub mod migration;
 pub mod private_import;
+mod logseq_outline;
 #[cfg(windows)]
 mod process_tree;
 pub mod reading;
