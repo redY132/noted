@@ -1,5 +1,6 @@
 import type { Node as DocNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection, type EditorState, type Selection } from '@tiptap/pm/state';
+import { Mapping } from '@tiptap/pm/transform';
 import { defaultVimState, getVimStateFromEditorState, type createVimPlugin } from 'vim-prosemirror';
 
 type Region = { from: number; to: number };
@@ -77,6 +78,7 @@ export function scopeVimKeys(plugin: ReturnType<typeof createVimPlugin>) {
     return decorations.call(plugin, state);
   };
   let handling = false, nativeMotion = false;
+  let deletingInPanel: Context | null = null;
   const events = plugin.props.handleDOMEvents ?? {};
   plugin.props.handleDOMEvents = { ...events,
     pointerdown() { nativeMotion = false; return false; },
@@ -98,18 +100,37 @@ export function scopeVimKeys(plugin: ReturnType<typeof createVimPlugin>) {
     if (all.length === 1) return handle.call(plugin, view, event);
     nativeMotion = /^(Arrow(Left|Right|Up|Down)|Page(Up|Down)|Home|End)$/.test(event.key);
     if (!active.lines.length) return nativeMotion || (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.length === 1);
+    const repeatingDelete = event.key === '.' && vim.lastAction?.key === 'dd' && vim.operator === null;
+    const panelDelete = active.label === labels.notePanel && vim.mode === 'normal' && !vim.searchActive &&
+      !event.ctrlKey && !event.metaKey && !event.altKey && !vim.findPending && !vim.markPending &&
+      !vim.gotoMarkPending && vim.replacePendingCount === null &&
+      ((event.key === 'd' && vim.operator === 'd') || repeatingDelete);
+    const requested = vim.count ?? (repeatingDelete ? vim.lastAction!.count : 1);
+    if (panelDelete) {
+      deletingInPanel = active;
+      const head = state.selection.head;
+      const boundary = active.children.find(child => child.from >= head)?.from ?? active.to;
+      const remaining = active.lines.filter(line => line.to >= head && line.from < boundary).length;
+      vim.count = Math.min(requested, Math.max(1, remaining));
+    }
     handling = true;
-    try { return handle.call(plugin, view, event); }
-    finally { handling = false; }
+    try {
+      const handled = handle.call(plugin, view, event);
+      if (panelDelete && !repeatingDelete && vim.lastAction?.key === 'dd') vim.lastAction.count = requested;
+      return handled;
+    } finally {
+      handling = false;
+      deletingInPanel = null;
+    }
   };
 
   plugin.spec.filterTransaction = (tr, state) => {
     if (!handling || !tr.docChanged) return true;
     const owner = selectedContext(contexts(state.doc), state.selection);
-    if (selectedContext(contexts(tr.doc), tr.selection).from !== owner.from) return false;
+    if (!deletingInPanel && selectedContext(contexts(tr.doc), tr.selection).from !== owner.from) return false;
     // Check each changed range in the original document, including multi-step operators.
     return tr.mapping.maps.every((map, i) => {
-      const back = tr.mapping.slice(0, i).invert();
+      const back = new Mapping(tr.mapping.maps.slice(0, i)).invert();
       let inside = true;
       map.forEach((start, end) => {
         const from = back.map(start, 1), to = back.map(end, -1);
@@ -120,6 +141,25 @@ export function scopeVimKeys(plugin: ReturnType<typeof createVimPlugin>) {
     });
   };
   plugin.spec.appendTransaction = (transactions, old, state) => {
+    if (deletingInPanel && transactions.some(tr => tr.docChanged)) {
+      const all = contexts(state.doc);
+      const panel = all.find(c => c.from === deletingInPanel!.from);
+      if (!panel) return null;
+      if (state.selection instanceof TextSelection && selectedContext(all, state.selection) === panel &&
+          state.selection.$head.parent.isTextblock) return null;
+      const cut = transactions.reduce((pos, tr) => tr.mapping.map(pos, -1), old.selection.head);
+      const line = panel.lines.find(candidate => candidate.from >= cut) ?? panel.lines.at(-1);
+      const tr = state.tr;
+      let cursor = line?.from;
+      if (cursor === undefined) {
+        // When only components survive, keep an editable paragraph at the cut.
+        const pos = Math.max(panel.from + 1, Math.min(cut, panel.to - 1));
+        const insertAt = tr.doc.resolve(pos).parent === tr.doc.nodeAt(panel.from) ? pos : panel.to - 1;
+        tr.insert(insertAt, state.schema.nodes.paragraph.create());
+        cursor = insertAt + 1;
+      }
+      return tr.setSelection(TextSelection.create(tr.doc, cursor)).scrollIntoView();
+    }
     if ((!handling && !nativeMotion) || !transactions.some(tr => tr.selectionSet) ||
         transactions.some(tr => tr.docChanged || tr.getMeta('pointer'))) return null;
     const all = contexts(state.doc);
