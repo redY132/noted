@@ -66,7 +66,8 @@ def convert(datoms,schema,asset_root=None,asset_audit=None):
         parsed=mapping(version);major=parsed.get('major');minor=parsed.get('minor',0)
     elif isinstance(version,str) and re.fullmatch(r'\d+\.\d+',version):major,minor=map(int,version.split('.'))
     else:reject('GRAPH_VERSION_ADAPTER_REQUIRED')
-    if major!=65 or type(minor) is not int or not 0<=minor<=35:reject('GRAPH_VERSION_ADAPTER_REQUIRED')
+    # Logseq 65.36-39 migrate journal titles and timestamps in the existing fields.
+    if type(major) is not int or major!=65 or type(minor) is not int or not 0<=minor<=39:reject('GRAPH_VERSION_ADAPTER_REQUIRED')
     if one(idents.get('logseq.kv/db-type'),'kv/value')!='db':reject('GRAPH_VERSION_ADAPTER_REQUIRED')
 
     authored={e for e in entities if not builtin(e) and ('block/title' in entities[e] or 'block/raw-title' in entities[e] or 'logseq.property.asset/type' in entities[e])}

@@ -11,7 +11,7 @@ PUBLISHER=ROOT/'src-tauri/target/debug/noted-private-import.exe'
 AGENT=ROOT/'src-tauri/target/debug/noted-agent.exe'
 U=lambda n:{'uuid':f'11111111-1111-4111-8111-{n:012d}'}
 
-def graph():
+def graph(version=None):
     schema=M(**{'db/ident':M(**{'db/unique':K('db.unique/identity')}),'block/tags':M(**{'db/valueType':K('db.type/ref'),'db/cardinality':K('db.cardinality/many')}),'custom/reviewer':M(**{'db/valueType':K('db.type/ref')}),'logseq.property/status':M(**{'db/valueType':K('db.type/ref')})})
     rows=[]
     def entity(e,**fields):
@@ -20,7 +20,7 @@ def graph():
     entity(901,**{'db/ident':K('logseq.class/Property'),'block/title':'Property','logseq.property/built-in?':True})
     entity(902,**{'db/ident':K('logseq.property/status.done'),'block/title':'Done','logseq.property/built-in?':True})
     entity(903,**{'db/ident':K('logseq.property/status'),'block/title':'Status','logseq.property/built-in?':True})
-    entity(999,**{'db/ident':K('logseq.kv/schema-version'),'kv/value':M(major=65,minor=35)})
+    entity(999,**{'db/ident':K('logseq.kv/schema-version'),'kv/value':M(major=65,minor=35) if version is None else version})
     entity(998,**{'db/ident':K('logseq.kv/db-type'),'kv/value':'db'})
     entity(40,**{'db/ident':K('custom/priority'),'block/title':'Priority','block/tags':901,'block/uuid':U(40)})
     entity(41,**{'db/ident':K('custom/reviewer'),'block/title':'Reviewer','block/tags':901,'block/uuid':U(41)})
@@ -71,6 +71,39 @@ class RichImportTests(unittest.TestCase):
         d[token(row)]=row
         with self.assertRaises(Rejected) as error:convert(d,s)
         self.assertEqual(error.exception.code,'GRAPH_DYNAMIC_ADAPTER_REQUIRED');self.assertNotIn('CANARY',str(error.exception))
+
+    def test_migrated_journal_title_timestamp_and_page_reference(self):
+        for version in (M(major=65, minor=36), '65.37', '65.38', M(major=65, minor=39)):
+            with self.subTest(version=version):
+                rows, schema = graph(version)
+                journal_id = 6
+                for key, row in list(rows.items()):
+                    if row[0] == journal_id and row[1] in (K('block/title'), K('block/name'), K('block/tags')):
+                        del rows[key]
+                for entity, attr, value in (
+                    (905, 'db/ident', K('logseq.class/Journal')),
+                    (905, 'logseq.property/built-in?', True),
+                    (journal_id, 'block/tags', 905),
+                    (journal_id, 'block/title', 'Saturday, 5 December 2026'),
+                    (journal_id, 'block/name', 'saturday, 5 december 2026'),
+                    (journal_id, 'block/journal-day', 20261205),
+                    (journal_id, 'block/created-at', 1796428800000),
+                    (journal_id, 'block/updated-at', 1796428800000),
+                ):
+                    row = [entity, K(attr), value, 536870913]
+                    rows[token(row)] = row
+                bundle = convert(rows, schema)
+                journal = next(page for page in bundle['pages'] if page['sourceId'] == journal_id)
+                self.assertEqual(journal['title'], 'Saturday, 5 December 2026')
+                self.assertEqual(journal['createdAt'], '2026-12-05T00:00:00+00:00')
+                self.assertEqual(journal['updatedAt'], journal['createdAt'])
+                self.assertIn(U(journal_id)['uuid'], bundle['references'])
+
+    def test_unreviewed_graph_versions_remain_blocked(self):
+        for version in ('65.40', M(major=66, minor=0)):
+            with self.subTest(version=version), self.assertRaises(Rejected) as error:
+                convert(*graph(version))
+            self.assertEqual(error.exception.code, 'GRAPH_VERSION_ADAPTER_REQUIRED')
 
     def test_missing_order_unknown_version_and_orphan_are_blocked(self):
         datoms,schema=graph()
