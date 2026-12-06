@@ -48,7 +48,7 @@ export function initializeShell(options:{appearance:Appearance;getEditor:()=>{vi
   $('#focus-mode').onclick=()=>{focus=!focus;apply();close('#view-popover');options.getEditor()?.view.focus();};
   $('#reset-layout').onclick=()=>{panels={...defaultPanels};focus=false;persist();apply();};
   $('#shell-new-note').onclick=()=>{close('#view-popover');options.newNote();};$('#shell-workspace').onclick=()=>{close('#view-popover');options.workspace();};
-  if(options.quickOpen){const button=document.createElement('button');button.type='button';button.id='shell-quick-open';button.innerHTML='Open note <kbd>Ctrl P</kbd>';button.onclick=()=>{close('#view-popover');options.quickOpen?.();};$('#view-popover').insertBefore(button,$('#shell-new-note'));}
+  if(options.quickOpen){const button=document.createElement('button');button.type='button';button.id='shell-quick-open';button.innerHTML='Open note <kbd>Ctrl K</kbd>';button.onclick=()=>{close('#view-popover');options.quickOpen?.();};$('#view-popover').insertBefore(button,$('#shell-new-note'));}
   if(options.showNoteFolder){const button=document.createElement('button');button.type='button';button.id='shell-show-note-folder';button.textContent='Show note in folder';button.title='Save this draft and locate the note in Browse';button.disabled=true;button.onclick=()=>{close('#view-popover');options.showNoteFolder?.();};$('#view-popover').insertBefore(button,$('#shell-new-note'));}
   document.addEventListener('keydown',e=>{
     if(e.isComposing)return;

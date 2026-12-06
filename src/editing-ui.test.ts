@@ -555,9 +555,9 @@ test('find and link shortcuts preserve composition and do not repeat their actio
       return event.defaultPrevented;
     };
     for (const value of ['f', 'h', 'k']) {
-      assert.equal(key(value, { isComposing: true }), false, `${value} must leave composition alone`);
+      assert.equal(key(value, { shiftKey: value === 'k', isComposing: true }), false, `${value} must leave composition alone`);
       assert.equal(h.element('#find-panel').hidden, true);
-      assert.equal(key(value, { repeat: true }), true, `${value} repeat must not reach browser commands`);
+      assert.equal(key(value, { shiftKey: value === 'k', repeat: true }), true, `${value} repeat must not reach browser commands`);
       assert.equal(h.element('#find-panel').hidden, true);
     }
     assert.equal(key('f'), true);
@@ -725,7 +725,7 @@ test('link controls reject code selections and recover in ordinary text', () => 
     h.editor.commands.setTextSelection({from:1,to:6});const before=h.editor.getJSON();
     assert.equal(h.button('url').disabled,true);
     assert.equal(h.element<HTMLButtonElement>('#insert-link').disabled,true);
-    h.editor.view.dom.dispatchEvent(new h.dom.window.KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true,cancelable:true}));
+    h.editor.view.dom.dispatchEvent(new h.dom.window.KeyboardEvent('keydown',{key:'k',ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true}));
     assert.equal(h.element<HTMLDialogElement>('#url-dialog').open,false);
     assert.match(String(h.errors[0]),/ordinary text/i);
     assert.deepEqual(h.editor.getJSON(),before);

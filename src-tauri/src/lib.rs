@@ -418,6 +418,10 @@ mod desktop {
         .await
     }
     #[tauri::command]
+    pub async fn search_graph(state: State<'_, SharedGraph>, query: String) -> Result<crate::relations::SearchGraph, String> {
+        read_work(state, move |store| store.search_graph(&query)).await
+    }
+    #[tauri::command]
     pub async fn list_notes_page(
         state: State<'_, SharedStore>,
         query: String,
@@ -1077,6 +1081,7 @@ mod desktop {
                 list_references,
                 picker_notes,
                 list_notes_page,
+                search_graph,
                 related_notes,
                 export_relations,
                 restore_dismissed

@@ -1,6 +1,9 @@
 import type { Folder, NoteSummary, Page } from './model.ts';
 
+import { createSearchGraph, type SearchGraph } from './search-graph.ts';
+
 interface Options {
+  graph?(query: string): Promise<SearchGraph>;
   search(query: string, cursor: number): Promise<Page<NoteSummary>>;
   indexing?(): Promise<boolean>;
   folders(): Folder[];
@@ -9,10 +12,37 @@ interface Options {
   focusEditor(): void;
 }
 export function initializeQuickOpen(host: HTMLElement, options: Options) {
-  host.innerHTML = `<dialog class="quick-open-dialog" aria-labelledby="quick-open-title"><header><h2 id="quick-open-title">Open note</h2><button type="button" data-quick-close>Close</button></header><label for="quick-open-search">Find a saved note<input id="quick-open-search" type="search" autocomplete="off" aria-describedby="quick-open-help quick-open-status" placeholder="Search titles, text or tags"></label><p id="quick-open-help">Search stays on this device. Use arrow keys to browse results and Enter to open a note.</p><p id="quick-open-status" role="status" aria-live="polite"></p><div data-quick-results aria-label="Matching saved notes"></div><div class="quick-open-actions"><button type="button" data-quick-more hidden>Show more notes</button><button type="button" data-quick-retry hidden>Retry search</button></div></dialog>`;
+  host.innerHTML = `<dialog class="quick-open-dialog" aria-labelledby="quick-open-title">
+    <header><h2 id="quick-open-title">Search notes</h2><button type="button" data-quick-close aria-label="Close search">Esc</button></header>
+    <input id="quick-open-search" type="search" autocomplete="off" aria-label="Search all saved notes" aria-describedby="quick-open-status" placeholder="Search titles, text or tags">
+    <p id="quick-open-status" role="status" aria-live="polite"></p><div data-quick-results aria-label="Matching saved notes"></div>
+    <div class="quick-open-actions"><button type="button" data-quick-more hidden>Show more notes</button><button type="button" data-quick-retry hidden>Retry search</button></div>
+    <figure data-search-graph hidden><figcaption><span>Note graph</span><span data-graph-count></span></figcaption><canvas aria-label="Note connections"></canvas></figure>
+  </dialog>`;
   const $ = <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector)!;
   const dialog = $<HTMLDialogElement>('dialog'), input = $<HTMLInputElement>('#quick-open-search'), results = $('[data-quick-results]');
   const more = $<HTMLButtonElement>('[data-quick-more]'), retry = $<HTMLButtonElement>('[data-quick-retry]');
+  const figure = $('[data-search-graph]'), count = $('[data-graph-count]');
+  const canvas = $<HTMLCanvasElement>('canvas');
+  const graph = options.graph ? createSearchGraph(canvas) : null;
+  let graphRequest = 0;
+  async function refreshGraph(query: string) {
+    if (!graph || !options.graph) return;
+    const request = ++graphRequest;
+    figure.hidden = false;
+    count.textContent = 'Updating…';
+    try {
+      const data = await options.graph(query);
+      if (request !== graphRequest || !dialog.open) return;
+      const size = data.nodes.length;
+      count.textContent = String(size) + (size === 1 ? ' note' : ' notes');
+      canvas.setAttribute('aria-label', count.textContent + ', ' + data.edges.length + ' connections');
+      graph.update(data, Boolean(query));
+    } catch {
+      if (request !== graphRequest || !dialog.open) return;
+      graph.clear(); count.textContent = 'Graph unavailable';
+    }
+  }
   dialog.inert = true;
   let ticket = 0, timer: ReturnType<typeof setTimeout> | undefined, items: NoteSummary[] = [], cursor: number | null = null, total = 0;
   let searching = false, opening = false, retryPage = false, restoreOnClose = true, returnFocus: HTMLElement | null = null;
@@ -48,6 +78,7 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
     if (!dialog.open || opening || !reset && cursor === null) return;
     clearTimeout(timer);
     const request = ++ticket, query = input.value.trim(), pageCursor = reset ? 0 : cursor!;
+    if (reset) void refreshGraph(query);
     const originalFocus = host.ownerDocument.activeElement, previousLength = items.length;
     const keepPagingFocus = () => !reset && (originalFocus === more || originalFocus === retry) &&
       (host.ownerDocument.activeElement === originalFocus || host.ownerDocument.activeElement === host.ownerDocument.body);
@@ -88,6 +119,7 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
     finally { opening = false; controls(); if (dialog.open) Array.from(results.querySelectorAll<HTMLButtonElement>('button')).find(row => row.dataset.quickNote === id)?.focus(); }
   }
   input.oninput = () => {
+    ++graphRequest;
     ++ticket; clearTimeout(timer); items = []; cursor = null; searching = true; retryPage = false;
     results.replaceChildren(); results.setAttribute('aria-busy', 'true'); $('[data-quick-more]').hidden = true; $('[data-quick-retry]').hidden = true;
     status('Searching saved notes.'); controls(); timer = setTimeout(() => void search(), 140);
@@ -110,6 +142,7 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
   dialog.addEventListener('cancel', event => { if (opening) event.preventDefault(); else { ++ticket; clearTimeout(timer); dialog.inert = true; } });
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
+    ++graphRequest; graph?.clear();
     ++ticket; clearTimeout(timer); searching = false; dialog.inert = true;
     if (restoreOnClose) { if (returnFocus?.isConnected && !returnFocus.closest('[hidden],[inert]')) returnFocus.focus({ preventScroll: true }); else options.focusEditor(); }
   });
@@ -119,6 +152,6 @@ export function initializeQuickOpen(host: HTMLElement, options: Options) {
       if (host.ownerDocument.querySelector('dialog[open]')) return;
       restoreOnClose=true;returnFocus = returnTo ?? host.ownerDocument.activeElement as HTMLElement | null; input.value = ''; dialog.inert = false; dialog.showModal(); input.focus(); void search();
     },
-    destroy() { ++ticket; clearTimeout(timer); if (dialog.open) closeDialog(); host.replaceChildren(); },
+    destroy() { ++graphRequest; graph?.destroy(); ++ticket; clearTimeout(timer); if (dialog.open) closeDialog(); host.replaceChildren(); },
   };
 }

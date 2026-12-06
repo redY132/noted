@@ -56,10 +56,23 @@ export function previewRelationOperation(state:PreviewRelations,command:string,a
   const words = query.split(/\s+/);
   const matchingNotes = (candidates: Note[]) => candidates.filter(note => {
     if (!query) return true;
-    const body = command === 'list_notes_page' ? authored(note.content) : '';
+    const body = (command === 'list_notes_page' || command === 'search_graph') ? authored(note.content) : '';
     const text = [note.title, ...note.tags, folderPath(note.folderId), body].join(' ').toLocaleLowerCase();
     return words.every(word => text.includes(word));
   }).sort((a,b)=>Number(b.title.toLocaleLowerCase().includes(query))-Number(a.title.toLocaleLowerCase().includes(query))||b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
+  if (command === 'search_graph') {
+    const matches = matchingNotes(notes);
+    const ids = new Set(matches.map(note => note.id));
+    const edges = new Map<string, [string, string]>();
+    function connect(a: string, b: string) {
+      if (a === b || !ids.has(a) || !ids.has(b)) return;
+      const pair: [string, string] = a < b ? [a, b] : [b, a];
+      edges.set(pair.join('/'), pair);
+    }
+    for (const note of matches) for (const target of refs(note.content).keys()) connect(note.id, target);
+    for (const pair of Object.values(state)) if (pair.connected) connect(pair.a, pair.b);
+    return { nodes: matches.map(note => [note.id, note.title]), edges: [...edges.values()] };
+  }
   if (command === 'list_notes_page') {
     const folder = args.folderId;
     if (typeof folder !== 'string') return page(matchingNotes(notes).map(summary), args);

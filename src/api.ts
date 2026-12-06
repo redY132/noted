@@ -29,7 +29,7 @@ function plainText(value: unknown): string {
 
 async function preview<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
   const store = read();
-  if (['set_relation','restore_dismissed','list_notes_page','picker_notes','list_connections','list_references','related_notes','export_relations','connection_edges','connection_search'].includes(command)) {
+  if (['set_relation','restore_dismissed','search_graph','list_notes_page','picker_notes','list_connections','list_references','related_notes','export_relations','connection_edges','connection_search'].includes(command)) {
     const relations = JSON.parse(localStorage.getItem('noted-preview-relations-v1') ?? '{}') as PreviewRelations;
     const result = previewRelationOperation(relations,command,args,store.notes,store.folders);
     if(command==='set_relation'||command==='restore_dismissed')localStorage.setItem('noted-preview-relations-v1',JSON.stringify(relations));
@@ -249,6 +249,7 @@ export const api = {
   previewDocumentOperations: (note: Note, operations: DocumentOperation[], grantId: string) => call<{document: import('./document-model').NotedDocumentV2;content: import('@tiptap/core').JSONContent;baseRevision:number;documentDigest:string}>('preview_document_operations', { id: note.id, expectedRevision: note.revision, revisionToken: note.revisionToken, operations, grantId }),
   applyDocumentOperations: (note: Note, operations: DocumentOperation[], grantId: string, renderToken:string) => call<Note>('apply_document_operations', { id: note.id, expectedRevision: note.revision, revisionToken: note.revisionToken, operations, grantId,renderToken }),
   exportRelations: () => call<{formatVersion:2;pairs:PairState[]}>('export_relations'),
+  searchGraph: (query: string) => call<import('./search-graph').SearchGraph>('search_graph', {query}),
   pageNotes: (query = '', folderId?: string, cursor?: number | null, limit = 80) => call<Page<NoteSummary>>('list_notes_page', {query,folderId,cursor,limit}),
   picker: (sourceId: string, query = '', cursor?: number | null, limit = 40) => call<Page<PickerNote>>('picker_notes', {sourceId,query,cursor,limit}),
   connections: (noteId: string, cursor?: number | null, limit = 40) => call<Page<ConnectionEntry>>('list_connections',{noteId,cursor,limit}),

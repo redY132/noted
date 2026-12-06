@@ -51,6 +51,33 @@ fn relevance_terms(text: &str) -> std::collections::BTreeSet<String> {
         .map(str::to_owned)
         .collect()
 }
+fn note_search_filter(query: &str, picker: bool) -> Result<(String, &'static str)> {
+    if query.len() > 2048 {
+        return Err("Search query is too long".into());
+    }
+    let q = query.trim().to_lowercase();
+    let terms = q
+        .split_whitespace()
+        .take(20)
+        .map(|s| format!("\"{}\"*", s.replace('"', "\"\"")))
+        .collect::<Vec<_>>()
+        .join(" AND ");
+    let search = if q.is_empty() {
+        "1=1"
+    } else if picker {
+        "rowid IN (SELECT rowid FROM picker_search WHERE picker_search MATCH ?1)"
+    } else {
+        "rowid IN (SELECT rowid FROM picker_search WHERE picker_search MATCH ?1 UNION SELECT rowid FROM note_search WHERE note_search MATCH ?1)"
+    };
+    Ok((terms, search))
+}
+
+#[derive(Serialize)]
+pub struct SearchGraph {
+    pub nodes: Vec<(String, String)>,
+    pub edges: Vec<(String, String)>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PairState {
@@ -614,6 +641,31 @@ impl Store {
         }
         Ok(Page::from(items, cursor, limit, total))
     }
+    pub fn search_graph(&self, query: &str) -> Result<SearchGraph> {
+        let (terms, filter) = note_search_filter(query, false)?;
+        let sql = format!("SELECT id, json_extract(summary,'$.title') FROM notes WHERE {filter} ORDER BY id");
+        let mut stmt = self.db.prepare(&sql).map_err(err)?;
+        let bindings = if terms.is_empty() { Vec::new() } else { vec![terms] };
+        let rows = stmt.query_map(rusqlite::params_from_iter(bindings), |row| Ok((row.get(0)?, row.get(1)?))).map_err(err)?;
+        let nodes: Vec<(String, String)> = rows.collect::<rusqlite::Result<_>>().map_err(err)?;
+        let mut edges = std::collections::BTreeSet::new();
+        let ids: HashSet<&str> = nodes.iter().map(|(id, _)| id.as_str()).collect();
+        if nodes.len() > 1 {
+            for (db, sql) in [(&self.db, "SELECT source,target FROM note_refs"), (&self.relations, "SELECT a,b FROM pairs WHERE connected=1")] {
+                let mut stmt = db.prepare(sql).map_err(err)?;
+                let mut rows = stmt.query([]).map_err(err)?;
+                while let Some(row) = rows.next().map_err(err)? {
+                    let a: String = row.get(0).map_err(err)?;
+                    let b: String = row.get(1).map_err(err)?;
+                    if a != b && ids.contains(a.as_str()) && ids.contains(b.as_str()) {
+                        edges.insert(if a < b { (a, b) } else { (b, a) });
+                    }
+                }
+            }
+        }
+        Ok(SearchGraph { nodes, edges: edges.into_iter().collect() })
+    }
+
     pub fn list_notes_page(
         &self,
         query: &str,
@@ -631,24 +683,9 @@ impl Store {
         cursor: usize,
         limit: usize,
     ) -> Result<Page<NoteSummary>> {
-        if query.len() > 2048 {
-            return Err("Search query is too long".into());
-        }
-        let limit = limit.clamp(1, 100);
+        let (terms, search) = note_search_filter(query, exclude.is_some())?;
         let q = query.trim().to_lowercase();
-        let terms = q
-            .split_whitespace()
-            .take(20)
-            .map(|s| format!("\"{}\"*", s.replace('"', "\"\"")))
-            .collect::<Vec<_>>()
-            .join(" AND ");
-        let search = if q.is_empty() {
-            "1=1"
-        } else if exclude.is_some() {
-            "rowid IN (SELECT rowid FROM picker_search WHERE picker_search MATCH ?1)"
-        } else {
-            "rowid IN (SELECT rowid FROM picker_search WHERE picker_search MATCH ?1 UNION SELECT rowid FROM note_search WHERE note_search MATCH ?1)"
-        };
+        let limit = limit.clamp(1, 100);
         let mut scope = folder_id.map(str::to_owned);
         let folder_filter = if let Some(root) = folder_id.filter(|id| !id.is_empty() && !q.is_empty()) {
             let folders = self.list_folders()?;
@@ -945,6 +982,29 @@ impl Store {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn search_graph_keeps_isolates_and_filters_edges_to_matching_live_notes() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut store = Store::open(temp.path()).unwrap();
+        let a = store.create_note("Rain one".into(), None).unwrap().id;
+        let b = store.create_note("Rain two".into(), None).unwrap().id;
+        let c = store.create_note("Sun".into(), None).unwrap().id;
+        store.set_relation_strength(&a, &b, Some(true), None, None, None).unwrap();
+        for (source, target) in [(&b, &a), (&b, &c), (&a, &a)] {
+            store.db.execute("INSERT INTO note_refs VALUES (?1, ?2, 1)", [source, target]).unwrap();
+        }
+        let reader = store.read_view().unwrap();
+        let all = reader.search_graph("").unwrap();
+        assert_eq!((all.nodes.len(), all.edges.len()), (3, 2));
+        let filtered = reader.search_graph("rain").unwrap();
+        assert_eq!(filtered.nodes.len(), reader.list_notes_page("rain", None, 0, 1).unwrap().total);
+        assert_eq!((filtered.nodes.len(), filtered.edges.len()), (2, 1));
+        let isolated = reader.search_graph("Sun").unwrap();
+        assert_eq!(isolated.nodes[0].0, c);
+        assert!(isolated.edges.is_empty());
+        assert!(reader.search_graph("missing").unwrap().nodes.is_empty());
+    }
+
     #[test]
     fn graph_reader_is_readonly_and_sees_committed_wal_changes_without_writer_lock() {
         let temp = tempfile::tempdir().unwrap();

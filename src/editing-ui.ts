@@ -36,7 +36,7 @@ export const editingMarkup = `
  </div>
  <div class="format-row">
   <div class="format-buttons" role="group" aria-label="Links and tables">
-   ${button('url','Add or edit link','↗ Link','Ctrl+K')}${button('unlink','Remove link','Unlink')}
+   ${button('url','Add or edit link','↗ Link','Ctrl+Shift+K')}${button('unlink','Remove link','Unlink')}
    <button type="button" id="insert-link" aria-label="Link another note" title="Link another note">↗ Note</button>
    <label class="format-select"><span class="sr-only">Table actions</span><select id="table-action" aria-label="Table actions"><option value="">Table…</option><option value="insertTable">Insert 3 × 3 table</option><option value="addRowBefore">Row above</option><option value="addRowAfter">Row below</option><option value="addColumnBefore">Column before</option><option value="addColumnAfter">Column after</option><option value="deleteRow">Delete row</option><option value="deleteColumn">Delete column</option><option value="toggleHeaderRow">Toggle header row</option><option value="mergeCells">Merge selected cells</option><option value="splitCell">Split cell</option><option value="deleteTable">Delete table</option></select></label>
   </div>
@@ -257,8 +257,11 @@ export function initializeEditingUI({getEditor, getSchema, error}: Options) {
  $('#find-query').onkeydown=event=>{if(event.key==='Enter' && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey){event.preventDefault();(event.shiftKey ? $('#find-prev') : $('#find-next')).click();}};
  document.addEventListener('keydown',event=>{
    if(event.isComposing || event.defaultPrevented || !getEditor() || document.querySelector('dialog[open]')) return;
-   if(!event.shiftKey && !event.altKey && (event.ctrlKey||event.metaKey) && ['f','h','k'].includes(event.key.toLowerCase())) {
-     event.preventDefault();if(!event.repeat){if(event.key.toLowerCase()==='k') openURL();else openFind();}
+   if(event.shiftKey && !event.altKey && (event.ctrlKey||event.metaKey) && event.key.toLowerCase()==='k') {
+     event.preventDefault(); if(!event.repeat) openURL();
+   }
+   if(!event.shiftKey && !event.altKey && (event.ctrlKey||event.metaKey) && ['f','h'].includes(event.key.toLowerCase())) {
+     event.preventDefault();if(!event.repeat) openFind();
    }
    if(event.key==='Escape' && !$('#find-panel').hidden) {event.preventDefault();closeFind();}
  });

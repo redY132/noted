@@ -206,6 +206,7 @@ const readingResize=initializeReadingResize({
 });
 initializeWritingWidth($('#appearance-popover'),{beforeChange:writingPosition.capture,afterChange:writingPosition.restore});
 quickOpenUI = initializeQuickOpen($('#quick-open-host'), {
+  graph: api.searchGraph,
   search: (query, cursor) => api.pageNotes(query, undefined, cursor, 40), indexing: async () => Boolean((await api.status()).indexing), folders: () => folders,
   current: () => session?.note.id ?? null,
   open: async id => { await openNote(id); return !navigating && session?.note.id === id; },
@@ -641,11 +642,15 @@ $('#rebuild-index').onclick = async () => {
   finally { button.disabled = false; }
 };
 document.addEventListener('keydown', event => {
+  if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
+      !['k', 'p'].includes(event.key.toLowerCase())) return;
+  if (document.querySelector('dialog[open]') && !$('#quick-open-host dialog').hasAttribute('open')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat && !navigating) quickOpenUI?.show();
+}, true);
+document.addEventListener('keydown', event => {
   if (event.isComposing) return;
-  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'p') {
-    event.preventDefault();
-    if (!event.repeat && (!document.querySelector('dialog[open]') || $('#quick-open-host dialog').hasAttribute('open'))) { if (!navigating) quickOpenUI?.show(); }
-  }
   if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') { event.preventDefault(); if (!event.repeat) void flush().catch(() => {}); }
   if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'n') { event.preventDefault(); if (!event.repeat && !document.querySelector('dialog[open]')) void newNote(); }
   if (event.key === '/' && !(event.target as HTMLElement).closest('input,textarea,[contenteditable],dialog')) { event.preventDefault(); shell.setPanel('navigation',true); navigationUI?.showNotes(); $('#search').focus(); }
