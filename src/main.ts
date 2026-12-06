@@ -445,7 +445,7 @@ function showNote(note: Note) {
   refreshMetadata();
   editor = new Editor({
     element: $('#editor'), content: note.content,
-    extensions: createEditorExtensions(() => session?.note.presentation.schemaId ?? 'default', { resolveAsset, runtime:componentRuntime,noteId:note.id,copyAsset:api.copyAsset,error }), editable: !navigating,
+    extensions: createEditorExtensions(() => session?.note.presentation.schemaId ?? 'default', { resolveAsset, runtime:componentRuntime,noteId:note.id,importAsset:api.importAsset,copyAsset:api.copyAsset,error }), editable: !navigating,
     editorProps: { attributes: { 'aria-label': 'Note content', role: 'textbox', 'aria-multiline': 'true', spellcheck: 'true' } },
     onSelectionUpdate: ({ editor: current }) => { editingUI.sync(current); componentUI.sync(); },
     onTransaction: ({ editor: current, transaction }) => { vimControls.refresh(current); if(transaction.docChanged){readingLayoutVersion++;readingResize.changed();} editingUI.sync(current, transaction.docChanged); componentUI.sync(); schemaUI.sync(); },

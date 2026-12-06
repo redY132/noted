@@ -11,7 +11,7 @@ export const MIN_COMPONENT_WIDTH = 160;
 export const MAX_COMPONENT_WIDTH = 1200;
 export const MAX_COMPONENT_POSITION = 100000;
 export const MAX_COMPONENT_LAYER = 10000;
-export type ComponentOptions = { noteId?:string; copyAsset?:(source:string,target:string,asset:string)=>Promise<{id:string}>; error?:(error:unknown)=>void; resolveAsset?: (assetId: string) => Promise<string>; runtime?: import('./component-runtime').ComponentRuntimeHost };
+export type ComponentOptions = { noteId?:string; importAsset?:(noteId:string,file:File)=>Promise<{id:string}>; copyAsset?:(source:string,target:string,asset:string)=>Promise<{id:string}>; error?:(error:unknown)=>void; resolveAsset?: (assetId: string) => Promise<string>; runtime?: import('./component-runtime').ComponentRuntimeHost };
 export type ComponentProperties = { width?: number; align?: 'left' | 'center' | 'right'; tone?: 'plain' | 'soft' | 'accent'; alt?: string; placement?: 'flow' | 'free'; x?: number; y?: number; z?: number; animation?: 'none' | 'fade' | 'float' | 'pulse'; href?: string | null; layoutKind?: 'free' | 'column' | 'row' | 'grid'; padding?: number; gap?: number; gridColumns?: number };
 const validWidth = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= MIN_COMPONENT_WIDTH && value <= MAX_COMPONENT_WIDTH;
 const validCoordinate = (value: unknown, limit = MAX_COMPONENT_POSITION) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= limit;
@@ -204,12 +204,19 @@ export function unwrapPanel(editor: Editor): boolean {
   return true;
 }
 export function insertLocalImage(editor: Editor, assetId: string, alt: string): boolean {
-  if (!editor.isEditable) return false;
+  return insertLocalImages(editor, [{assetId, alt}]);
+}
+
+export function insertLocalImages(editor: Editor, images: {assetId: string; alt: string}[]): boolean {
+  if (!editor.isEditable || images.length === 0) return false;
   const { selection } = editor.state;
   // Inserting media must never replace highlighted words or a selected component.
   const position = selection.to;
   editor.view.dispatch(closeHistory(editor.state.tr));
-  return editor.commands.insertContentAt(position, { type: 'localImage', attrs: { assetId, alt: alt.slice(0, 2000), width: 480, align: 'left' } });
+  const nodes = images.map(({assetId, alt}) => ({
+    type: 'localImage', attrs: { assetId, alt: alt.slice(0, 2000), width: 480, align: 'left' },
+  }));
+  return editor.commands.insertContentAt(position, nodes);
 }
 export function panelFixture(text: string, id: string, width = 640): JSONContent {
   return { type: 'notePanel', attrs: { id, width, align: 'left', tone: 'soft' }, content: [{ type: 'paragraph', attrs: { id: crypto.randomUUID() }, content: text ? [{ type: 'text', text }] : undefined }] };

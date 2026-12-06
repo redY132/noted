@@ -405,3 +405,35 @@ test('enlarging a nested image is view-only and its dialog follows the editor li
   }
   assert.equal(document.querySelector('.image-preview'), null);
 });
+
+test('pasting image files inserts one undoable batch and preserves selected words', async () => {
+  const imported: string[] = [];
+  const element = document.createElement('div');
+  document.body.append(element);
+  const editor = new Editor({element, content: {type:'doc',content:[paragraph('Keep these words')]},
+    extensions:createEditorExtensions(() => 'default', {
+      noteId:'target', importAsset: async (owner, file) => {
+        assert.equal(owner, 'target'); imported.push(file.name); return {id:crypto.randomUUID()};
+      },
+    }),
+  });
+  try {
+    editor.commands.setTextSelection({from:1,to:5});
+    const before = editor.getJSON();
+    const files = ['first.png','second.png'].map(name => new File(['test'],name,{type:'image/png'}));
+    const event = new dom.window.Event('paste', {bubbles:true,cancelable:true});
+    Object.defineProperty(event, 'clipboardData', {value:{files:[],items:files.map(file => ({
+      kind:'file',getAsFile:()=>file,
+    })),getData:()=>''}});
+    editor.view.dom.dispatchEvent(event);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(event.defaultPrevented, true);
+    assert.deepEqual(imported, ['first.png','second.png']);
+    const images:string[] = [];
+    editor.state.doc.descendants(node => { if (node.type.name === 'localImage') images.push(node.attrs.alt); });
+    assert.deepEqual(images, imported);
+    assert.equal(editor.state.doc.textContent, 'Keep these words');
+    assert.equal(editor.commands.undo(), true);
+    assert.deepEqual(editor.getJSON(), before);
+  } finally { editor.destroy(); element.remove(); }
+});
