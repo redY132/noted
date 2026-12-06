@@ -102,9 +102,9 @@ test('schema changes take effect immediately without rewriting existing content'
     editor.commands.indent();
     const before = json(editor);
     schema = 'outline';
-    assert.equal(editor.can().indent(), false);
-    assert.equal(editor.commands.indent(), false);
-    assert.equal(editor.commands.outdent(), false);
+    assert.equal(editor.can().indent(), true);
+    assert.equal(editor.commands.indent(), true);
+    assert.equal(editor.commands.outdent(), true);
     assert.deepEqual(json(editor), before);
     schema = 'compact';
     assert.equal(editor.commands.outdent(), true);
@@ -228,6 +228,29 @@ test('lifting the middle item of an imported list keeps both fragments independe
     assert.equal(lists[0].content![0].content![0].content![0].text, 'one');
     assert.equal(lists[1].content![0].content![0].content![0].text, 'three');
     assert.deepEqual(documentFromEditor(reopened, 'test-note').readingOrder, saved.readingOrder);
+  } finally { editor.destroy(); }
+});
+
+test('Enter then Tab in an Outline import indents the new paragraph and survives reopening', () => {
+  const row = {type:'indentGroup',attrs:{id:'import-row',inset:true},content:[p('Parent')]};
+  const editor = makeEditor([row], () => 'outline');
+  try {
+    editor.commands.setTextSelection(at(editor, 'Parent') + 'Parent'.length);
+    key(editor, 'Enter');
+    key(editor, 'Tab');
+    editor.commands.insertContent('Child');
+    const saved = documentFromEditor(editor.getJSON(), 'fixture');
+    const reopened = makeEditor(documentToEditor(saved).content!, () => 'outline');
+    try {
+      const group = json(reopened).content![0];
+      assert.equal(group.attrs!.id, 'import-row');
+      assert.equal(group.content![0].attrs!.indent, 0);
+      assert.equal(group.content![1].attrs!.indent, 1);
+      reopened.commands.setTextSelection(at(reopened, 'Child'));
+      key(reopened, 'Tab', true);
+      assert.equal(json(reopened).content![0].content![1].attrs!.indent, 0);
+      assert.equal(reopened.state.doc.textContent, 'ParentChild');
+    } finally { reopened.destroy(); }
   } finally { editor.destroy(); }
 });
 

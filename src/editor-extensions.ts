@@ -23,7 +23,7 @@ import { NoteBackground } from './note-background.ts';
 export const MAX_INDENT = 8;
 export const INDENT_STEP_EM = 2;
 export const indentationHint = (schema: SchemaId) => schema === 'outline'
-  ? 'Outline nests list items with Tab / Shift+Tab. Free paragraph indentation is disabled. Escape, then Tab leaves the editor.'
+  ? 'Tab / Shift+Tab indents paragraphs or nests list items. Outline headings stay aligned. Escape, then Tab leaves the editor.'
   : 'Tab / Shift+Tab indents paragraphs or nests list items. Escape, then Tab leaves the editor.';
 
 export function normalizeTextColor(value: unknown): string | null {
@@ -168,11 +168,11 @@ function changeIndent(delta: number, getSchemaId: () => SchemaId): Command {
       if (!fromItem || !toItem || fromItem.name !== toItem.name || fromItem.list !== toItem.list) return false;
       return delta > 0 ? commands.sinkListItem(fromItem.name) : commands.liftListItem(fromItem.name);
     }
-    if (getSchemaId() === 'outline') return false;
+    const outline = getSchemaId() === 'outline';
     const blocks: { node: ProseMirrorNode; position: number }[] = [];
     let unsupported = false;
     state.doc.nodesBetween(selection.from, selection.to, (node, position) => {
-      if (['bulletList', 'orderedList', 'taskList', 'table', 'codeBlock'].includes(node.type.name)) {
+      if (['bulletList', 'orderedList', 'taskList', 'table', 'codeBlock'].includes(node.type.name) || (outline && node.type.name === 'heading')) {
         unsupported = true;
         return false;
       }
