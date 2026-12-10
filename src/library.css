@@ -4,6 +4,24 @@
 .document-tool-dialog[data-library="agent"] label:has(input:enabled) { cursor:pointer; }
 .document-tool-dialog[data-library="agent"] .agent-folder:has(input:disabled) { color:var(--ui-muted); }
 [data-agent-hosted-command] { overflow-wrap:anywhere; }
+.agent-private-row { display:flex; align-items:center; gap:12px; justify-content:space-between; }
+.agent-private-row label { min-width:0; }
+.agent-private-row button { flex:none; }
+.document-tool-dialog.folder-privacy { width:min(470px,calc(100vw - 32px)); overflow-wrap:anywhere; }
+.folder-privacy h3 { font-size:16px; margin:18px 0 4px; }
+.folder-privacy fieldset { margin:16px 0 6px; border-radius:6px; min-width:0; }
+.document-tool-dialog.folder-privacy label { flex-direction:row; align-items:center; gap:9px; margin:0; min-height:44px; cursor:pointer; }
+.folder-privacy input { flex:none; margin:0; }
+.document-tool-dialog.folder-privacy label:has(input:disabled) { cursor:default; color:var(--ui-muted); }
+.folder-privacy [data-privacy-current] { margin-top:4px; color:var(--ui-muted); }
+.folder-privacy [data-privacy-summary] { font-weight:600; }
+.folder-privacy [data-privacy-effect] { margin-bottom:16px; }
+.folder-privacy .tool-actions { justify-content:flex-end; }
+.folder-privacy button, .agent-private-row button { min-height:44px; overflow-wrap:anywhere; }
+.folder-privacy [data-privacy-apply]:enabled { background:var(--accent); color:var(--accent-foreground); }
+.folder-privacy button:disabled { cursor:default; color:var(--ui-muted); }
+.folder-privacy :is(input,button):focus-visible, .agent-private-row button:focus-visible { outline:2px solid var(--accent-text); outline-offset:2px; }
+.folder-privacy [hidden] { display:none; }
 
 
 #library-ui-host label:has(> input[type="checkbox"]){display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:8px}#library-ui-host input[type="checkbox"]{width:auto;flex:0 0 auto;margin:0;align-self:center}

@@ -700,6 +700,29 @@ mod desktop {
         work(state, |s| s.agent_access()).await
     }
     #[tauri::command]
+    pub async fn folder_privacy(
+        state: State<'_, SharedGraph>,
+        id: String,
+    ) -> Result<crate::ai_privacy::FolderPrivacy, String> {
+        read_work(state, move |s| s.folder_privacy(&id)).await
+    }
+    #[tauri::command]
+    pub async fn set_folder_privacy(
+        state: State<'_, SharedStore>,
+        service: State<'_, Arc<crate::subscription::Service>>,
+        semantic: State<'_, Arc<crate::semantic::SemanticService>>,
+        change: crate::ai_privacy::PrivacyChange,
+    ) -> Result<(), String> {
+        let service = service.inner().clone();
+        work(state, move |s| {
+            s.set_folder_privacy(change)?;
+            service.stop_revoked_job(&s.root);
+            Ok(())
+        }).await?;
+        semantic.invalidate_scope();
+        Ok(())
+    }
+    #[tauri::command]
     pub async fn agent_shareable_folders(
         state: State<'_, SharedStore>,
     ) -> Result<Vec<String>, String> {
@@ -978,6 +1001,8 @@ mod desktop {
                 publish_private_import,
                 note_ai_allowed,
                 agent_access,
+                folder_privacy,
+                set_folder_privacy,
                 agent_shareable_folders,
                 set_agent_access,
                 create_formatting_request,

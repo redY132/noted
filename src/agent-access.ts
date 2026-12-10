@@ -35,6 +35,7 @@ type Choices = Awaited<ReturnType<AgentAPI['agentAccess']>>;
 export function initializeAgentAccess(
   dialog: HTMLDialogElement, api: AgentAPI, folders: () => Folder[], path: (id: string) => string,
   run: (action: () => Promise<void>) => void,
+  editPrivacy?: (id: string, saved: () => Promise<void>) => Promise<void>,
 ) {
   const find = <T extends HTMLElement>(selector: string) => dialog.querySelector<T>(selector)!;
   const enabled = find<HTMLInputElement>('[data-agent-enabled]');
@@ -50,10 +51,10 @@ export function initializeAgentAccess(
   let allowed = new Set<string>();
   let loaded = false;
 
-  function render(choices: Choices) {
-    enabled.checked = choices.enabled;
-    hosted.checked = choices.allowHosted ?? false;
-    const selected = new Set(choices.folderIds);
+  function render(access: Choices) {
+    enabled.checked = access.enabled;
+    hosted.checked = access.allowHosted ?? false;
+    const selected = new Set(access.folderIds);
     const rows = folders().map(folder => {
       const label = dialog.ownerDocument.createElement('label');
       const input = dialog.ownerDocument.createElement('input');
@@ -62,12 +63,40 @@ export function initializeAgentAccess(
       input.value = folder.id;
       input.disabled = !allowed.has(folder.id);
       input.checked = !input.disabled && selected.has(folder.id);
-      label.append(input, path(folder.id) + (input.disabled ? ' (Private, sharing unavailable)' : ''));
+      const name = path(folder.id);
+      label.append(input, name + (input.disabled ? ' (Private)' : ''));
+      if (input.disabled && editPrivacy) {
+        const row = dialog.ownerDocument.createElement('div');
+        row.className = 'agent-private-row';
+        const button = dialog.ownerDocument.createElement('button');
+        button.type = 'button';
+        button.textContent = 'Privacy';
+        button.setAttribute('aria-label', 'Privacy for ' + name);
+        button.onclick = () => void editPrivacy(folder.id, async () => {
+          const draft = choices();
+          save.disabled = true;
+          try {
+            allowed = new Set(await api.agentShareableFolders());
+            render(draft);
+            status.textContent = 'Privacy updated. Check the folders you want to share and save your access choices.';
+          } catch {
+            loaded = false;
+            list.replaceChildren();
+            status.textContent = 'Privacy updated. Reopen Agent access to refresh the folder list.';
+          }
+          save.disabled = !loaded;
+          const updated = Array.from(list.querySelectorAll('input')).find(el => el.value === folder.id);
+          if (updated && !updated.disabled) updated.focus();
+          else (updated?.closest('.agent-private-row')?.querySelector('button') ?? save).focus();
+        });
+        row.append(label, button);
+        return row;
+      }
       return label;
     });
     list.replaceChildren(...rows);
     if (!rows.length) list.textContent = 'Create a folder to share notes here.';
-    status.textContent = choices.enabled
+    status.textContent = access.enabled
       ? 'Local bridge enabled. Agents can read checked folders and explicit one-note requests. Private notes stay excluded.'
       : 'Access is disabled.';
   }

@@ -259,6 +259,7 @@ impl Service {
             .current
             .lock()
             .map_err(|_| "Subscription job lock failed")?;
+        crate::agent::request(&root, &request.id)?;
         if let Some(j) = current.as_ref() {
             let i = j.info.lock().map_err(|_| "Subscription job lock failed")?;
             if i.request_id == request.id && ["running", "completed"].contains(&i.phase.as_str()) {
@@ -312,6 +313,17 @@ impl Service {
             return Err("This request is no longer active".into());
         }
         Ok(i.clone())
+    }
+    pub fn stop_revoked_job(&self, root: &Path) {
+        let active = self.current.lock().ok().and_then(|current| {
+            let info = current.as_ref()?.info.lock().ok()?;
+            (info.phase == "running").then(|| info.clone())
+        });
+        if let Some(job) = active {
+            if crate::agent::request(root, &job.request_id).is_err() {
+                let _ = self.cancel(Some(&job.id));
+            }
+        }
     }
     pub fn cancel(&self, id: Option<&str>) -> Result<()> {
         let c = self

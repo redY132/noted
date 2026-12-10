@@ -661,11 +661,11 @@ struct QueryScope {
     bindings: HashMap<u64, Vec<String>>,
 }
 impl Engine {
-    fn sync_privacy(&mut self, root: &Path) -> Result<bool> {
+    fn sync_privacy(&mut self, root: &Path) -> Result<Option<Vec<String>>> {
         let gate = crate::ai_privacy::Gate::load(root)?;
         let signature = gate.signature();
         if self.privacy_signature == signature {
-            return Ok(false);
+            return Ok(None);
         }
         let ids: Vec<String> = {
             let mut st = self.db.prepare("SELECT id FROM notes").map_err(err)?;
@@ -684,7 +684,7 @@ impl Engine {
         self.query_vectors.clear();
         self.query_scopes.clear();
         self.privacy_signature = signature;
-        Ok(true)
+        Ok(Some(denied))
     }
     fn missing(&self, available: &HashSet<String>) -> Result<Vec<String>> {
         let mut st = self.db.prepare("SELECT id FROM notes").map_err(err)?;
@@ -917,6 +917,7 @@ impl Engine {
             let mut vectors = if missing.is_empty() {
                 vec![]
             } else {
+                crate::ai_privacy::ensure_note(self.directory.parent().ok_or("Missing workspace")?, id)?;
                 self.model.embed(&missing, Some(4)).map_err(err)?
             }
             .into_iter();
@@ -1463,13 +1464,19 @@ fn worker_loop(root: PathBuf, shared: Arc<Mutex<Shared>>, rx: mpsc::Receiver<Com
             }
         }
         match engine.as_mut().unwrap().sync_privacy(&root) {
-            Ok(true) => {
+            Ok(Some(denied)) => {
+                // Eligibility can change without a note file changing on disk.
+                for id in denied {
+                    seen.remove(&id);
+                }
+                scan = Instant::now() - Duration::from_secs(60);
                 let mut s = shared.lock().unwrap();
                 s.cache.clear();
                 s.queries.invalidate();
                 s.queries.scope_generation += 1;
+                s.status.generation += 1;
             }
-            Ok(false) => {}
+            Ok(None) => {}
             Err(e) => {
                 let mut s = shared.lock().unwrap();
                 s.cache.clear();

@@ -1,6 +1,15 @@
 # Private imports and AI exclusion
 
-Updated November 4, 2026. Private imports have a hard denial independent of optional Agent access selections. There is no UI action that removes this denial. The real Logseq trial remains blocked at preflight; this protection has been verified with synthetic imports, not applied to the personal library.
+Private imports start with AI features blocked. You can change this later for a specific folder in the desktop app. Installing an update never changes your choices.
+
+## Change folder privacy
+
+1. Open **Manage folders**, select the folder and click **Privacy**. You can also click **Privacy** beside a private folder in **Agent access**. If a parent folder is private, review that parent first.
+2. Choose **Allow AI features**. By default this changes the folder for future notes. Existing private notes and subfolders stay protected. Select **Include subfolders** to extend the change to descendants and **Include existing private notes** to release the existing notes in the selected scope. You can return later to include notes you left private.
+3. Choose **Review change**, check the folder path and counts, then **Confirm change**. The app rechecks the saved notes, folder tree, privacy policy and grants. Reopen Privacy if anything changed. Notes in Trash and notes moved elsewhere are outside the release.
+4. In **Agent access**, select each folder the agent may read and save your choices. Allowing AI features alone grants no agent access. Local semantic indexing can resume if already enabled. Explicit AI formatting requests remain separate.
+
+To block AI again, choose **Private**, review the scope and select **Make private**. This covers the entire tree and all its saved notes. Affected folder grants are cleared and related formatting requests expire. Previously transmitted text cannot be recalled. If a save is interrupted, permissions may already have been revoked before the new policy takes effect. Reopen both panels to check.
 
 ## What is excluded
 

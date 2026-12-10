@@ -1,4 +1,5 @@
 import {agentAccessMarkup,initializeAgentAccess} from './agent-access';
+import {initializeFolderPrivacy} from './folder-privacy';
 import {initializeComponentSuggestions} from './component-suggestions-ui';
 import {initializeAIFormatting} from './ai-formatting-ui';
 import {initializeReview} from './review-ui';
@@ -50,7 +51,17 @@ export function initializeLibrary(host:HTMLElement,o:{activityHost?:HTMLElement;
  $('[data-keep-both]').onclick=()=>run(async()=>{const fresh=snapshot();if(!recoverySnapshot||JSON.stringify(fresh)!==JSON.stringify(recoverySnapshot)){recoverySnapshot=fresh;$('[data-conflict-draft]').textContent=readable(fresh);throw new Error('Draft changed. Review the latest draft and click Keep both again.');}const saved=await api.recoverDraft(fresh);o.adopt(saved);recoverySnapshot=null;dialog('conflict').close();await o.refresh();});
  const reviewUI=initializeReview($('[data-review-host]'),{api,folders:o.folders,open:async id=>{await o.open(id);return o.note()?.id===id;},focusEditor:()=>o.editor()?.view.focus()});
 
- const agent=initializeAgentAccess(dialog('agent'),api,o.folders,location,run);
+ const privacy=initializeFolderPrivacy(host,api,location,o.flush);
+ const agent=initializeAgentAccess(dialog('agent'),api,o.folders,location,run,privacy.open);
+ if(!browserPreview){
+  const picker=$<HTMLSelectElement>('[data-folder-picker]');
+  const privacyButton=document.createElement('button');
+  privacyButton.type='button';
+  privacyButton.textContent='Privacy';
+  privacyButton.dataset.folderPrivacy='';
+  privacyButton.onclick=()=>void privacy.open(picker.value);
+  picker.closest('label')!.after(privacyButton);
+ }
  return {open:(name:string,folderId?:string)=>run(async()=>{
   if(name==='agent'){
    if(browserPreview)throw new Error('The agent bridge requires the desktop app.');
