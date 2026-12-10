@@ -2,6 +2,12 @@
 
 Status: Early planning. This document will evolve as the app is discussed; nothing is final unless explicitly agreed.
 
+## Folder privacy
+
+Private imports remain excluded from AI by default. The desktop user may review and change folder privacy from Manage folders or a private row in Agent access. Allowing AI features for a folder leaves existing private notes and descendant folders protected unless the user selects each scope. A private ancestor takes precedence. The review identifies the saved folder, shows counts, and requires a second action to commit. A changed snapshot requires a fresh review.
+
+Making a folder private protects all of its saved notes and descendants. Affected agent grants and active formatting requests must never silently reactivate. Allowing AI makes the selected content eligible for opted-in local semantic processing and explicit formatting. Local and hosted agent access still require their own saved authorizations. Changing privacy leaves note files, revisions, assets, connections, Trash and unrelated folders intact.
+
 ## Product direction
 
 Noted is an open-source desktop note-taking app with extensive visual customization and optional AI assistance. Notes are expressive, webpage-like documents, with an experience comparable in freedom to Google Drawings.

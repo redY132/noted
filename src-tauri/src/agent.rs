@@ -175,11 +175,54 @@ impl Store {
                 }
             }
         }
+        self.write_agent_access(&a)?;
+        Ok(a)
+    }
+    pub(crate) fn write_agent_access(&self, access: &Access) -> Result<()> {
         atomic_write(
             &self.root.join("agent-access.json"),
-            &serde_json::to_vec_pretty(&a).map_err(err)?,
-        )?;
-        Ok(a)
+            &serde_json::to_vec_pretty(access).map_err(err)?,
+        )
+    }
+    pub(crate) fn expire_private_requests(
+        &self,
+        affected: &std::collections::BTreeSet<String>,
+        policy: &crate::ai_privacy::Policy,
+    ) -> Result<()> {
+        let dir = self.root.join("agent-requests");
+        if !dir.exists() {
+            return Ok(());
+        }
+        ordinary(&dir, true)?;
+        let last_exclusion = policy.folder_ids.is_empty()
+            && policy.note_ids.is_empty()
+            && crate::ai_privacy::Gate::load(&self.root)?.has_private();
+        for entry in fs::read_dir(dir).map_err(err)? {
+            let path = entry.map_err(err)?.path();
+            if path.extension().and_then(|s| s.to_str()) != Some("json") {
+                continue;
+            }
+            let mut r: Request = serde_json::from_slice(&read(&path, MAX_REQUEST)?).map_err(err)?;
+            let guide = r
+                .schema
+                .as_ref()
+                .and_then(|s| s.get("sourceNoteId"))
+                .and_then(Value::as_str);
+            let legacy = guide.is_none()
+                && last_exclusion
+                && r.schema.as_ref().is_some_and(|s| s.get("guide").is_some());
+            if (affected.contains(&r.note_id)
+                || guide.is_some_and(|id| affected.contains(id))
+                || legacy)
+                && chrono::DateTime::parse_from_rfc3339(&r.expires_at)
+                    .is_ok_and(|t| t >= Utc::now())
+            {
+                // Keep the local history, but never revive a pending one-note authorization.
+                r.expires_at = "1970-01-01T00:00:00Z".into();
+                atomic_write(&path, &serde_json::to_vec(&r).map_err(err)?)?;
+            }
+        }
+        Ok(())
     }
     pub fn create_formatting_request(&self, id: &str, prompt: String) -> Result<Request> {
         if !self.agent_access()?.enabled {

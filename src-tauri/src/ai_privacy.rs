@@ -1,9 +1,11 @@
-//! Append-only private-note exclusion, independent of optional MCP grants.
-//! Imported IDs are denied before canonical files exist. No API removes denial.
+//! Imports and moves can only add exclusions. Only a reviewed folder privacy
+//! change in the desktop app can remove them, independently of agent grants.
+mod folder;
 use crate::{
     library::ordinary,
     store::{atomic_write, valid_id, Note, Store},
 };
+pub use folder::{FolderPrivacy, PrivacyChange};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -69,7 +71,10 @@ fn read(root: &Path) -> Result<Policy> {
 // real restore. It prevents old companions from ignoring the new deny file.
 pub fn compatible_fence(root: &Path) -> bool {
     bounded(&root.join(LEGACY_FENCE), 4096).ok().as_deref() == Some(FENCE_MAGIC)
-        && read(root).is_ok_and(|p| !p.note_ids.is_empty() || !p.folder_ids.is_empty())
+        && root.join(FILE).exists()
+        && read(root).is_ok_and(|p| {
+            !p.note_ids.is_empty() || !p.folder_ids.is_empty() || root.join(REQUIRED).exists()
+        })
 }
 pub(crate) fn ensure_legacy_fence(root: &Path) -> Result<()> {
     let p = read(root)?;
@@ -96,6 +101,9 @@ pub(crate) fn complete_restore(root: &Path) -> Result<()> {
     Ok(())
 }
 fn write(root: &Path, p: &Policy) -> Result<()> {
+    if p.note_ids.len() > 100000 || p.folder_ids.len() > 20000 {
+        return Err(INVALID.into());
+    }
     // Fence older clients before publishing any private payload.
     let fence = root.join(LEGACY_FENCE);
     if fence.exists() && bounded(&fence, 4096)?.as_slice() != FENCE_MAGIC {
@@ -107,7 +115,12 @@ fn write(root: &Path, p: &Policy) -> Result<()> {
     atomic_write(
         &root.join(FILE),
         &serde_json::to_vec(p).map_err(|_| INVALID)?,
-    )
+    )?;
+    if p.note_ids.is_empty() && p.folder_ids.is_empty() {
+        // Empty is a valid committed policy even if interrupted before cleanup.
+        let _ = fs::remove_file(fence);
+    }
+    Ok(())
 }
 pub struct Gate<'a> {
     root: &'a Path,
@@ -213,9 +226,6 @@ pub(crate) fn deny_batch(
         valid_id(&id)?;
         p.folder_ids.insert(id);
     }
-    if p.note_ids.len() > 100000 || p.folder_ids.len() > 20000 {
-        return Err(INVALID.into());
-    }
     write(root, &p)
 }
 pub(crate) fn verify_batch(root: &Path, notes: &[String], folder: &str) -> Result<()> {
@@ -246,9 +256,7 @@ pub(crate) fn inherit(root: &Path, source: &str, target: &str) -> Result<()> {
 }
 pub(crate) fn protect_move(store: &Store, folder: &crate::store::Folder) -> Result<()> {
     let gate = Gate::load(&store.root)?;
-    if !gate.policy.folder_ids.contains(&folder.id)
-        && gate.allows_folder(folder.parent_id.as_deref())?
-    {
+    if gate.allows_folder(Some(&folder.id))? && gate.allows_folder(folder.parent_id.as_deref())? {
         return Ok(());
     }
     let mut folders = BTreeSet::from([folder.id.clone()]);

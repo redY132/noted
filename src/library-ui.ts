@@ -1,4 +1,5 @@
 import {agentAccessMarkup,initializeAgentAccess} from './agent-access';
+import {initializeFolderPrivacy} from './folder-privacy';
 import {initializeComponentSuggestions} from './component-suggestions-ui';
 import {restoreRecoveredEditorFocus} from './recovery-focus';
 import {initializeAIFormatting} from './ai-formatting-ui';
@@ -58,7 +59,17 @@ export function initializeLibrary(host:HTMLElement,o:{schemaDefinitions?:()=>imp
 
  const study=initializeStudy($('[data-study-host]'),{notes:api.notes,workspace:async()=>(await api.status()).path,load:api.load,current:()=>o.note()?.id,open:async id=>{await o.open(id);return o.note()?.id===id;},focusEditor:()=>o.editor()?.view.focus()});
 
- const agent=initializeAgentAccess(dialog('agent'),api,o.folders,location,run);
+ const privacy=initializeFolderPrivacy(host,api,location,o.flush);
+ const agent=initializeAgentAccess(dialog('agent'),api,o.folders,location,run,privacy.open);
+ if(!browserPreview){
+  const picker=$<HTMLSelectElement>('[data-folder-picker]');
+  const privacyButton=document.createElement('button');
+  privacyButton.type='button';
+  privacyButton.textContent='Privacy';
+  privacyButton.dataset.folderPrivacy='';
+  privacyButton.onclick=()=>void privacy.open(picker.value);
+  picker.closest('label')!.after(privacyButton);
+ }
  return {open:(name:string,folderId?:string)=>run(async()=>{
   if(name==='agent'){
    if(browserPreview)throw new Error('The agent bridge requires the desktop app.');

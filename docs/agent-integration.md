@@ -10,6 +10,8 @@ The existing personal-workspace MCP registration is separate from this isolated 
 
 ## Connect and choose access
 
+If a folder is marked **Private**, click **Privacy** next to it and [review its AI settings](ai-privacy.md#change-folder-privacy). After you confirm the change, select the newly eligible folders and save your access choices.
+
 1. Build the desktop app with `npm run desktop:build`, and the companion with `npm run agent:build`. Keep `noted.exe` and `noted-agent.exe` together. The companion needs no Node runtime or network listener.
 2. Show folder navigation using the upper-left toggle. Open **Agent access**. Each checkbox names a full folder path. Select exact folders, then enable the local bridge and save. Descendants are separate selections. Private folders and their descendants are marked **Private** and cannot be selected. If a selected folder becomes private before you save, Noted leaves the saved permissions unchanged. Review the remaining selections and save again. Empty selection exposes no library notes, but explicit one-note formatting requests can still be read while the bridge is enabled.
 3. The dialog supplies a `[mcp_servers.noted]` configuration with the executable and absolute workspace path. Review and add it in a local client's MCP settings, then restart that client. Noted does not change the client's configuration, create credentials, accept agreements or select a paid provider.
