@@ -146,21 +146,33 @@ impl Store {
     pub fn agent_access(&self) -> Result<Access> {
         access(&self.root)
     }
+    pub fn agent_shareable_folders(&self) -> Result<Vec<String>> {
+        let privacy = crate::ai_privacy::Gate::load(&self.root)?;
+        let mut allowed = Vec::new();
+        for folder in self.list_folders()? {
+            if privacy.allows_folder(Some(&folder.id))? {
+                allowed.push(folder.id);
+            }
+        }
+        Ok(allowed)
+    }
     pub fn set_agent_access(&self, mut a: Access) -> Result<Access> {
         if a.folder_ids.len() > 1000 {
             return Err("Too many folders".into());
         }
-        let privacy = crate::ai_privacy::Gate::load(&self.root)?;
-        let folders = self.list_folders()?;
         a.folder_ids.sort();
         a.folder_ids.dedup();
-        for id in &a.folder_ids {
-            if !privacy.allows_folder(Some(id))? {
-                return Err(crate::ai_privacy::DENIED.into());
-            }
-            valid_id(id)?;
-            if !folders.iter().any(|f| &f.id == id) {
-                return Err("Selected folder is missing".into());
+        if a.enabled || a.allow_hosted || !a.folder_ids.is_empty() {
+            let privacy = crate::ai_privacy::Gate::load(&self.root)?;
+            let folders = self.list_folders()?;
+            for id in &a.folder_ids {
+                valid_id(id)?;
+                if !folders.iter().any(|f| &f.id == id) {
+                    return Err("Selected folder is missing".into());
+                }
+                if !privacy.allows_folder(Some(id))? {
+                    return Err(crate::ai_privacy::DENIED.into());
+                }
             }
         }
         atomic_write(
@@ -723,6 +735,68 @@ pub fn serve_for(root: &Path, hosted: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn agent_choices_exclude_private_trees_and_recheck_stale_selections() {
+        let t = tempfile::tempdir().unwrap();
+        let mut store = Store::open(t.path()).unwrap();
+        let shared = store.create_folder("Shareable".into(), None).unwrap();
+        let protected = store.create_folder("Protected".into(), None).unwrap();
+        let nested = store
+            .create_folder("Nested".into(), Some(protected.id.clone()))
+            .unwrap();
+        let public_note = store
+            .create_note("Public".into(), Some(shared.id.clone()))
+            .unwrap();
+        let saved = Access {
+            enabled: true,
+            allow_hosted: false,
+            folder_ids: vec![shared.id.clone()],
+        };
+        store.set_agent_access(saved.clone()).unwrap();
+        assert_eq!(store.agent_shareable_folders().unwrap().len(), 3);
+        crate::ai_privacy::deny_batch(&store.root, [], [protected.id.clone()]).unwrap();
+        assert_eq!(
+            store.agent_shareable_folders().unwrap(),
+            [shared.id.clone()]
+        );
+        for blocked in [protected.id, nested.id] {
+            let rejected = Access {
+                enabled: true,
+                allow_hosted: true,
+                folder_ids: vec![shared.id.clone(), blocked],
+            };
+            assert_eq!(
+                store.set_agent_access(rejected).unwrap_err(),
+                crate::ai_privacy::DENIED
+            );
+            let current = store.agent_access().unwrap();
+            assert!(current.enabled && !current.allow_hosted);
+            assert_eq!(current.folder_ids, saved.folder_ids);
+        }
+        store.set_agent_access(saved).unwrap();
+        assert!(call(&store.root, "get_note", &json!({"id":public_note.id})).is_ok());
+        store.set_agent_access(Access::default()).unwrap();
+        assert!(call(&store.root, "get_note", &json!({"id":public_note.id})).is_err());
+    }
+
+    #[test]
+    fn invalid_privacy_blocks_new_grants_but_allows_full_revocation() {
+        let t = tempfile::tempdir().unwrap();
+        let store = Store::open(t.path()).unwrap();
+        let enabled = Access {
+            enabled: true,
+            allow_hosted: true,
+            folder_ids: vec![],
+        };
+        store.set_agent_access(enabled.clone()).unwrap();
+        fs::write(store.root.join("ai-private.json"), b"malformed").unwrap();
+        assert!(store.agent_shareable_folders().is_err());
+        assert!(store.set_agent_access(enabled).is_err());
+        store.set_agent_access(Access::default()).unwrap();
+        let saved = store.agent_access().unwrap();
+        assert!(!saved.enabled && !saved.allow_hosted && saved.folder_ids.is_empty());
+    }
+
     #[test]
     fn access_is_exact_live_and_revocable() {
         let t = tempfile::tempdir().unwrap();
