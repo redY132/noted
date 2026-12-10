@@ -219,6 +219,7 @@ export const api = {
   reviewAction:(id:string,action:string)=>call<void>('review_action',{id,action}),
   noteAIAllowed:(id:string)=>browserPreview?Promise.resolve(true):call<boolean>('note_ai_allowed',{id}),
   agentAccess:()=>call<{enabled:boolean;allowHosted?:boolean;folderIds:string[]}>('agent_access'),
+  agentShareableFolders:()=>call<string[]>('agent_shareable_folders'),
   setAgentAccess:(access:{enabled:boolean;allowHosted?:boolean;folderIds:string[]})=>call<{enabled:boolean;allowHosted?:boolean;folderIds:string[]}>('set_agent_access',{access}),
   hostedAgentLaunch:()=>call<{program:string;arguments:string[];commandLine:string;liveConnectionVerified:boolean}>('hosted_agent_launch'),
   agentConfiguration:()=>call<string>('agent_configuration'),

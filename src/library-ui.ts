@@ -1,3 +1,4 @@
+import {agentAccessMarkup,initializeAgentAccess} from './agent-access';
 import {initializeComponentSuggestions} from './component-suggestions-ui';
 import {initializeAIFormatting} from './ai-formatting-ui';
 import {initializeReview} from './review-ui';
@@ -11,11 +12,30 @@ export function initializeLibrary(host:HTMLElement,o:{activityHost?:HTMLElement;
  <dialog class="document-tool-dialog" data-library="folders" aria-label="Manage folders"><div class="tool-heading"><h2>Manage folders</h2><button data-library-close>Close</button></div><label>Folder<select data-folder-picker></select></label><label>Name<input data-folder-edit-name maxlength="100"></label><label>Icon on this device<select data-folder-edit-icon>${folderIcons.map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></label><label>Inside<select data-folder-edit-parent></select></label><button data-folder-save>Save folder</button><p>Folder IDs, note locations and links survive a rename or move. Icons stay on this device. A move does not share notes in subfolders with an agent.</p></dialog>
  <dialog class="document-tool-dialog" data-library="conflict" aria-label="Recover unsaved draft"><div class="tool-heading"><h2>Recover unsaved draft</h2><button data-library-close>Close</button></div><p>Keep both saves your open draft as a separate note, including its local images. The version on disk keeps its original ID and incoming links.</p><div class="conflict-columns"><section><h3>Open draft</h3><pre data-conflict-draft></pre></section><section><h3>Saved on disk</h3><pre data-conflict-disk></pre></section></div><button data-keep-both>Keep both and open recovered draft</button><p role="status" data-conflict-status></p></dialog>
  <div data-review-host></div>
- <dialog class="document-tool-dialog" data-library="agent" aria-label="Agent access"><div class="tool-heading"><h2>Agent access</h2><button data-library-close>Close</button></div><p>Select folders an agent may search and read while you use it. Subfolders are separate selections. Saved text only; Trash, images, executable components and other folders stay outside retrieval.</p><p>The connected agent may send retrieved text to its model provider. Revoking access prevents future reads; it cannot recall copies already read. Enabling this bridge does not install it in an agent or send notes by itself.</p><label><input type="checkbox" data-agent-enabled> Enable local agent bridge</label><label><input type="checkbox" data-agent-hosted> Also allow these folders and active formatting requests through an approved hosted-chat connection</label><p>Hosted chats need a private tunnel and plugin approval. Local registration does not connect a hosted chat. Leave this off until you have reviewed that connection.</p><div class="agent-health" role="status"><p data-agent-local-health>Local tool transport: not yet checked.</p><p data-agent-hosted-health>Hosted-chat connection: unverified.</p><button data-agent-health-refresh>Refresh connection status</button></div><div data-agent-folders></div><button data-agent-save>Save access choices</button><button data-agent-revoke>Revoke all access</button><p role="status" data-agent-status></p><details><summary>Connect a local Codex / MCP client</summary><p>Add this server in your client's MCP settings, then restart it. Keep noted-agent.exe beside Noted.exe. No token or network port is needed. Web chats need a separate approved remote integration.</p><pre data-agent-config></pre><button data-agent-copy>Copy configuration</button></details><details><summary>Connect this hosted chat</summary><p>Use a private Secure MCP Tunnel associated with your ChatGPT workspace. The command below serves the hosted audience and keeps Noted's folder and revocation checks. Copying it does not start a tunnel, create credentials, install a plugin or send notes.</p><pre data-agent-hosted-command></pre><button data-agent-hosted-copy>Copy hosted server command</button><p>A restricted runtime key, tunnel/workspace association and explicit custom-plugin approval must be completed in the official account interface. This connection is unverified until a tool call succeeds from the hosted chat. Keep runtime keys out of chat and configuration text.</p></details></dialog>
+ ${agentAccessMarkup}
 `;
  const componentHost=document.createElement('div');host.append(componentHost);const componentSuggestions=initializeComponentSuggestions(componentHost,{editor:o.editor,note:o.note,flush:o.flush,persist:async definition=>{await api.saveDocumentDefinition('component',definition);},error:o.error});
  const aiHost=document.createElement('div');host.append(aiHost);const ai=initializeAIFormatting(aiHost,{api,native:!browserPreview,activityHost:o.activityHost,openNote:o.open,schema:o.schema,note:o.note,editor:o.editor,flush:o.flush,error:o.error,componentProposal:componentSuggestions.open,proposal:o.proposal});
- const $=<T extends HTMLElement>(s:string)=>host.querySelector<T>(s)!;const dialog=(id:string)=>$<HTMLDialogElement>(`[data-library="${id}"]`);let busy=false;const run=(f:()=>void|Promise<void>)=>{if(busy)return;busy=true;void Promise.resolve().then(f).catch(e=>{for(const d of host.querySelectorAll<HTMLDialogElement>('dialog[open]')){let status=d.querySelector<HTMLElement>('[role="status"]');if(!status){status=document.createElement('p');status.setAttribute('role','status');d.append(status);}status.textContent=e instanceof Error?e.message:String(e);}o.error(e);}).finally(()=>{busy=false;});};
+ const $=<T extends HTMLElement>(s:string)=>host.querySelector<T>(s)!;
+ const dialog=(id:string)=>$<HTMLDialogElement>(`[data-library="${id}"]`);
+ let busy=false;
+ const run=(f:()=>void|Promise<void>)=>{
+  if(busy)return;
+  busy=true;
+  void Promise.resolve().then(f).catch(e=>{
+   for(const d of host.querySelectorAll<HTMLDialogElement>('dialog[open]')){
+    let status=d.querySelector<HTMLElement>('[data-agent-status],[data-conflict-status],[data-library-error]');
+    if(!status){
+     status=document.createElement('p');
+     status.dataset.libraryError='';
+     status.setAttribute('role','alert');
+     d.append(status);
+    }
+    status.textContent=e instanceof Error?e.message:String(e);
+   }
+   o.error(e);
+  }).finally(()=>{busy=false;});
+ };
  for(const b of host.querySelectorAll<HTMLButtonElement>('[data-library-close]'))b.onclick=()=>b.closest('dialog')!.close();
  const location=(id:string)=>{const names:string[]=[],seen=new Set<string>();let next:string|null=id;while(next&&!seen.has(next)){seen.add(next);const f=o.folders().find(f=>f.id===next);if(!f)break;names.unshift(f.name);next=f.parentId;}return names.join(' / ');};
  const readable=(note:Note)=>{const walk=(value:import('@tiptap/core').JSONContent):string=>(value.text??'')+(value.content??[]).map(walk).join(value.type==='doc'?'\n':'');let text:string;if(note.document){const d=note.document;text=d.readingOrder.map(id=>{const obj=d.objects[id];return obj.kind==='richText'?walk(obj.content):obj.kind==='image'?'[Image: '+obj.alt+']':obj.fallback;}).join('\n\n');}else{text=walk(note.content);}return note.title+'\n\n'+text.slice(0,12000)+(text.length>12000?'\n[Preview shortened; the full note will be preserved.]':'');};
@@ -30,13 +50,28 @@ export function initializeLibrary(host:HTMLElement,o:{activityHost?:HTMLElement;
  $('[data-keep-both]').onclick=()=>run(async()=>{const fresh=snapshot();if(!recoverySnapshot||JSON.stringify(fresh)!==JSON.stringify(recoverySnapshot)){recoverySnapshot=fresh;$('[data-conflict-draft]').textContent=readable(fresh);throw new Error('Draft changed. Review the latest draft and click Keep both again.');}const saved=await api.recoverDraft(fresh);o.adopt(saved);recoverySnapshot=null;dialog('conflict').close();await o.refresh();});
  const reviewUI=initializeReview($('[data-review-host]'),{api,folders:o.folders,open:async id=>{await o.open(id);return o.note()?.id===id;},focusEditor:()=>o.editor()?.view.focus()});
 
- let healthTimer:ReturnType<typeof setTimeout>|undefined;
- async function health(){if(browserPreview)return;const s=await api.agentConnectionStatus();$('[data-agent-local-health]').textContent=s.localTransportActive?'Local tool transport: active handshake observed. Sharing is controlled separately.':'Local tool transport: no active handshake observed. Refresh/restart your local client if configured.';$('[data-agent-hosted-health]').textContent=(s.hostedTransportActive?'Hosted-mode transport observed. ':'')+'This hosted chat has not been verified by this status check.';}
- function pollHealth(){clearTimeout(healthTimer);if(!dialog('agent').open)return;void health().catch(()=>{}).finally(()=>{if(dialog('agent').open)healthTimer=setTimeout(pollHealth,3000);});}
- dialog('agent').addEventListener('close',()=>clearTimeout(healthTimer));
- $('[data-agent-health-refresh]').onclick=()=>run(health);
- async function agent(){if(browserPreview)throw new Error('The agent bridge requires the desktop app.');const a=await api.agentAccess();$<HTMLInputElement>('[data-agent-enabled]').checked=a.enabled;$<HTMLInputElement>('[data-agent-hosted]').checked=a.allowHosted??false;$('[data-agent-folders]').innerHTML=o.folders().map(f=>`<label class="agent-folder"><input type="checkbox" value="${f.id}" ${a.folderIds.includes(f.id)?'checked':''}> ${esc(location(f.id))}</label>`).join('')||'<p>Create folders to select them here.</p>';$('[data-agent-config]').textContent=await api.agentConfiguration();$('[data-agent-hosted-command]').textContent=(await api.hostedAgentLaunch()).commandLine;$('[data-agent-status]').textContent=a.enabled?'Local bridge enabled. Only checked folders and explicit one-note requests are available.':'Access is disabled.';}
- $('[data-agent-save]').onclick=()=>run(async()=>{await api.setAgentAccess({enabled:$<HTMLInputElement>('[data-agent-enabled]').checked,allowHosted:$<HTMLInputElement>('[data-agent-hosted]').checked,folderIds:[...host.querySelectorAll<HTMLInputElement>('[data-agent-folders] input:checked')].map(i=>i.value)});await agent();});$('[data-agent-revoke]').onclick=()=>run(async()=>{await api.cancelSubscription();await api.setAgentAccess({enabled:false,allowHosted:false,folderIds:[]});await agent();});$('[data-agent-copy]').onclick=()=>run(()=>navigator.clipboard.writeText($('[data-agent-config]').textContent??''));
- $('[data-agent-hosted-copy]').onclick=()=>run(()=>navigator.clipboard.writeText($('[data-agent-hosted-command]').textContent??''));
- return {open:(name:string,folderId?:string)=>run(async()=>{if(name==='ai'||name==='ai-schema'){await ai.open(name==='ai-schema');return;}if(name==='review'){reviewUI.show();return;}if(name==='trash')await trash();if(name==='folders'){if(!o.folders().length)throw new Error('Create a folder first.');$('[data-folder-picker]').innerHTML=folderOptions('Choose folder').replace('<option value="">Choose folder</option>','');if(folderId&&o.folders().some(f=>f.id===folderId))$<HTMLSelectElement>('[data-folder-picker]').value=folderId;chooseFolder();}if(name==='agent'){await agent();await health();}if(name==='conflict'){recoverySnapshot=snapshot();$('[data-conflict-draft]').textContent=readable(recoverySnapshot);try{const saved=await api.load(recoverySnapshot.id);$('[data-conflict-disk]').textContent=readable(saved);}catch(e){$('[data-conflict-disk]').textContent=String(e);} }dialog(name).showModal();if(name==='agent')pollHealth();}),trashCurrent:()=>run(async()=>{dialog('trash').showModal();$('[data-trash-list]').textContent='Saving and moving note to Trash…';await o.flush();const n=o.note();if(!n)return;await api.trashNote(n);o.closed();await o.refresh();await trash();})};
+ const agent=initializeAgentAccess(dialog('agent'),api,o.folders,location,run);
+ return {open:(name:string,folderId?:string)=>run(async()=>{
+  if(name==='agent'){
+   if(browserPreview)throw new Error('The agent bridge requires the desktop app.');
+   await agent.open();
+   return;
+  }
+  if(name==='ai'||name==='ai-schema'){await ai.open(name==='ai-schema');return;}
+  if(name==='review'){reviewUI.show();return;}
+  if(name==='trash')await trash();
+  if(name==='folders'){
+   if(!o.folders().length)throw new Error('Create a folder first.');
+   $('[data-folder-picker]').innerHTML=folderOptions('Choose folder').replace('<option value="">Choose folder</option>','');
+   if(folderId&&o.folders().some(f=>f.id===folderId))$<HTMLSelectElement>('[data-folder-picker]').value=folderId;
+   chooseFolder();
+  }
+  if(name==='conflict'){
+   recoverySnapshot=snapshot();
+   $('[data-conflict-draft]').textContent=readable(recoverySnapshot);
+   try{const saved=await api.load(recoverySnapshot.id);$('[data-conflict-disk]').textContent=readable(saved);}
+   catch(e){$('[data-conflict-disk]').textContent=String(e);}
+  }
+  dialog(name).showModal();
+ }),trashCurrent:()=>run(async()=>{dialog('trash').showModal();$('[data-trash-list]').textContent='Saving and moving note to Trash…';await o.flush();const n=o.note();if(!n)return;await api.trashNote(n);o.closed();await o.refresh();await trash();})};
 }

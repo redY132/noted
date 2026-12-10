@@ -700,6 +700,12 @@ mod desktop {
         work(state, |s| s.agent_access()).await
     }
     #[tauri::command]
+    pub async fn agent_shareable_folders(
+        state: State<'_, SharedStore>,
+    ) -> Result<Vec<String>, String> {
+        work(state, |s| s.agent_shareable_folders()).await
+    }
+    #[tauri::command]
     pub async fn set_agent_access(
         state: State<'_, SharedStore>,
         access: crate::agent::Access,
@@ -972,6 +978,7 @@ mod desktop {
                 publish_private_import,
                 note_ai_allowed,
                 agent_access,
+                agent_shareable_folders,
                 set_agent_access,
                 create_formatting_request,
                 formatting_reply,
