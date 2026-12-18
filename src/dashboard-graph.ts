@@ -1,5 +1,5 @@
 import type { NoteSummary, DashboardEdge } from './model.ts';
-import { projected, rotation, visibleEdges, spatialLayout, orbitGuides } from './spatial-graph.ts';
+import { projected, rotation, visibleEdges, spatialLayout } from './spatial-graph.ts';
 
 export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>void) {
   const pane=stage.closest<HTMLElement>('#note-dashboard')!;
@@ -12,7 +12,6 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
   let yaw=0, pitch=-.23, zoom=1, paused=false, running=false;
   let drag:{id:number;x:number;y:number}|undefined, scale=1,w=0,h=0,top=0;
   let ink='',accent='',muted='';
-  const guides=orbitGuides();
   const spin=rotation(()=>paint(),()=>!!drag||paused||document.documentElement.dataset.rotation==='off'||!!document.querySelector('dialog[open]'));
   function resize(){
     if(!running)return;
@@ -42,42 +41,16 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
     }
     paint();
   }
-  // Two batched strokes give the front hemisphere more contrast than the
-  // rear. Guides use the same camera as the notes, independent of edge count.
-  function drawGuides(width:number,height:number) {
-    const near=new Path2D(),far=new Path2D();
-    for(const path of guides){
-      let previous:{x:number;y:number;z:number}|undefined;
-      let active:Path2D|undefined;
-      for(const p of path){
-        const v=projected(p,yaw+spin.angle,pitch);
-        const x=w/2+width*v.x,y=h/2+height*v.y;
-        if(previous){
-          const current=previous.z+v.z>0?near:far;
-          if(current!==active)current.moveTo(previous.x,previous.y);
-          current.lineTo(x,y);
-          active=current;
-        }
-        previous={x,y,z:v.z};
-      }
-    }
-    const ctx=context;
-    ctx.strokeStyle=accent;ctx.lineWidth=1;
-    ctx.globalAlpha=.075;ctx.stroke(far);
-    ctx.globalAlpha=.20;ctx.stroke(near);
-    ctx.globalAlpha=1;
-  }
   function paint(){
     if(!running||!w||!h)return;
     const ctx=context;
     ctx.setTransform(scale,0,0,scale,0,top*scale);ctx.clearRect(0,-top,w,canvas.height/scale);
     const width=Math.min(w*.4,h*1.32,450)*zoom,height=Math.min(h*.39,168)*zoom;
-    if(positions.size>1)drawGuides(width,height);
-    const coords=new Map<string,{x:number;y:number;scale:number}>();
+    const coords=new Map<string,{x:number;y:number;light:number}>();
     for(const [id,p] of positions){
       const v=projected(p,yaw+spin.angle,pitch);
       const x=w/2+width*v.x,y=h/2+height*v.y;
-      coords.set(id,{x,y,scale:v.scale});
+      coords.set(id,{x,y,light:v.light});
       const b=buttons.get(id)!;
       b.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)';
       b.style.zIndex=String(id===highlight?50:id===root?40:Math.round(v.scale*10));
@@ -87,7 +60,7 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
         b.classList.toggle('label-above',y>h-50);
         b.style.setProperty('--label-shift',Math.max(margin-x,Math.min(0,w-margin-x))+'px');
       }
-      b.style.opacity=String(id===highlight||id===root?1:Math.min(1,v.scale*1.65-.72));
+      b.style.setProperty('--orbit-light',v.light.toFixed(3));
     }
     const focus=highlight||root;
     for(const link of edges){
@@ -97,7 +70,8 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
       ctx.strokeStyle=lit?accent:muted;
       ctx.setLineDash(link.strength===null?[6,4]:[]);
       ctx.lineWidth=link.strength===null?1.3:.6+link.strength*.4;
-      ctx.globalAlpha=highlight&&!lit?.14:Math.min(1,(lit?.73:.53)*Math.min(a.scale,b.scale));
+      const light=(a.light+b.light)/2;
+      ctx.globalAlpha=highlight&&!lit ? .12 : (lit ? .76 : .54)*(.44+.76*light);
       ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
     }
     ctx.setLineDash([]);

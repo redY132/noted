@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recordVisit, recentIds, shape, noteTile, directFolderMatches, edgeAt, cardRelationships } from './dashboard-model.ts';
-import { projected, projectPlane, spatialLayout, visibleEdges, orbitGuides } from './spatial-graph.ts';
+import { projected, projectPlane, spatialLayout, visibleEdges } from './spatial-graph.ts';
 import type { NoteSummary, DashboardEdge } from './model.ts';
 
 const note:NoteSummary={id:'a',title:'<b>Safe</b>',tags:['<tag>','local'],revision:1,folderId:null,createdAt:'2026-12-04',updatedAt:'2026-12-04'};
@@ -59,14 +59,14 @@ test('3D projection rotates on two axes and only uses actual visible edges',()=>
  for(const n of map.values())assert.ok(Number.isFinite(projected(n,1).scale));
 });
 
-test('depth guides close on the unit sphere without inventing note edges',()=>{
- const paths=orbitGuides();
- assert.ok(paths.length>2);
- for(const path of paths){
-   const first=path[0],last=path.at(-1)!;
-   assert.ok(Math.hypot(first.x-last.x,first.y-last.y,first.z-last.z)<.000001);
-   for(const p of path)assert.ok(Math.abs(Math.hypot(p.x,p.y,p.z)-1)<.000001);
- }
+test('dashboard light stays above and left as a node turns from front to back',()=>{
+ const point={x:0,y:0,z:1};
+ const front=projected(point,0,0), back=projected(point,Math.PI,0);
+ assert.ok(front.light>back.light && front.scale>back.scale);
+ assert.ok(projected(point,-Math.PI/2,0).light>projected(point,Math.PI/2,0).light);
+ assert.ok(projected(point,0,Math.PI/2).light>projected(point,0,-Math.PI/2).light);
+ assert.ok(Math.abs(projected(point,Math.PI*2,0).light-front.light)<1e-6);
+ assert.equal(projected({x:0,y:0,z:0},2).light,.5);
  assert.deepEqual(visibleEdges(['a','b'],[]),[]);
 });
 test('force projection is continuous and preserves the starting position at a full turn',()=>{

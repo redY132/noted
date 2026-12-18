@@ -6,32 +6,14 @@ export function visibleEdges(ids:string[], edges:DashboardEdge[]) {
   return edges.filter(e=>(e.strength!==null||e.forward>0||e.reverse>0) && e.a!==e.b && visible.has(e.a) && visible.has(e.b));
 }
 
-// The wireframe has its own vertices. It carries no note IDs or relationships.
-export function orbitGuides(){
-  const paths:Vector[][]=[];
-  const steps=48;
-  for(let i=0;i<4;i++){
-    const longitude=i*Math.PI/4;
-    paths.push(Array.from({length:steps+1},(_,j)=>{
-      const a=j*Math.PI*2/steps;
-      return {x:Math.cos(longitude)*Math.cos(a),y:Math.sin(a),z:Math.sin(longitude)*Math.cos(a)};
-    }));
-  }
-  for(const y of [-.62,0,.62]){
-    const r=Math.sqrt(1-y*y);
-    paths.push(Array.from({length:steps+1},(_,j)=>{
-      const a=j*Math.PI*2/steps;
-      return {x:Math.cos(a)*r,y,z:Math.sin(a)*r};
-    }));
-  }
-  return paths;
-}
-
 export function projected(p:Vector, yaw:number, pitch=-.23) {
   const c=Math.cos(yaw), s=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
   const x=p.x*c+p.z*s, z=p.z*c-p.x*s;
-  const depth=z*cp+p.y*sp, scale=3.7/(3.7-depth);
-  return {x:x*scale, y:(p.y*cp-z*sp)*scale, z:depth, scale};
+  const y=p.y*cp-z*sp, depth=z*cp+p.y*sp, scale=3.7/(3.7-depth);
+  // Light from above the viewer's left shoulder, fixed as the graph rotates.
+  // Use camera coordinates before perspective so zoom has no effect on lighting.
+  const light=Math.max(0,Math.min(1,.5+.5*(.88*depth-.26*x-.39*y)));
+  return {x:x*scale, y:y*scale, z:depth, scale, light};
 }
 
 // Spread notes across a sphere before relaxing the positions of connected groups.
