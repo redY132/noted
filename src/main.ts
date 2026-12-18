@@ -484,6 +484,7 @@ async function navigate(action: () => Promise<Note>, target?: HistoryTarget) {
     await flush(); captureCurrentVisit();
     // A repeated visit to the open note restores its view without discarding editor Undo.
     const note = target && session && target.id === session.note.id ? session.note : await action();
+    if (!target && note === session?.note) { navigationUI?.noteOpened(); return true; }
     if (note !== session?.note) { upsertSummary(note); showNote(note); }
     if (!target || !noteHistory.commit(target, note)) noteHistory.record(note);
     if (target && editor) {
@@ -504,25 +505,16 @@ async function openNote(id: string) { if (session?.note.id === id) { navigationU
 async function newNote() { await createNoteWithFocus(()=>navigate(() => api.createNote('Untitled', selectedFolder === 'all' ? null : selectedFolder)),$<HTMLTextAreaElement>('#note-title'),()=>editor?.view.focus()); }
 async function dailyNote() {
   const now = new Date(), date = localCalendarDate(now)!;
-  // Reconciliation can still be discovering an externally imported daily note.
-  const status = await api.status();
-  if (status.indexing) { error('Notes are still being indexed. Try opening today’s note again when indexing completes.'); return; }
-  let existing: NoteSummary | undefined;
-  let cursor: number | null = 0;
-  do {
-    const page = await api.pageNotes(`daily:${date}`,undefined,cursor,40);
-    existing = page.items.find(note=>note.tags.includes(`daily:${date}`));
-    cursor=page.nextCursor;
-  } while (!existing && cursor!==null);
-  if (existing) { await openNote(existing.id); if (session?.note.id === existing.id) navigationUI?.noteOpened(); return; }
+  const title = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   await navigate(async () => {
-    let folder = folders.find(f => f.name === 'Daily notes' && f.parentId === null);
-    if (!folder) { folder = await api.createFolder('Daily notes', null); folders.push(folder); renderFolders(); }
-    const note = await api.createNote(now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }), folder.id);
-    note.tags = ['daily', `daily:${date}`];
-    return api.save(note, note.revision);
+    const note = await api.openDailyNote(date, title);
+    if (note.folderId && !folders.some(f => f.id === note.folderId)) {
+      folders = await api.folders();
+      renderFolders();
+    }
+    if (session?.note.id === note.id && session.note.revisionToken === note.revisionToken) return session.note;
+    return note;
   });
-  if (session?.note.tags.includes(`daily:${date}`)) navigationUI?.noteOpened();
 }
 async function linkResults() {
   const context=linkSelection, dialog=$<HTMLDialogElement>('#link-dialog');

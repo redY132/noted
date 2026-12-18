@@ -131,6 +131,7 @@ Examples include font hierarchies for headings, subheadings, and body text; when
 - The preferred editor accepts Markdown and turns it into formatted content while the user writes, with presentation governed by the active schema.
 - This editing experience does not yet settle the on-disk document format or Markdown dialect.
 - Support a combination of folders, tags, links between notes, and daily notes in the basic note-taking experience.
+- **Today’s note** uses the device’s local date. Continue an imported Logseq journal in its current folder with matching date titles and Outline editing. Reuse an existing entry by date, even when older imports lack daily tags. Keep written notes and their IDs intact. Workspaces without a recognized journal retain the localized Daily notes workflow.
 - Make creating, navigating, and changing a hierarchical organization of notes straightforward, using the approved folder hierarchy below.
 - Links must be reliable and must not silently disappear. Preserve their targets through supported rename, move, save, and reopen operations; make missing or deleted targets explicit.
 - Proposed implementation direction: stable internal note identifiers independent of titles and folder paths, with readable link labels. The concrete link serialization and external-file-edit behavior remain undecided.

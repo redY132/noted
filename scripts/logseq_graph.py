@@ -236,6 +236,20 @@ def convert(datoms,schema,asset_root=None,asset_audit=None,keep_source_blocks=Fa
         if isinstance(value,dict) and set(value)=={'instant'}:value=value['instant']
         if type(value) not in (int,float) or value<0:reject('GRAPH_TIMESTAMP_ADAPTER_REQUIRED')
         return datetime.datetime.fromtimestamp(value/1000,datetime.timezone.utc).isoformat()
+    def page_tags(e):
+        result=[label(target(v)) for v in entities[e].get('block/tags',[]) if target(v) is not None and not builtin(target(v))]
+        # Journal dates are calendar values, independent of local title formats and timestamps.
+        if 'logseq.class/Journal' in tags(e):
+            day=one(e,'block/journal-day')
+            if type(day) is int and 10000101 <= day <= 99991231:
+                try:
+                    date=datetime.date(day//10000, day//100%100, day%100)
+                except ValueError:
+                    return result
+                extra=[t for t in ('daily', f'daily:{date}') if t not in result]
+                if len(result)+len(extra)<=100:
+                    result.extend(extra)
+        return result
     def property_value(a,v):
         if keyword(types.get(a,{}).get('db/valueType'))=='db.type/ref':
             e=target(v)
@@ -290,7 +304,7 @@ def convert(datoms,schema,asset_root=None,asset_audit=None,keep_source_blocks=Fa
     for p in sorted(pages):
         if len(label(p).encode('utf-8'))>1024:reject('GRAPH_TITLE_LIMIT')
         if p not in asset_data:visited.add(p)
-        output.append({'id':destinations[p],'title':label(p),'trashed':one(p,'logseq.property/deleted-at') is not None,'sourceId':p,'createdAt':source_date(p,'block/created-at'),'updatedAt':source_date(p,'block/updated-at'),'tags':[label(target(v)) for v in entities[p].get('block/tags',[]) if target(v) is not None and not builtin(target(v))],'blockId':block_ids[p],'properties':[] if p in asset_data else properties(p),'children':([node(p)] if p in asset_data else [node(e) for e in children[p]])})
+        output.append({'id':destinations[p],'title':label(p),'trashed':one(p,'logseq.property/deleted-at') is not None,'sourceId':p,'createdAt':source_date(p,'block/created-at'),'updatedAt':source_date(p,'block/updated-at'),'tags':page_tags(p),'blockId':block_ids[p],'properties':[] if p in asset_data else properties(p),'children':([node(p)] if p in asset_data else [node(e) for e in children[p]])})
     if visited!=authored:reject('GRAPH_UNACCOUNTED_AUTHORED_NODES')
     counts['blocks']+=sum(p in asset_data for p in pages)
     counts['pages']=len(output);counts['references']=len(references)

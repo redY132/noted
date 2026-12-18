@@ -4,6 +4,7 @@ pub mod ai_privacy;
 mod assets;
 pub mod backup;
 pub mod component_ai;
+mod daily;
 mod definitions;
 pub mod document;
 pub mod library;
@@ -130,6 +131,19 @@ mod desktop {
             semantic.invalidate_scope();
         }
         result
+    }
+    #[tauri::command]
+    pub async fn open_daily_note(
+        state: State<'_, SharedStore>,
+        semantic: State<'_, Arc<crate::semantic::SemanticService>>,
+        date: String,
+        title: String,
+    ) -> Result<Note, String> {
+        let (note, changed) = work(state, move |s| s.open_daily_note(&date, title)).await?;
+        if changed {
+            semantic.invalidate_scope();
+        }
+        Ok(note)
     }
     #[tauri::command]
     pub async fn load_note(state: State<'_, SharedStore>, id: String) -> Result<Note, String> {
@@ -1084,6 +1098,7 @@ mod desktop {
                 list_folders,
                 create_folder,
                 create_note,
+                open_daily_note,
                 load_note,
                 previous_note,
                 import_image,

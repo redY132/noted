@@ -406,7 +406,7 @@ impl Store {
             changed,
         })
     }
-    fn summary_for(&self, id: &str) -> Result<Option<NoteSummary>> {
+    pub(crate) fn summary_for(&self, id: &str) -> Result<Option<NoteSummary>> {
         if !self.note_exists(id) {
             return Ok(None);
         }
