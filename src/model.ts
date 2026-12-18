@@ -16,6 +16,8 @@ export interface ImageAsset { id: string; mime: string; byteLength: number; widt
 export interface ImageAssetData extends ImageAsset { bytes: number[] }
 export interface Page<T> { items: T[]; nextCursor: number | null; total: number }
 export interface PairState { a: string; b: string; connected: boolean; dismissed: boolean; revision: number; strength: number }
+/** Directional counts read from A to B and B to A. Only saved connections have strength. */
+export interface DashboardEdge { a: string; b: string; strength: number | null; forward: number; reverse: number }
 export interface PairMutation { state: PairState; previous: PairState; changed: boolean }
 export interface PickerNote { note: NoteSummary; connected: boolean }
 export type ConnectionSearchScope = 'connected' | 'workspace';

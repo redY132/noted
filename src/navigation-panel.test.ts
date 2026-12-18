@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { initializeNavigation, navigationMarkup, folderAncestors, graphPositions, graphWindow, graphCapacity } from './navigation-panel.ts';
 import { folderAppearance, folderIconMarkup, validFolderIcon } from './folder-appearance.ts';
-import type { Folder, NoteSummary, PairState } from './model.ts';
+import type { Folder, NoteSummary, DashboardEdge } from './model.ts';
 const id = (n: number) => `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`;
 const note = (n: number): NoteSummary => ({ id: id(n), title: `Synthetic note ${n}`, folderId: id(1), tags: [], revision: 1, createdAt: '2026-11-05T00:00:00Z', updatedAt: '2026-11-05T00:00:00Z' });
 const folders: Folder[] = [{ id: id(1), name: 'Parent', parentId: null }, { id: id(2), name: 'Child', parentId: id(1) }, { id: id(3), name: 'Leaf', parentId: id(2) }, { id: id(4), name: 'Empty', parentId: null }];
@@ -12,7 +12,7 @@ async function waitUntil(condition: () => boolean) {
   const deadline = Date.now() + 5000;
   while (!condition()) { assert.ok(Date.now() < deadline, 'Navigation fixture did not reach the expected state'); await delay(10); }
 }
-function setup(edges: (ids: string[]) => Promise<PairState[]> = async () => [], open: () => Promise<boolean> = async () => true, parentNotes?: (folder:string,cursor:number)=>Promise<{items:NoteSummary[];total:number;nextCursor:number|null}>,reduced=false) {
+function setup(edges: (ids: string[]) => Promise<DashboardEdge[]> = async () => [], open: () => Promise<boolean> = async () => true, parentNotes?: (folder:string,cursor:number)=>Promise<{items:NoteSummary[];total:number;nextCursor:number|null}>,reduced=false) {
   const dom = new JSDOM(`${navigationMarkup}<button data-panel-toggle="navigation">Browse</button><main><div id="editor" tabindex="0">Synthetic writer</div></main>`, { url: 'http://localhost', pretendToBeVisual: true });
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, localStorage: dom.window.localStorage, innerWidth: 1200, innerHeight: 800, requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) })) Object.defineProperty(globalThis, key, { value, configurable: true });
   const root = document.querySelector<HTMLElement>('#navigation-panel')!, selected: unknown[] = [];
@@ -22,11 +22,11 @@ function setup(edges: (ids: string[]) => Promise<PairState[]> = async () => [], 
   return { dom, ui, root, selected, close() { ui.destroy(); dom.window.close(); } };
 }
 test('edge arrival and canvas resize preserve existing graph hit targets',async()=>{
- const pending:Array<(pairs:PairState[])=>void>=[];const h=setup(()=>new Promise(resolve=>pending.push(resolve)));
+ const pending:Array<(pairs:DashboardEdge[])=>void>=[];const h=setup(()=>new Promise(resolve=>pending.push(resolve)));
  try{
   h.ui.setNotes([note(100),note(101)],2,null);await waitUntil(()=>pending.length>0);
   const target=document.querySelector(`[data-folder-graph-note="${id(100)}"]`)!;
-  pending[0]([{a:id(100),b:id(101),connected:true,dismissed:false,revision:1,strength:1}]);await delay();
+  pending[0]([{a:id(100),b:id(101),forward:0,reverse:0,strength:1}]);await delay();
   assert.equal(document.querySelector(`[data-folder-graph-note="${id(100)}"]`),target,'an async link update must not replace an unchanged hit target');
   Object.defineProperty(document.querySelector('#folder-graph-canvas'),'clientWidth',{value:420,configurable:true});
   window.dispatchEvent(new window.Event('resize'));await delay();
@@ -34,7 +34,7 @@ test('edge arrival and canvas resize preserve existing graph hit targets',async(
  }finally{h.close();}
 });
 test('reduced-motion busy graphs preserve separated targets while shrinking from a larger canvas',async()=>{
- const h=setup(async ids=>ids.slice(1).map((b,i)=>({a:ids[i],b,connected:true,dismissed:false,revision:1,strength:1})),undefined,undefined,true);
+ const h=setup(async ids=>ids.slice(1).map((b,i)=>({a:ids[i],b,forward:0,reverse:0,strength:1})),undefined,undefined,true);
  let width=506,height=768;
  try{
   const canvas=document.querySelector<HTMLElement>('#folder-graph-canvas')!;Object.defineProperties(canvas,{clientWidth:{get:()=>width},clientHeight:{get:()=>height}});
@@ -50,7 +50,7 @@ test('reduced-motion busy graphs preserve separated targets while shrinking from
 });
 
 test('an arriving edge update preserves a running node drag and suppresses its click',async()=>{
- const pending:Array<(pairs:PairState[])=>void>=[];let opened=0;
+ const pending:Array<(pairs:DashboardEdge[])=>void>=[];let opened=0;
  const h=setup(()=>new Promise(resolve=>pending.push(resolve)),async()=>{opened++;return true;});
  try{
   h.ui.setNotes([note(100),note(101)],2,null);await waitUntil(()=>pending.length>0);
@@ -58,7 +58,7 @@ test('an arriving edge update preserves a running node drag and suppresses its c
   assert.equal(document.querySelector('#folder-graph')!.getAttribute('aria-busy'),'true');
   target.dispatchEvent(new window.MouseEvent('pointerdown',{bubbles:true,clientX:10,clientY:10,button:0}));
   canvas.dispatchEvent(new window.MouseEvent('pointermove',{bubbles:true,clientX:50,clientY:60}));
-  pending[0]([{a:id(100),b:id(101),connected:true,dismissed:false,revision:1,strength:1}]);await delay(20);
+  pending[0]([{a:id(100),b:id(101),forward:0,reverse:0,strength:1}]);await delay(20);
   canvas.dispatchEvent(new window.MouseEvent('pointermove',{bubbles:true,clientX:100,clientY:100}));
   assert.equal(target.style.left,'100px');assert.equal(document.querySelector('#folder-graph')!.getAttribute('aria-busy'),'false');
   canvas.dispatchEvent(new window.MouseEvent('pointerup',{bubbles:true}));target.dispatchEvent(new window.MouseEvent('click',{bubbles:true,detail:1}));await delay(10);
@@ -252,7 +252,7 @@ test('leaving the graph restores the open note while keyboard focus keeps its ow
 test('title and graph previews trace saved neighbors without selecting or opening them',async()=>{
   let opened=0;
   const notes=[note(100),note(101),note(102)];
-  const h=setup(async()=>[{a:notes[1].id,b:notes[2].id,connected:true,dismissed:false,revision:1,strength:1}],async()=>{opened++;return true;},undefined,true);
+  const h=setup(async()=>[{a:notes[1].id,b:notes[2].id,forward:0,reverse:0,strength:1}],async()=>{opened++;return true;},undefined,true);
   try{
     document.querySelector('#note-list')!.innerHTML=notes.map(n=>`<button data-note="${n.id}"><span>${n.title}</span></button>`).join('');
     h.ui.setNotes(notes,3,notes[0].id);await delay();
@@ -329,12 +329,12 @@ test('stationary pointer events during keyboard scrolling cannot steal a focused
   }finally{h.close();}
 });
 test('late graph results cannot overwrite another collection and failed requests can retry', async () => {
-  const pending: Array<{ resolve(value: PairState[]): void; reject(error: Error): void }> = [];
+  const pending: Array<{ resolve(value: DashboardEdge[]): void; reject(error: Error): void }> = [];
   const h = setup(() => new Promise((resolve, reject) => pending.push({ resolve, reject })));
   try {
     h.ui.setNotes([note(100), note(101)], 2, null); await waitUntil(() => pending.length >= 1);
     h.ui.setNotes([note(200)], 1, null); await waitUntil(() => pending.length >= 2);
-    pending[0].resolve([{ a: id(100), b: id(101), connected: true, dismissed: false, revision: 1, strength: 1 }]);
+    pending[0].resolve([{ a: id(100), b: id(101), forward: 0, reverse: 0, strength: 1 }]);
     pending[1].reject(new Error('Synthetic failure')); await delay(10);
     assert.match(document.querySelector('#folder-graph-summary')!.textContent!, /could not load/);
     assert.equal(document.querySelectorAll('#folder-graph-canvas line').length, 0);

@@ -1,6 +1,6 @@
 import { iconButton, icon, directFolderMatches } from './dashboard-model.ts';
 import { projectPlane, rotation } from './spatial-graph.ts';
-import type { Folder, NoteSummary, PairState } from './model.ts';
+import type { Folder, NoteSummary, DashboardEdge } from './model.ts';
 import { folderAppearance, folderIconMarkup } from './folder-appearance.ts';
 import { forceSimulation, forceCollide, forceManyBody, forceX, forceY, forceLink } from 'd3-force';
 
@@ -27,7 +27,7 @@ export const navigationMarkup = `
   <p id="collection-status" role="status" hidden></p><div id="note-list" class="note-list" aria-label="Notes in this collection"></div>
  </section>
  <section id="folder-graph" class="folder-graph" aria-label="Collection graph">
-  <header><h2>Saved connections</h2>${iconButton('folder-graph-refresh','refresh','Refresh graph')}</header>
+  <header><h2 title="Solid lines show saved connections. Dashed lines show references.">Note links</h2>${iconButton('folder-graph-refresh','refresh','Refresh graph')}</header>
   <p id="folder-graph-summary" role="status"></p>
   <div id="folder-graph-canvas" class="folder-graph-canvas"><svg aria-hidden="true" width="100%" height="100%"></svg><div id="folder-graph-nodes"></div></div>
   <p id="folder-graph-caption"></p>
@@ -66,7 +66,7 @@ interface NavigationOptions {
   open(id: string): Promise<boolean>;
   close(): void;
   focusEditor(): void;
-  edges(ids: string[]): Promise<PairState[]>;
+  edges(ids: string[]): Promise<DashboardEdge[]>;
   parentNotes?(folder: string, cursor: number): Promise<{items: NoteSummary[]; total: number; nextCursor: number | null}>;
 }
 export function initializeNavigation(root: HTMLElement, options: NavigationOptions) {
@@ -79,7 +79,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   let folders: Folder[] = [], selected: Collection = 'all', notes: NoteSummary[] = [], total = 0, active: string | null = null, highlighted: string | null = null;
   let open = false, browsing = false, epoch = 0, frame = 0, edgeKey = '', layoutKey = '', edgeError = false, loading = false, destroyed = false;
   let edgeTimer: ReturnType<typeof setTimeout> | undefined;
-  let edges: PairState[] = [], shown: NoteSummary[] = [];
+  let edges: DashboardEdge[] = [], shown: NoteSummary[] = [];
   type GraphNode = {id:string;x:number;y:number;vx?:number;vy?:number;fx?:number|null;fy?:number|null};
   let nodes: GraphNode[] = [], simulation: ReturnType<typeof forceSimulation<GraphNode>> | null = null;
   let drag: {id:string;pointer:number;x:number;y:number;moved:boolean} | null = null, suppressClick: string | null = null;
@@ -112,7 +112,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
     animations.add(animation); void animation.finished.catch(()=>{}).finally(()=>animations.delete(animation));
     return animation;
   }
-  const spin=rotation(()=>draw(),()=>Boolean(drag||canvas.matches(':hover')||canvas.contains(document.activeElement)||document.querySelector('dialog[open],#note-dashboard:not([hidden]),#connections-panel:not([hidden])')||document.documentElement.dataset.rotation==='off'));
+  const spin=rotation(()=>draw(),()=>Boolean(drag||document.querySelector('dialog[open],#note-dashboard:not([hidden]),#connections-panel:not([hidden])')||document.documentElement.dataset.rotation==='off'));
   function stopGraph() { spin.stop(); simulation?.stop(); simulation=null; canvas.dataset.simulating='false'; drag=null; }
   function ghostOf(element:HTMLElement) {
     const ghost=element.cloneNode(true) as HTMLElement;
@@ -127,7 +127,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   }
   function paintHighlight() {
     const id=highlighted??active;
-    const related=new Set(edges.filter(e=>e.connected&&(e.a===id||e.b===id)).flatMap(e=>[e.a,e.b]));
+    const related=new Set(edges.filter(e=>e.a===id||e.b===id).flatMap(e=>[e.a,e.b]));
     for(const button of root.querySelectorAll<HTMLElement>('[data-folder-graph-note]')) {
       button.classList.toggle('highlighted',button.dataset.folderGraphNote===id);
       button.classList.toggle('related',button.dataset.folderGraphNote!==id&&related.has(button.dataset.folderGraphNote!));
@@ -163,7 +163,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   function graphLayout() {
     if(!open || !browsing || destroyed) return;
     const width=canvas.clientWidth||300,height=canvas.clientHeight||300;
-    const key=JSON.stringify([width,height,shown.map(n=>[n.id,n.title]),edges.filter(e=>e.connected).map(e=>[e.a,e.b,e.strength])]);
+    const key=JSON.stringify([width,height,shown.map(n=>[n.id,n.title]),edges.map(e=>[e.a,e.b,e.strength])]);
     if(layoutKey!==key) {
       const gesture=drag;
       stopGraph();layoutKey=key;
@@ -180,19 +180,20 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
       if(focused) root.querySelector<HTMLElement>('[data-folder-graph-note="'+focused+'"]')?.focus({preventScroll:true});
       }
       const ids=new Set(nodes.map(n=>n.id));
-      canvas.querySelector('svg')!.innerHTML=edges.filter(e=>e.connected&&ids.has(e.a)&&ids.has(e.b)).map(e=>
-        '<path data-a="'+escape(e.a)+'" data-b="'+escape(e.b)+'" style="stroke-width:'+(0.6+e.strength*.34)+'px" fill="none"/>').join('');
+      canvas.querySelector('svg')!.innerHTML=edges.filter(e=>ids.has(e.a)&&ids.has(e.b)).map(e=>
+        '<path data-a="'+escape(e.a)+'" data-b="'+escape(e.b)+'" '+(e.strength===null?'stroke-dasharray="5 4" ':'')+'style="stroke-width:'+(e.strength===null?1.25:0.6+e.strength*.34)+'px" fill="none"/>').join('');
       simulation=forceSimulation(nodes).stop().alphaDecay(.07)
         .force('collision',forceCollide(25).iterations(3)).force('charge',forceManyBody().strength(-35))
         .force('x',forceX(width/2).strength(.025)).force('y',forceY(height/2).strength(.025))
-        .force('links',forceLink(edges.filter(e=>e.connected&&ids.has(e.a)&&ids.has(e.b)).map(e=>({source:e.a,target:e.b}))).id(n=>(n as GraphNode).id).distance(62).strength(.12));
+        .force('links',forceLink(edges.filter(e=>ids.has(e.a)&&ids.has(e.b)).map(e=>({source:e.a,target:e.b}))).id(n=>(n as GraphNode).id).distance(62).strength(.12));
       if(!nodes.length || motion?.matches || document.hidden){for(let i=0;i<140;i++){simulation.tick();boundNodes(nodes,width,height);}stopGraph();}
       else {if(nodes.length>1)spin.start();canvas.dataset.simulating='true';simulation.on('tick',draw).on('end',()=>{canvas.dataset.simulating='false';}).restart();}
     }
     draw();paintHighlight();
     graph.setAttribute('aria-busy',String(loading));
-    const count=edges.filter(e=>e.connected&&shown.some(n=>n.id===e.a)&&shown.some(n=>n.id===e.b)).length;
-    text('#folder-graph-summary',edgeError?'Connections could not load. Refresh to retry.':!notes.length?'This collection has no notes yet.':shown.length+' of '+total+' notes · '+count+' saved connections'+(loading?' · Updating':''));
+    const count=edges.filter(e=>e.strength!==null).length;
+    const refs=edges.length-count;
+    text('#folder-graph-summary',edgeError?'Connections could not load. Refresh to retry.':!notes.length?'This collection has no notes yet.':shown.length+' of '+total+' notes · '+count+' saved · '+refs+' refs'+(loading?' · Updating':''));
   }
   function updateGraph(force=false) {
     if(!open||!browsing||destroyed)return;

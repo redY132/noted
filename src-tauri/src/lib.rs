@@ -436,6 +436,14 @@ mod desktop {
         read_work(state, move |store| store.search_graph(&query)).await
     }
     #[tauri::command]
+    pub async fn dashboard_edges(
+        state: State<'_, SharedGraph>,
+        note_ids: Vec<String>,
+        source_id: Option<String>,
+    ) -> Result<Vec<crate::relations::DashboardEdge>, String> {
+        read_work(state, move |s| s.dashboard_edges(note_ids, source_id.as_deref())).await
+    }
+    #[tauri::command]
     pub async fn dashboard_notes(
         state: State<'_, SharedGraph>,
         ids: Vec<String>,
@@ -1136,6 +1144,7 @@ mod desktop {
                 picker_notes,
                 list_notes_page,
                 dashboard_notes,
+                dashboard_edges,
                 search_graph,
                 related_notes,
                 export_relations,

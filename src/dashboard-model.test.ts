@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recordVisit, recentIds, shape, noteTile, directFolderMatches } from './dashboard-model.ts';
-import { projected, projectPlane, spatialLayout, savedEdges } from './spatial-graph.ts';
-import type { NoteSummary, PairState } from './model.ts';
+import { recordVisit, recentIds, shape, noteTile, directFolderMatches, edgeAt, cardRelationships } from './dashboard-model.ts';
+import { projected, projectPlane, spatialLayout, visibleEdges, orbitGuides } from './spatial-graph.ts';
+import type { NoteSummary, DashboardEdge } from './model.ts';
 
 const note:NoteSummary={id:'a',title:'<b>Safe</b>',tags:['<tag>','local'],revision:1,folderId:null,createdAt:'2026-12-04',updatedAt:'2026-12-04'};
 test('recent and frequent notes are distinct, bounded, and keep no text',()=>{
@@ -20,15 +20,38 @@ test('tiles encode note data safely and distinguish missing strengths',()=>{
  assert.doesNotMatch(noteTile(note),/4 of 5/);
  assert.equal(shape('square'),'square');assert.equal(shape('url(missing)'),'paper');
 });
+test('larger edge bands respect toolbar buttons and give the top corner priority',()=>{
+ assert.equal(edgeAt(360,17,800,false),'top');
+ assert.equal(edgeAt(777,320,800,false),'right');
+ assert.equal(edgeAt(790,2,800,true),'top');
+ assert.equal(edgeAt(100,15,800,true),'');
+ assert.equal(edgeAt(730,190,800,false),'');
+});
+test('cards distinguish saved strength, directional links, and unrelated notes',()=>{
+ const edges=[{a:'a',b:'b',strength:4,forward:1,reverse:0},{a:'c',b:'a',strength:null,forward:2,reverse:0}];
+ const links=cardRelationships('a',edges);
+ const saved=noteTile(note,links.get('b'));
+ assert.equal(saved.match(/class="filled"/g)?.length,4);
+ assert.match(saved,/4 of 5/);
+ const referenced=noteTile(note,links.get('c'));
+ assert.match(referenced,/2 incoming/);
+ assert.doesNotMatch(referenced,/class="filled"|of 5/);
+ assert.match(noteTile(note,cardRelationships('c',edges).get('a')),/2 outgoing/);
+ assert.doesNotMatch(noteTile(note),/<i class=|of 5/);
+ assert.equal(cardRelationships('c',edges).has('b'),false);
+});
 test('only direct matching folders can appear in a filtered level',()=>{
  const folders=[{id:'a',parentId:null,name:'Apple'},{id:'b',parentId:'a',name:'Apple pie'},{id:'c',parentId:'b',name:'Apple juice'}];
  assert.deepEqual(directFolderMatches(folders,'a','APP').map(f=>f.id),['b']);
  assert.deepEqual(directFolderMatches(folders,null,'pie'),[]);
 });
 test('3D projection rotates on two axes and only uses actual visible edges',()=>{
- const edges=[{a:'a',b:'b',connected:true,strength:3},{a:'a',b:'a',connected:true},{a:'b',b:'d',connected:true},{a:'a',b:'c',connected:false}] as PairState[];
+ const saved={a:'a',b:'b',strength:3,forward:0,reverse:0};
+ const edges:DashboardEdge[]=[saved,{...saved,b:'a'},{...saved,b:'d'},{...saved,b:'c',strength:null}];
  const ids=['a','b','c'];
- assert.deepEqual(savedEdges(ids,edges),[edges[0]]);
+ assert.deepEqual(visibleEdges(ids,edges),[edges[0]]);
+ edges[3].reverse=2;
+ assert.deepEqual(visibleEdges(ids,edges),[edges[0],edges[3]]);
  const map=spatialLayout(ids,edges,'a');
  assert.equal(map.size,3);assert.ok([...map.values()].some(v=>v.z!==0));
  assert.notDeepEqual(projected(map.get('b')!,1),projected(map.get('b')!,0));
@@ -36,6 +59,16 @@ test('3D projection rotates on two axes and only uses actual visible edges',()=>
  for(const n of map.values())assert.ok(Number.isFinite(projected(n,1).scale));
 });
 
+test('depth guides close on the unit sphere without inventing note edges',()=>{
+ const paths=orbitGuides();
+ assert.ok(paths.length>2);
+ for(const path of paths){
+   const first=path[0],last=path.at(-1)!;
+   assert.ok(Math.hypot(first.x-last.x,first.y-last.y,first.z-last.z)<.000001);
+   for(const p of path)assert.ok(Math.abs(Math.hypot(p.x,p.y,p.z)-1)<.000001);
+ }
+ assert.deepEqual(visibleEdges(['a','b'],[]),[]);
+});
 test('force projection is continuous and preserves the starting position at a full turn',()=>{
  const p={id:'note',x:97,y:170};
  const at=(angle:number)=>projectPlane(p,720,370,angle);

@@ -1,12 +1,16 @@
 import { api } from './api';
-import type { Note, NoteSummary, PairState, ConnectionEntry } from './model';
+import type { Note, NoteSummary, DashboardEdge } from './model';
 import { connectionHandle } from './connections-ui';
-import { frequentIds, icon, iconButton, noteTile, recentIds, recordVisit, strengthMarkup, type Visit } from './dashboard-model';
+import { cardRelationships, edgeAt, type CardRelationship, frequentIds, icon, iconButton, noteTile, recentIds, recordVisit, strengthMarkup, type Visit } from './dashboard-model';
 import { initializeDashboardGraph } from './dashboard-graph';
 import { initializePreview } from './note-preview';
 import { initializeSettings } from './workspace-settings';
 
 export const dashboardMarkup=`
+<div id="browse-edges">
+  <button type="button" data-edge="top" aria-label="Open note dashboard" title="Search all notes (Ctrl+K)" aria-controls="note-dashboard" aria-keyshortcuts="Control+K"></button>
+  <button type="button" data-edge="right" aria-label="Open file explorer" title="File explorer (Ctrl+Shift+E)" aria-controls="navigation-panel" aria-keyshortcuts="Control+Shift+E"></button>
+</div>
 <section id="note-dashboard" aria-label="Note dashboard" data-searching="false" hidden>
   <canvas class="orbit-leaders" aria-hidden="true"></canvas>
   <header>
@@ -23,11 +27,12 @@ export const dashboardMarkup=`
       ${iconButton('results-prev','back','Previous results')}${iconButton('results-next','next','Next results')}
     </div>
   </div></div>
-  <div class="orbit-stage" role="group" aria-label="3D note graph. Drag to turn, scroll to zoom.">
+  <div class="orbit-stage" role="group" aria-label="3D note graph. Drag to turn, scroll to zoom. Solid lines are saved connections. Dashed lines are references.">
     <div class="orbit-points"></div>
     <div class="orbit-controls">
       ${iconButton('dashboard-pause','pause','Pause graph rotation')}${iconButton('dashboard-reset','refresh','Reset view')}
     </div>
+    <div class="orbit-key" aria-hidden="true"><span>Connection</span><span>Reference</span></div>
     <span id="orbit-status" role="status"></span>
   </div>
   <footer>
@@ -45,16 +50,12 @@ type DashboardOptions={
   blocked:()=>boolean; closeConnections:()=>void; dragging:()=>boolean; refreshEdges:()=>void;
 };
 
-function strengths(source:string|undefined, pairs:PairState[]) {
-  const result=new Map<string,number>();
-  if(source)for(const p of pairs)if(p.connected&&(p.a===source||p.b===source))result.set(p.a===source?p.b:p.a,p.strength);
-  return result;
-}
+type StripEntry = {note:NoteSummary|null; edge?:DashboardEdge};
 async function pairsFor(notes:NoteSummary[],current?:string) {
   const ids=Array.from(new Set([...notes.map(n=>n.id),...(current?[current]:[])]));
-  return ids.length>1?api.edges(ids,current):[];
+  return ids.length>1?api.dashboardEdges(ids,current):[];
 }
-function stamp(container:HTMLElement,values:Map<string,number>,current?:string){
+function stamp(container:HTMLElement,values:Map<string,CardRelationship>,current?:string){
   for(const b of container.querySelectorAll<HTMLElement>('[data-tile]')){
     const id=b.dataset.tile!;
     b.querySelector('.tile-strength')!.outerHTML=strengthMarkup(values.get(id),current===id);
@@ -80,10 +81,12 @@ export function initializeDashboard(o:DashboardOptions){
 
   let historyKey='',visits:Visit[]=[],visitMode='recent';
   let explorerGeneration=0,shelfGeneration=0,searchGeneration=0,stripGeneration=0,graphGeneration=0;
-  let explorerNotes:NoteSummary[]=[], recentEdits:NoteSummary[]=[],connected:ConnectionEntry[]=[], more:number|null=null, loading=false;
+  let explorerNotes:NoteSummary[]=[], cards:StripEntry[]=[], more:number|null=null, loading=false;
+  let stripKind:'saved'|'references'|'recent'='saved';
   let resultPage=0, total=0, graphRange='', anchorFrame=0;
   let hover:ReturnType<typeof setTimeout>|undefined,debounce:ReturnType<typeof setTimeout>|undefined;
   let edge='',origin:HTMLElement|null=null;
+  const edgeHandles=$('#browse-edges');
   const settings=initializeSettings(()=>{hide();preview.close();o.closeConnections();},clearVisits);
   function storage(path:string){
     historyKey=visitKey(path);
@@ -113,11 +116,16 @@ export function initializeDashboard(o:DashboardOptions){
       const page=nearby&&current?await api.connections(current,0,12):null;
       let notes=nearby?(page?.items.flatMap(v=>v.note?[v.note]:[])??[]).slice(0,3):
         ids.length?await api.dashboardNotes(ids):[];
+      if(nearby&&current&&notes.length<3){
+        const refs=await api.references(current,0,12);
+        const shown=new Set(notes.map(n=>n.id));
+        notes.push(...refs.items.flatMap(r=>r.note&&!shown.has(r.noteId)?[r.note]:[]).slice(0,3-notes.length));
+      }
       if(!nearby&&notes.length<3&&recent.length>3){
         const rest=visitMode==='frequent'?[...recent].sort((a,b)=>b.count-a.count):recent;
         notes=(await api.dashboardNotes(rest.slice(0,24).map(v=>v.id))).slice(0,3);
       }
-      const values=strengths(current,page?page.items.map(p=>p.state):await pairsFor(notes,current));
+      const values=cardRelationships(current,await pairsFor(notes,current));
       if(ticket!==shelfGeneration)return;
       shelf.innerHTML=notes.map(n=>noteTile(n,values.get(n.id))).join('')||
         '<p>'+(nearby?'No connections yet.':'Other notes you visit will appear here.')+'</p>';
@@ -145,9 +153,9 @@ export function initializeDashboard(o:DashboardOptions){
       for(let i=0;i<cards.length;i+=59){
         const ids=cards.slice(i,i+59).map(b=>b.dataset.tile!).filter(id=>id!==current);
         if(!ids.length)continue;
-        void api.edges([...ids,current],current).then(pairs=>{
+        void api.dashboardEdges([...ids,current],current).then(pairs=>{
           if(ticket!==explorerGeneration)return;
-          for(const [id,value] of strengths(current,pairs)){
+          for(const [id,value] of cardRelationships(current,pairs)){
             const indicator=near.get(id)?.querySelector('.tile-strength');
             if(indicator)indicator.outerHTML=strengthMarkup(value);
           }
@@ -157,6 +165,7 @@ export function initializeDashboard(o:DashboardOptions){
     for(const card of list.querySelectorAll<HTMLElement>('[data-tile]'))strengthObserver.observe(card);
   }
   function explorerChanged(open:boolean){
+    resetEdge();
     if(open){hide();void refreshShelf();void decorateExplorer(explorerNotes);}
     else{++shelfGeneration;++explorerGeneration;strengthObserver?.disconnect();preview.close();}
   }
@@ -167,8 +176,8 @@ export function initializeDashboard(o:DashboardOptions){
     if(pane.hidden)return;
     ++stripGeneration;++graphGeneration;++searchGeneration;
     clearTimeout(debounce);cancelAnimationFrame(anchorFrame);anchorFrame=0;
-    preview.close();graph.clear();pane.hidden=true;
-    connected=[];recentEdits=[];more=null;graphRange='';loading=false;query.value='';
+    preview.close();graph.clear();pane.hidden=true;resetEdge();
+    cards=[];stripKind='saved';more=null;graphRange='';loading=false;query.value='';
     pendingEnter=false;results.inert=false;results.replaceChildren();strip.replaceChildren();pane.dataset.searching='false';
     if(restore){
       if(origin?.isConnected&&!origin.closest('[hidden]')&&origin!==document.body)origin.focus({preventScroll:true});else o.focus();
@@ -179,7 +188,7 @@ export function initializeDashboard(o:DashboardOptions){
     if(o.blocked()||o.dragging()||document.querySelector('dialog[open]'))return;
     if(!pane.hidden){if(focus){query.focus();query.select();}return;}
     origin=document.activeElement as HTMLElement;
-    preview.close();o.closeConnections();pane.hidden=false;
+    preview.close();o.closeConnections();pane.hidden=false;resetEdge();
     $('#orbit-status').textContent='';
     graph.reset();void loadConnections(true);
     if(focus)query.focus({preventScroll:true});
@@ -189,14 +198,15 @@ export function initializeDashboard(o:DashboardOptions){
     const source=o.current();
     const first=strip.querySelector<HTMLElement>('[data-tile]');
     const step=first?first.offsetWidth+Number.parseFloat(getComputedStyle(strip).columnGap||'0'):150;
-    const offset=Math.max(0,Math.min(connected.length-48,Math.floor(strip.scrollLeft/((step||150)*16))*16-16));
-    const notes=connected.length?connected.slice(offset,offset+48).flatMap(c=>c.note?[c.note]:[]):recentEdits;
+    const offset=Math.max(0,Math.min(cards.length-48,Math.floor(strip.scrollLeft/((step||150)*16))*16-16));
+    const visible=cards.slice(offset,offset+48);
+    const notes=visible.flatMap(c=>c.note?[c.note]:[]);
     const key=offset+':'+notes.length+':'+(source?.id??'');
     if(key===graphRange){graph.anchors();return;}
     graphRange=key;
     const ticket=++graphGeneration;
     const items=source?[source,...notes]:notes;
-    graph.update(items,connected.slice(offset,offset+48).map(c=>c.state),source?.id);
+    graph.update(items,visible.flatMap(c=>c.note&&c.edge?[c.edge]:[]),source?.id);
     if(notes.length>1)void pairsFor(notes,source?.id).then(pairs=>{
       if(ticket===graphGeneration)graph.update(items,pairs,source?.id);
     },()=>{if(ticket===graphGeneration)$('#orbit-status').textContent='Showing direct connections only.';});
@@ -210,7 +220,7 @@ export function initializeDashboard(o:DashboardOptions){
   async function loadConnections(reset:boolean){
     const current=o.current();
     if(reset){
-      ++stripGeneration;connected=[];recentEdits=[];more=null;graphRange='';strip.replaceChildren();
+      ++stripGeneration;cards=[];stripKind='saved';more=null;graphRange='';strip.replaceChildren();
       strip.setAttribute('aria-label','Connected notes');
       $('#dashboard-source').textContent=current?.title||(current?'Untitled':'No note open');
       $('#dashboard-connect').innerHTML=current?connectionHandle(current.id,current.title):'';
@@ -219,25 +229,40 @@ export function initializeDashboard(o:DashboardOptions){
 
     const ticket=stripGeneration;loading=true;
     try{
-      const page=current?await api.connections(current.id,reset?0:more,40):{items:[],total:0,nextCursor:null};
-      if(ticket!==stripGeneration)return;
-      connected.push(...page.items);more=page.nextCursor;
-      $('#connected-count').textContent=page.total+' connected';
-      strip.insertAdjacentHTML('beforeend',page.items.map(c=>c.note?noteTile(c.note,c.state.strength):
-        '<span class="missing-tile">Unavailable note</span>').join(''));
-      if(!connected.length){
+      let next:StripEntry[]=[];
+      const count=$('#connected-count');
+      if(current&&stripKind==='saved'){
+        const page=await api.connections(current.id,reset?0:more,40);
+        if(ticket!==stripGeneration)return;
+        more=page.nextCursor;
+        next=page.items.map(({note,state})=>({note,edge:{a:state.a,b:state.b,strength:state.strength,forward:0,reverse:0}}));
+        if(page.total)count.textContent=page.total+' connected';
+        else stripKind='references';
+      }
+      if(current&&stripKind==='references'){
+        const page=await api.references(current.id,reset?0:more,40);
+        if(ticket!==stripGeneration)return;
+        more=page.nextCursor;
+        next=page.items.map(({note,noteId,outgoing,incoming})=>({
+          note,edge:{a:current.id,b:noteId,strength:null,forward:outgoing,reverse:incoming}
+        }));
+        if(page.total){
+          strip.setAttribute('aria-label','Referenced notes and backlinks');
+          count.textContent=page.total+(page.total===1?' reference':' references');
+        }else stripKind='recent';
+      }
+      if(!current||stripKind==='recent'){
         const latest=await api.pageNotes('',undefined,0,17);
         if(ticket!==stripGeneration)return;
-        recentEdits=latest.items.filter(n=>n.id!==current?.id).slice(0,16);
-        if(recentEdits.length){
-          strip.setAttribute('aria-label','Recently edited notes');
-          $('#connected-count').textContent='Recently edited';
-          strip.innerHTML=recentEdits.map(n=>noteTile(n)).join('');
-        }else{
-          $('#connected-count').textContent='';
-          strip.innerHTML='<p>Use + to create another note.</p>';
-        }
+        next=latest.items.filter(n=>n.id!==current?.id).slice(0,16).map(note=>({note}));
+        strip.setAttribute('aria-label','Recently edited notes');
+        if(next.length)count.textContent='Recently edited';
+        else strip.innerHTML='<p>Use + to create another note.</p>';
       }
+      cards.push(...next);
+      const badges=cardRelationships(current?.id,next.flatMap(c=>c.edge?[c.edge]:[]));
+      strip.insertAdjacentHTML('beforeend',next.map(c=>c.note?noteTile(c.note,badges.get(c.note.id)):
+        '<span class="missing-tile">Unavailable note</span>').join(''));
       connectedView();
     }catch{if(ticket===stripGeneration){more=null;strip.insertAdjacentHTML('beforeend','<p>Could not load connections.</p>');}}
     finally{if(ticket===stripGeneration){loading=false;arrows();}}
@@ -264,7 +289,7 @@ export function initializeDashboard(o:DashboardOptions){
       graph.update(entries,[]);
       const pairs=await pairsFor(entries,source);
       if(ticket!==searchGeneration)return;
-      stamp(results,strengths(source,pairs),source);
+      stamp(results,cardRelationships(source,pairs),source);
       graph.update(entries,pairs);
     }catch{if(ticket===searchGeneration){pendingEnter=false;results.inert=false;status.textContent='Could not finish search. Try again.';}}
   }
@@ -322,24 +347,38 @@ export function initializeDashboard(o:DashboardOptions){
   },true);
   document.addEventListener('noted-connections-open',()=>hide());
   document.addEventListener('pointerdown',e=>{
-    clearTimeout(hover);
+    resetEdge();
     if(!pane.hidden&&!(e.target as Element).closest('#note-dashboard,#note-glimpse'))hide();
   },true);
-  function resetEdge(){clearTimeout(hover);edge='';}
+  function resetEdge(){
+    clearTimeout(hover);
+    if(edge)delete edgeHandles.dataset.near;
+    edge='';
+  }
+  function openExplorer(){
+    if(!pane.hidden||o.explorer())return;
+    o.setExplorer(true);
+  }
+  $('[data-edge=top]').onclick=()=>show();
+  $('[data-edge=right]').onclick=()=>{openExplorer();$('#search').focus();};
   document.addEventListener('pointermove',e=>{
-    const target=e.pointerType==='mouse'&&!e.buttons&&e.clientY<=6?'top':
-      e.pointerType==='mouse'&&!e.buttons&&e.clientX>=innerWidth-6?'right':'';
+    if(e.pointerType!=='mouse'||e.buttons||!pane.hidden){resetEdge();return;}
+    const control=e.target instanceof Element&&e.target.closest('button:not([data-edge]),input,select,textarea,a,[role=button]');
+    const candidate=edgeAt(e.clientX,e.clientY,innerWidth,!!control);
+    const target=candidate==='right'&&o.explorer()?'':candidate;
     if(target===edge)return;
-    resetEdge();edge=target;
+    resetEdge();
     if(!target)return;
+    edge=target;edgeHandles.dataset.near=target;
     hover=setTimeout(()=>{
-      if(o.blocked()||o.dragging()||document.hidden||document.querySelector('dialog[open],#connections-panel:not([hidden])'))return;
-      if(target==='top')show(false);else if(pane.hidden&&!o.explorer())o.setExplorer(true);
+      if(o.blocked()||o.dragging()||document.hidden||document.querySelector('dialog[open],#connections-panel:not([hidden])')){resetEdge();return;}
+      if(target==='top')show(false);else openExplorer();
     },145);
   },{passive:true});
   window.addEventListener('blur',resetEdge);
   document.documentElement.addEventListener('pointerleave',resetEdge);
   document.addEventListener('keydown',e=>{
+    resetEdge();
     if(e.defaultPrevented||e.isComposing||e.altKey||document.querySelector('dialog[open]'))return;
     const key=e.key.toLowerCase(),command=e.ctrlKey||e.metaKey;
     let run:(()=>void)|undefined;

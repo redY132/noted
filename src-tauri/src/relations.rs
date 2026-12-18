@@ -92,6 +92,18 @@ pub struct PairState {
 fn default_strength() -> u8 {
     3
 }
+
+/// A read-only edge for browsing. Counts keep their direction relative to a/b.
+/// Only confirmed pairs carry editable strength in the authoritative store.
+#[derive(Debug, Serialize)]
+pub struct DashboardEdge {
+    pub a: String,
+    pub b: String,
+    pub strength: Option<u8>,
+    pub forward: u32,
+    pub reverse: u32,
+}
+
 #[derive(Serialize)]
 pub struct PairMutation {
     pub state: PairState,
@@ -477,6 +489,25 @@ impl Store {
         note_ids: Vec<String>,
         source_id: Option<&str>,
     ) -> Result<Vec<PairState>> {
+        let ids = self.visible_ids(note_ids, source_id)?;
+        let mut stmt = self.relations.prepare("SELECT a,b,connected,dismissed,revision,strength FROM pairs WHERE connected=1 AND a IN (SELECT value FROM json_each(?1)) AND b IN (SELECT value FROM json_each(?1)) ORDER BY CASE WHEN a=?2 OR b=?2 THEN 0 ELSE 1 END,strength DESC,a,b LIMIT 180").map_err(err)?;
+        let rows = stmt
+            .query_map(params![ids, source_id.unwrap_or("")], |r| {
+                Ok(PairState {
+                    a: r.get(0)?,
+                    b: r.get(1)?,
+                    connected: r.get(2)?,
+                    dismissed: r.get(3)?,
+                    revision: r.get::<_, i64>(4)? as u64,
+                    strength: r.get(5)?,
+                })
+            })
+            .map_err(err)?;
+        rows.collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(err)
+    }
+
+    fn visible_ids(&self, note_ids: Vec<String>, source_id: Option<&str>) -> Result<String> {
         if note_ids.len() > 60 {
             return Err("The graph supports at most 60 notes".into());
         }
@@ -493,21 +524,50 @@ impl Store {
                 return Err("Graph source must be a visible existing note".into());
             }
         }
-        let ids = serde_json::to_string(&ids).map_err(err)?;
-        let mut stmt = self.relations.prepare("SELECT a,b,connected,dismissed,revision,strength FROM pairs WHERE connected=1 AND a IN (SELECT value FROM json_each(?1)) AND b IN (SELECT value FROM json_each(?1)) ORDER BY CASE WHEN a=?2 OR b=?2 THEN 0 ELSE 1 END,strength DESC,a,b LIMIT 180").map_err(err)?;
-        let rows = stmt
+        serde_json::to_string(&ids).map_err(err)
+    }
+
+    pub fn dashboard_edges(
+        &self,
+        note_ids: Vec<String>,
+        source_id: Option<&str>,
+    ) -> Result<Vec<DashboardEdge>> {
+        let ids = self.visible_ids(note_ids, source_id)?;
+        // Restrict both indexes before grouping. At most 59 edges touch the
+        // open note, so all visible cards keep their badge even in dense views.
+        let mut stmt = self
+            .db
+            .prepare_cached(
+                "WITH visible(id) AS (SELECT value FROM json_each(?1)),
+             edges(a,b,strength,fwd,rev) AS (
+                SELECT a,b,strength,0,0 FROM authored_relations.pairs
+                 WHERE connected=1 AND a IN visible AND b IN visible
+                UNION ALL
+                SELECT min(source,target),max(source,target),NULL,
+                       CASE WHEN source<target THEN occurrences ELSE 0 END,
+                       CASE WHEN source>target THEN occurrences ELSE 0 END
+                FROM note_refs
+                WHERE source<>target AND source IN visible AND target IN visible
+             )
+             SELECT a,b,max(strength) AS weight,sum(fwd),sum(rev) FROM edges
+             GROUP BY a,b
+             ORDER BY (a=?2 OR b=?2) DESC,weight DESC,sum(fwd+rev) DESC,a,b
+             LIMIT 180",
+            )
+            .map_err(err)?;
+        let edges = stmt
             .query_map(params![ids, source_id.unwrap_or("")], |r| {
-                Ok(PairState {
+                Ok(DashboardEdge {
                     a: r.get(0)?,
                     b: r.get(1)?,
-                    connected: r.get(2)?,
-                    dismissed: r.get(3)?,
-                    revision: r.get::<_, i64>(4)? as u64,
-                    strength: r.get(5)?,
+                    strength: r.get(2)?,
+                    forward: r.get(3)?,
+                    reverse: r.get(4)?,
                 })
             })
             .map_err(err)?;
-        rows.collect::<std::result::Result<Vec<_>, _>>()
+        edges
+            .collect::<std::result::Result<Vec<_>, _>>()
             .map_err(err)
     }
 
@@ -976,6 +1036,55 @@ impl Store {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn dashboard_edges_keep_reference_direction_separate_from_confirmed_strength() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut store = Store::open(temp.path()).unwrap();
+        let mut ids = (0..4)
+            .map(|n| store.create_note(n.to_string(), None).unwrap().id)
+            .collect::<Vec<_>>();
+        ids.sort();
+        let (a, b, c, outside) = (&ids[0], &ids[1], &ids[2], &ids[3]);
+        for (source, target, count) in [(a, b, 3), (b, a, 1), (a, c, 2), (b, b, 1), (c, outside, 4)]
+        {
+            store
+                .db
+                .execute(
+                    "INSERT INTO note_refs VALUES (?1, ?2, ?3)",
+                    params![source, target, count],
+                )
+                .unwrap();
+        }
+        store
+            .set_relation_strength(a, b, Some(true), None, None, Some(4))
+            .unwrap();
+        store
+            .set_relation(b, c, Some(false), Some(true), None)
+            .unwrap();
+        let visible = ids[0..3].to_vec();
+        let reader = store.read_view().unwrap();
+        let edges = reader.dashboard_edges(visible.clone(), Some(a)).unwrap();
+        assert_eq!(edges.len(), 2);
+        assert_eq!(
+            (&edges[0].a, &edges[0].b, edges[0].strength),
+            (a, b, Some(4))
+        );
+        assert_eq!((edges[0].forward, edges[0].reverse), (3, 1));
+        assert_eq!((&edges[1].a, &edges[1].b, edges[1].strength), (a, c, None));
+        assert_eq!((edges[1].forward, edges[1].reverse), (2, 0));
+        assert_eq!(reader.connection_edges(visible.clone()).unwrap().len(), 1);
+        assert!(reader
+            .dashboard_edges(visible.clone(), Some(outside))
+            .is_err());
+        assert!(reader.dashboard_edges(vec![a.clone(); 61], None).is_err());
+        store.set_relation(a, b, Some(false), None, None).unwrap();
+        assert!(reader
+            .dashboard_edges(visible, None)
+            .unwrap()
+            .iter()
+            .all(|e| e.strength.is_none()));
+    }
+
     #[test]
     fn search_graph_keeps_isolates_and_filters_edges_to_matching_live_notes() {
         let temp = tempfile::tempdir().unwrap();
@@ -1546,6 +1655,14 @@ mod tests {
         assert!(!unscoped
             .iter()
             .any(|p| p.a == notes[0].id || p.b == notes[0].id));
+        let dashboard = store
+            .dashboard_edges(ids.clone(), Some(&notes[0].id))
+            .unwrap();
+        assert_eq!(dashboard.len(), 180);
+        assert_eq!(
+            dashboard.iter().filter(|e| e.strength == Some(1)).count(),
+            24
+        );
         let scoped = store.connection_edges_for(ids, Some(&notes[0].id)).unwrap();
         assert_eq!(scoped.len(), 180);
         assert_eq!(

@@ -15,6 +15,7 @@ async page => {
   const q=s=>page.locator(s);
   page.setDefaultTimeout(4500);
   if(!native)await page.setViewportSize({width:1200,height:800});
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await page.evaluate(async()=>{
     const invoke=window.__TAURI_INTERNALS__?.invoke;
     const api=invoke?{
@@ -27,10 +28,13 @@ async page => {
     const parent=await api.createFolder(prefix+'test',null);
     sessionStorage.setItem('test-desk-prefix',prefix);
     const folder=await api.createFolder('Grove photos',parent.id);
+    const appendix=await api.createNote(prefix+'Appendix',parent.id);
     const notes=[];
     for(const name of ['Grove child','Grove journal','Light study','River','Sky','Source']){
       const note=await api.createNote(prefix+name,name==='Grove child'?folder.id:parent.id);
       note.content.content=Array.from({length:18},(_,i)=>({type:'paragraph',attrs:{id:crypto.randomUUID()},content:[{type:'text',text:'Water and trees '+i}]}));
+      if(name==='Source')note.content.content.push({type:'paragraph',attrs:{id:crypto.randomUUID()},
+        content:[{type:'text',text:'See also',marks:[{type:'link',attrs:{href:'noted://note/'+appendix.id}}]}]});
       notes.push(await api.save(note,note.revision));
     }
     for(let i=0;i<5;i++)await api.setRelation(notes[5].id,notes[i].id,true,undefined,undefined,i+1);
@@ -43,20 +47,41 @@ async page => {
   check(!await q('#navigation-panel').isVisible()&&!await q('#note-dashboard').isVisible(),'quiet editor');
   check(await q('#writing-hotbar [data-edit=undo]').isVisible()&&await q('#writing-hotbar [data-edit=redo]').isVisible(),'edit history');
   await page.mouse.move(300,120);
-  await page.mouse.move(300,1);
+  check(await q('[data-edge=top]').isVisible()&&await q('[data-edge=right]').isVisible(),'edge indicators');
+  const x=await page.evaluate(()=>{
+    for(let i=innerWidth/2;i<innerWidth;i+=5)if(!document.elementFromPoint(i,16)?.closest('button,input,select,textarea,a,[role=button]'))return i;
+  });
+  await page.mouse.move(x,16);
   await q('#note-dashboard').waitFor();
   await q('.orbit-stage[data-nodes="6"][data-edges="6"]').waitFor();
   check(await q('#connected-strip .note-object').count()===5,'confirmed strip');
+  const strengths=await q('#connected-strip [data-kind=saved]').evaluateAll(bs=>bs.map(b=>b.querySelectorAll('.filled').length));
+  check(strengths.sort().join(',')==='1,2,3,4,5','direct strengths');
+  if(await page.evaluate(()=>document.documentElement.dataset.rotation==='off'))await q('#dashboard-pause').click();
+  await q('#note-dashboard').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
   await q('#connected-strip .note-object').first().hover();
-  await q('#note-glimpse').waitFor();
+  await q('#note-glimpse .glimpse-tags').waitFor({state:'attached'});
   check(await q('#note-glimpse').evaluate(e=>e.scrollHeight>e.clientHeight&&!e.querySelector('[contenteditable]')),'read-only scrolling');
+  const point=q('.orbit-point:not(.is-root)').first();
+  const before=await point.evaluate(el=>el.style.transform);
+  await page.waitForFunction(before=>document.querySelector('.orbit-point:not(.is-root)').style.transform!==before,before);
+  check(await q('#note-glimpse').isVisible(),'preview remains open as the graph turns');
   await page.keyboard.press('Escape');
+  await page.mouse.move(310,30);
+  await q('#dashboard-query').fill(prefix+'Appendix');
+  await q('#dashboard-results [data-kind=reference][aria-label*="1 outgoing"]').waitFor();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(prefix=>document.querySelector('#note-title').value===prefix+'Appendix',prefix);
+  await page.keyboard.press('Control+k');
+  await q('#connected-strip [data-kind=reference][aria-label*="1 incoming"]').waitFor();
+  await q('.orbit-stage[data-edges="0"][data-references="1"]').waitFor();
+  check(await q('#connected-count').textContent()==='1 reference','references fallback');
   await q('#dashboard-query').fill(prefix+'Grove');
   await q('.orbit-stage[data-nodes="2"][data-edges="0"]').waitFor();
   await q('#dashboard-query').fill(prefix+'Light study');
   await page.keyboard.press('Enter');
   await page.waitForFunction(prefix=>document.querySelector('#note-title').value===prefix+'Light study',prefix);
-  await page.mouse.move(await page.evaluate(()=>innerWidth-1),300);
+  await page.mouse.move(await page.evaluate(()=>innerWidth-18),300);
   await q('#navigation-panel').waitFor();
   const parent=await page.evaluate(()=>sessionStorage.getItem('test-desk-folder'));
   await q('[data-folder="'+parent+'"]').click();

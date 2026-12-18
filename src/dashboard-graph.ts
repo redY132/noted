@@ -1,18 +1,19 @@
-import type { NoteSummary, PairState } from './model.ts';
-import { projected, rotation, savedEdges, spatialLayout } from './spatial-graph.ts';
+import type { NoteSummary, DashboardEdge } from './model.ts';
+import { projected, rotation, visibleEdges, spatialLayout, orbitGuides } from './spatial-graph.ts';
 
 export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>void) {
   const pane=stage.closest<HTMLElement>('#note-dashboard')!;
   const canvas=pane.querySelector('canvas')!;
   const context=canvas.getContext('2d')!;
   const layer=stage.querySelector<HTMLElement>('.orbit-points')!;
-  let nodes:NoteSummary[]=[], edges:PairState[]=[], root:string|undefined;
+  let nodes:NoteSummary[]=[], edges:DashboardEdge[]=[], root:string|undefined;
   let positions=spatialLayout([],[]), buttons=new Map<string,HTMLButtonElement>();
   let pointers:{id:string;x:number;y:number}[]=[], highlight:string|undefined;
   let yaw=0, pitch=-.23, zoom=1, paused=false, running=false;
   let drag:{id:number;x:number;y:number}|undefined, scale=1,w=0,h=0,top=0;
   let ink='',accent='',muted='';
-  const spin=rotation(()=>paint(),()=>!!drag||!!highlight||paused||document.documentElement.dataset.rotation==='off'||!!document.querySelector('dialog[open]'));
+  const guides=orbitGuides();
+  const spin=rotation(()=>paint(),()=>!!drag||paused||document.documentElement.dataset.rotation==='off'||!!document.querySelector('dialog[open]'));
   function resize(){
     if(!running)return;
     const box=stage.getBoundingClientRect();
@@ -41,11 +42,37 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
     }
     paint();
   }
+  // Two batched strokes give the front hemisphere more contrast than the
+  // rear. Guides use the same camera as the notes, independent of edge count.
+  function drawGuides(width:number,height:number) {
+    const near=new Path2D(),far=new Path2D();
+    for(const path of guides){
+      let previous:{x:number;y:number;z:number}|undefined;
+      let active:Path2D|undefined;
+      for(const p of path){
+        const v=projected(p,yaw+spin.angle,pitch);
+        const x=w/2+width*v.x,y=h/2+height*v.y;
+        if(previous){
+          const current=previous.z+v.z>0?near:far;
+          if(current!==active)current.moveTo(previous.x,previous.y);
+          current.lineTo(x,y);
+          active=current;
+        }
+        previous={x,y,z:v.z};
+      }
+    }
+    const ctx=context;
+    ctx.strokeStyle=accent;ctx.lineWidth=1;
+    ctx.globalAlpha=.075;ctx.stroke(far);
+    ctx.globalAlpha=.20;ctx.stroke(near);
+    ctx.globalAlpha=1;
+  }
   function paint(){
     if(!running||!w||!h)return;
     const ctx=context;
     ctx.setTransform(scale,0,0,scale,0,top*scale);ctx.clearRect(0,-top,w,canvas.height/scale);
     const width=Math.min(w*.4,h*1.32,450)*zoom,height=Math.min(h*.39,168)*zoom;
+    if(positions.size>1)drawGuides(width,height);
     const coords=new Map<string,{x:number;y:number;scale:number}>();
     for(const [id,p] of positions){
       const v=projected(p,yaw+spin.angle,pitch);
@@ -55,7 +82,12 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
       b.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)';
       b.style.zIndex=String(id===highlight?50:id===root?40:Math.round(v.scale*10));
       b.style.setProperty('--orbit-scale',String(v.scale));
-      b.style.opacity=String(id===highlight||id===root?1:Math.min(1,v.scale*1.6-.62));
+      if(id===highlight||id===root){
+        const margin=Math.min(145,w/8)+5;
+        b.classList.toggle('label-above',y>h-50);
+        b.style.setProperty('--label-shift',Math.max(margin-x,Math.min(0,w-margin-x))+'px');
+      }
+      b.style.opacity=String(id===highlight||id===root?1:Math.min(1,v.scale*1.65-.72));
     }
     const focus=highlight||root;
     for(const link of edges){
@@ -63,10 +95,12 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
       if(!a||!b)continue;
       const lit=focus===link.a||focus===link.b;
       ctx.strokeStyle=lit?accent:muted;
-      ctx.lineWidth=.55+link.strength*.35;
-      ctx.globalAlpha=highlight&&!lit?.1:(lit?.54:.32)*Math.min(a.scale,b.scale);
+      ctx.setLineDash(link.strength===null?[6,4]:[]);
+      ctx.lineWidth=link.strength===null?1.3:.6+link.strength*.4;
+      ctx.globalAlpha=highlight&&!lit?.14:Math.min(1,(lit?.73:.53)*Math.min(a.scale,b.scale));
       ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
     }
+    ctx.setLineDash([]);
     // Dotted leaders identify cards. Only solid segments above represent saved connections.
     for(const pointer of pointers){
       const point=coords.get(pointer.id);
@@ -93,11 +127,14 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
     for(const card of stage.closest('#note-dashboard')!.querySelectorAll<HTMLElement>('[data-tile]'))card.classList.toggle('is-lit',card.dataset.tile===id);
     paint();
   }
-  function update(items:NoteSummary[],pairs:PairState[],center?:string) {
+  function update(items:NoteSummary[],pairs:DashboardEdge[],center?:string) {
     const ids=items.map(n=>n.id);
-    running=true;nodes=items;root=center;edges=savedEdges(ids,pairs);
+    running=true;nodes=items;root=center;edges=visibleEdges(ids,pairs);
     positions=spatialLayout(ids,edges,center);
-    stage.dataset.edges=String(edges.length);stage.dataset.nodes=String(items.length);
+    const saved=edges.filter(e=>e.strength!==null).length;
+    stage.dataset.edges=String(saved);
+    stage.dataset.references=String(edges.length-saved);
+    stage.dataset.nodes=String(items.length);
     const next=new Map<string,HTMLButtonElement>();
     for(const note of nodes){
       const id=note.id, b=buttons.get(id)??document.createElement('button');
@@ -107,6 +144,7 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
       const label=document.createElement('span');label.textContent=note.title||'Untitled';b.replaceChildren(label);
       b.onpointerenter=()=>setHighlight(id);b.onpointerleave=()=>setHighlight();
       b.onfocus=()=>setHighlight(id);b.onblur=()=>setHighlight();
+      b.onpointerdown=e=>{if(e.button===0)b.setPointerCapture(e.pointerId);};
       b.onclick=()=>open(id);
       if(!b.parentElement)layer.append(b);
       next.set(id,b);

@@ -49,7 +49,7 @@ export function initializeFloatingGraph(options:FloatingOptions) {
   let panFrame=0;
   let writingPaused=false,writingTimer:ReturnType<typeof setTimeout>|undefined;
   const spin=rotation(()=>positions(),()=>Boolean(
-    panel.hidden||moving||panFrame||popupAnchor||hoveredLabel||writingPaused||selectedEdge||
+    panel.hidden||moving||panFrame||popupAnchor||writingPaused||selectedEdge||
     svg.classList.contains('graph-hidden')||svg.matches(':focus-within')||
     document.querySelector('dialog[open],#connection-picker-results:not([hidden])')||input===document.activeElement
   ));

@@ -17,6 +17,28 @@
 #empty-state .desk-icon { width:44px; height:44px; background:var(--ui-subtle); }
 #empty-state .desk-icon:hover { background:var(--ui-hover); }
 
+/* The marks sit flush against the frame. The larger hover bands are
+   detected on the document, so there's no overlay over the writing tools. */
+#browse-edges { display:contents; }
+#browse-edges button {
+  position:fixed; z-index:45; display:grid; place-items:center; padding:0;
+  background:transparent; border:0; border-radius:8px; color:var(--ui-muted); cursor:pointer;
+}
+#browse-edges [data-edge=top] { top:0; left:50%; width:72px; height:8px; transform:translateX(-50%); }
+#browse-edges [data-edge=right] { right:0; top:50%; height:72px; width:6px; transform:translateY(-50%); }
+#browse-edges button::after { content:''; border-radius:6px; background:currentColor; opacity:.58; }
+#browse-edges [data-edge=top]::after { width:44px; height:3px; }
+#browse-edges [data-edge=right]::after { height:44px; width:3px; }
+#browse-edges[data-near=top] [data-edge=top]::after,
+#browse-edges[data-near=right] [data-edge=right]::after,
+#browse-edges button:focus-visible::after { opacity:1; color:var(--orbit-ink); transform:scale(1.3); }
+#app:has(#note-dashboard:not([hidden]),#connections-panel:not([hidden]),dialog[open]) #browse-edges,
+:root[data-panel-navigation=true] #browse-edges [data-edge=right],
+body.connection-dragging #browse-edges { display:none; }
+@media(prefers-reduced-motion:no-preference) {
+  #browse-edges button::after { transition:transform .19s var(--desk-ease),opacity .18s; }
+}
+
 #note-dashboard {
   position:fixed; inset:0 0 auto; z-index:120; isolation:isolate; display:grid;
   grid-template-columns:minmax(0,1fr); grid-template-rows:auto 0fr minmax(156px,1fr) auto;
@@ -57,6 +79,12 @@
 .orbit-leaders { z-index:-1; }
 .orbit-leaders,.orbit-points { position:absolute; inset:0; pointer-events:none; width:100%; height:100%; }
 .orbit-controls { position:absolute; right:var(--desk-pad); top:10px; z-index:60; color:var(--ui-muted); }
+.orbit-key { position:absolute; left:var(--desk-pad); top:14px; padding:3px 5px; border-radius:5px; background:color-mix(in srgb, var(--ui-background) 88%, transparent); display:flex; gap:14px; pointer-events:none; color:var(--ui-muted); font-size:11px; }
+.orbit-key span { display:flex; align-items:center; gap:5px; }
+.orbit-key span::before { content:''; width:21px; border-top:2px solid var(--orbit-ink); }
+.orbit-key span+span::before { border-top-style:dashed; }
+.orbit-stage[data-references="0"] .orbit-key span+span,.orbit-stage[data-edges="0"] .orbit-key span:first-child { display:none; }
+@media(max-height:650px){ .orbit-key { display:none; } }
 #orbit-status { position:absolute; bottom:8px; left:var(--desk-pad); color:var(--ui-muted); font-size:12px; }
 #note-dashboard .orbit-point {
   position:absolute; left:0; top:0; width:25px; height:25px; background:none; border-radius:50%; padding:0;
@@ -65,7 +93,8 @@
 .orbit-point::before { display:block; content:''; width:13px; height:13px; border-radius:50%; background:var(--orbit-ink); box-shadow:0 0 0 2px var(--ui-background); transform:scale(var(--orbit-scale)); }
 .orbit-point.is-root::before { width:19px; height:19px; background:var(--ui-text); box-shadow:0 0 0 5px var(--ui-background),0 0 0 6px var(--ui-strong-border); }
 .orbit-point span { position:absolute; top:calc(100% + 6px); width:max-content; min-width:0; max-width:min(290px,25vw); padding:3px 8px; border-radius:6px; font-size:12px; background:var(--ui-surface); color:var(--ui-text); opacity:0; pointer-events:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.orbit-point:is(.is-root,.is-lit,:focus-visible) span { opacity:1; }
+.orbit-point.label-above span { top:auto; bottom:calc(100% + 6px); }
+.orbit-point:is(.is-root,.is-lit,:focus-visible) span { opacity:1; transform:translateX(var(--label-shift,0px)); }
 .orbit-point.is-lit span { background:var(--ui-text); color:var(--ui-surface); }
 
 #app .note-object {
@@ -83,6 +112,9 @@
 .tile-meta time,.tile-tags { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; min-width:0; }
 .tile-tags { display:block; min-height:1.35em; padding-right:8px; word-spacing:2px; }
 .tile-strength { display:flex; gap:2px; color:var(--orbit-ink); align-items:flex-end; flex:none; height:11px; }
+.tile-strength[hidden] { display:none; }
+.tile-strength[data-kind=reference] { align-items:center; }
+.tile-strength svg { width:16px; height:16px; stroke-width:2; }
 .tile-strength i { width:3px; height:4px; border-radius:1px; background:var(--ui-border); }
 .tile-strength i:nth-child(2){height:6px}.tile-strength i:nth-child(3){height:8px}.tile-strength i:nth-child(4){height:10px}.tile-strength i:nth-child(5){height:12px}
 .tile-strength i.filled { background:currentColor; }

@@ -196,7 +196,7 @@ navigationUI = initializeNavigation($('#navigation-panel'), {
   },
   open: async id => { await openNote(id); return session?.note.id === id; },
   close: () => shell.setPanel('navigation', false),
-  focusEditor: () => editor?.view.focus(), edges: ids => api.edges(ids),
+  focusEditor: () => editor?.view.focus(), edges: ids => api.dashboardEdges(ids),
   parentNotes: (folder, cursor) => api.pageNotes('', folder, cursor, 80),
 });
 navigationUI.setOpen(shell.isOpen('navigation'));

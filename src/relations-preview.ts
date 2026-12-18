@@ -1,5 +1,5 @@
 import {noteLinkTarget} from './note-links.ts';
-import type { Folder, Note, PairState, NoteSummary } from './model.ts';
+import type { Folder, Note, PairState, DashboardEdge, NoteSummary } from './model.ts';
 
 export type PreviewRelations = Record<string, PairState>;
 const stopWords=new Set('the and for with this that from have has was were are not but you your our their can will would should into about when what which than then also one two its'.split(' '));
@@ -31,9 +31,32 @@ export function previewRelationOperation(state:PreviewRelations,command:string,a
     return {key, value:state[key]??{a:ids[0],b:ids[1],connected:false,dismissed:false,revision:0,strength:3}};
   };
   const source=String(args.noteId??args.sourceId??'');
-  if(command==='connection_edges'){
+  if(command==='connection_edges'||command==='dashboard_edges'){
     if(!Array.isArray(args.noteIds)||args.noteIds.length>60||args.noteIds.some(id=>typeof id!=='string'||!uuid.test(id)))throw Error('Choose at most 60 valid note IDs.');
     const visible=new Set(args.noteIds as string[]);if(source&&(!uuid.test(source)||!visible.has(source)))throw Error('Graph source must be visible.');
+    if(command==='dashboard_edges'){
+      const live=notes.filter(n=>visible.has(n.id)), ids=new Set(live.map(n=>n.id));
+      if(source&&!ids.has(source))throw Error('Graph source must be a visible existing note.');
+      const links=new Map<string,DashboardEdge>();
+      function link(a:string,b:string) {
+        const {key,value}=pair(a,b);
+        let edge=links.get(key);
+        if(!edge){
+          edge={a:value.a,b:value.b,strength:value.connected?value.strength:null,forward:0,reverse:0};
+          links.set(key,edge);
+        }
+        return edge;
+      }
+      for(const p of Object.values(state))if(p.connected&&ids.has(p.a)&&ids.has(p.b))link(p.a,p.b);
+      for(const n of live)for(const [target,count] of refs(n.content)){
+        if(target===n.id||!ids.has(target))continue;
+        const edge=link(n.id,target);
+        if(edge.a===n.id)edge.forward=count;else edge.reverse=count;
+      }
+      const direct=(e:DashboardEdge)=>Number(e.a===source||e.b===source);
+      return [...links.values()].sort((a,b)=>direct(b)-direct(a)||(b.strength??0)-(a.strength??0)||
+        (b.forward+b.reverse)-(a.forward+a.reverse)||a.a.localeCompare(b.a)||a.b.localeCompare(b.b)).slice(0,180);
+    }
     return Object.values(state).filter(s=>s.connected&&visible.has(s.a)&&visible.has(s.b)).sort((a,b)=>Number(b.a===source||b.b===source)-Number(a.a===source||a.b===source)||b.strength-a.strength||a.a.localeCompare(b.a)||a.b.localeCompare(b.b)).slice(0,180);
   }
   if(command==='set_relation') {

@@ -1,4 +1,12 @@
-import type { Folder, NoteSummary } from './model.ts';
+import type { DashboardEdge, Folder, NoteSummary } from './model.ts';
+
+// Keep the edge accessible above the toolbar while leaving its buttons usable.
+export function edgeAt(x:number,y:number,width:number,overControl:boolean) {
+  if(x<0||y<0||x>width)return '';
+  if(y<=(overControl?9:18))return 'top';
+  if(width-x<=(overControl?8:24))return 'right';
+  return '';
+}
 
 export type Visit = { id: string; count: number };
 export function recordVisit(visits:Visit[], id:string) {
@@ -21,12 +29,32 @@ export function directFolderMatches(folders:Folder[],parent:string|null,query:st
 }
 export const encode=(text:string)=>text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const dateFormat=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'});
-export function strengthMarkup(strength?:number, current=false) {
-  const label=current?'Open note':strength?'Connection strength '+strength+' of 5':'No saved connection';
-  return '<span class="tile-strength" role="img" aria-label="'+label+'" title="'+label+'">'+
-    (current?'<span aria-hidden="true">●</span>':Array.from({length:5},(_,i)=>'<i'+(i<(strength??0)?' class="filled"':'')+'></i>').join(''))+'</span>';
+export type CardRelationship={strength?:number; incoming?:number; outgoing?:number};
+
+export function cardRelationships(source:string|undefined,edges:DashboardEdge[]){
+  const result=new Map<string,CardRelationship>();
+  for(const edge of edges){
+    const from=edge.a===source;
+    if(!from&&edge.b!==source)continue;
+    result.set(from?edge.b:edge.a,{
+      strength:edge.strength??undefined,
+      incoming:from?edge.reverse:edge.forward,
+      outgoing:from?edge.forward:edge.reverse,
+    });
+  }
+  return result;
 }
-export function noteTile(note:NoteSummary,strength?:number,active=false,explorer=false) {
+export function strengthMarkup(value?:CardRelationship|number,current=false) {
+  const {strength,outgoing=0,incoming=0}=typeof value==='number'?{strength:value}:value??{};
+  if(current)return '<span class="tile-strength" role="img" aria-label="Open note" title="Open note">●</span>';
+  if(!strength&&!incoming&&!outgoing)return '<span class="tile-strength" hidden></span>';
+  const direction=[outgoing?outgoing+' outgoing':'',incoming?incoming+' incoming':''].filter(Boolean).join(', ');
+  const label=[strength?'Connection strength '+strength+' of 5':'',direction?'References · '+direction:''].filter(Boolean).join(' · ');
+  const content=strength?Array.from({length:5},(_,i)=>'<i'+(i<strength?' class="filled"':'')+'></i>').join(''):
+    icon(incoming&&outgoing?'twoWayRef':outgoing?'outgoingRef':'incomingRef');
+  return '<span class="tile-strength" data-kind="'+(strength?'saved':'reference')+'" role="img" aria-label="'+label+'" title="'+label+'">'+content+'</span>';
+}
+export function noteTile(note:NoteSummary,strength?:CardRelationship|number,active=false,explorer=false) {
   const id=encode(note.id), title=encode(note.title||'Untitled');
   const tags=note.tags.map(t=>'#'+encode(t)).join('  '),date=new Date(note.updatedAt);
   const formatted=Number.isFinite(date.getTime())?dateFormat.format(date):'';
@@ -38,6 +66,8 @@ export function noteTile(note:NoteSummary,strength?:number,active=false,explorer
 }
 
 const symbols:Record<string,string>={
+  outgoingRef:'M3 12h17m-6-6 6 6-6 6',incomingRef:'M21 12H4m6-6-6 6 6 6',
+  twoWayRef:'M3 8h17m-5-5 5 5-5 5M21 16H4m5 5-5-5 5-5',
   plus:'M12 5v14M5 12h14', close:'m6 6 12 12M18 6 6 18', search:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5 21 21',
   folder:'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
   newFolder:'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM12 10v7m-3.5-3.5h7',

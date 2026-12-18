@@ -1,9 +1,30 @@
-import type { PairState } from './model.ts';
+import type { DashboardEdge } from './model.ts';
 
 export interface Vector { x:number; y:number; z:number }
-export function savedEdges(ids:string[], edges:PairState[]) {
+export function visibleEdges(ids:string[], edges:DashboardEdge[]) {
   const visible=new Set(ids);
-  return edges.filter(e=>e.connected && e.a!==e.b && visible.has(e.a) && visible.has(e.b));
+  return edges.filter(e=>(e.strength!==null||e.forward>0||e.reverse>0) && e.a!==e.b && visible.has(e.a) && visible.has(e.b));
+}
+
+// The wireframe has its own vertices. It carries no note IDs or relationships.
+export function orbitGuides(){
+  const paths:Vector[][]=[];
+  const steps=48;
+  for(let i=0;i<4;i++){
+    const longitude=i*Math.PI/4;
+    paths.push(Array.from({length:steps+1},(_,j)=>{
+      const a=j*Math.PI*2/steps;
+      return {x:Math.cos(longitude)*Math.cos(a),y:Math.sin(a),z:Math.sin(longitude)*Math.cos(a)};
+    }));
+  }
+  for(const y of [-.62,0,.62]){
+    const r=Math.sqrt(1-y*y);
+    paths.push(Array.from({length:steps+1},(_,j)=>{
+      const a=j*Math.PI*2/steps;
+      return {x:Math.cos(a)*r,y,z:Math.sin(a)*r};
+    }));
+  }
+  return paths;
 }
 
 export function projected(p:Vector, yaw:number, pitch=-.23) {
@@ -15,7 +36,7 @@ export function projected(p:Vector, yaw:number, pitch=-.23) {
 
 // Spread notes across a sphere before relaxing the positions of connected groups.
 // The layout is fixed in 3D until membership changes. Only the camera rotates.
-export function spatialLayout(ids:string[], edges:PairState[], root?:string) {
+export function spatialLayout(ids:string[], edges:DashboardEdge[], root?:string) {
   const points=new Map<string,Vector>();
   const n=ids.length-Number(!!root&&ids.includes(root));
   let i=0;
@@ -24,11 +45,11 @@ export function spatialLayout(ids:string[], edges:PairState[], root?:string) {
     const y=1-2*(i+.5)/Math.max(1,n), r=Math.sqrt(1-y*y), theta=i++*2.39996323+.37;
     points.set(id,{x:r*Math.cos(theta),y,z:r*Math.sin(theta)});
   }
-  const links=savedEdges(ids,edges).filter(e=>e.a!==root&&e.b!==root);
+  const links=visibleEdges(ids,edges).filter(e=>e.a!==root&&e.b!==root);
   for(let step=0;step<12&&links.length;step++){
     for(const e of links){
       const a=points.get(e.a)!, b=points.get(e.b)!;
-      const amount=.008*e.strength;
+      const amount=e.strength===null?.006:.008*e.strength;
       for(const axis of ['x','y','z'] as const){
         const diff=(b[axis]-a[axis])*amount;
         a[axis]+=diff;b[axis]-=diff;

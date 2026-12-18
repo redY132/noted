@@ -64,6 +64,20 @@ test('references retain multiple inline/image provenance and missing connected t
   assert.equal(missing.items[0].note,null);
 });
 
+test('browsing preserves reference direction and never invents connection strengths',()=>{
+  const state:PreviewRelations={},copy=structuredClone(notes);
+  const write=(i:number,...links:number[])=>copy[i].content={type:'doc',content:links.map(j=>({type:'localImage',attrs:{href:'noted://note/'+ids[j]}}))};
+  write(0,0,1,1,2);write(1,0);
+  const run=(noteIds=ids)=>previewRelationOperation(state,'dashboard_edges',{noteIds,sourceId:ids[0]},copy,[]);
+  previewRelationOperation(state,'set_relation',{a:ids[0],b:ids[1],connected:true,strength:4},copy,[]);
+  assert.deepEqual(run(),[
+    {a:ids[0],b:ids[1],strength:4,forward:2,reverse:1},
+    {a:ids[0],b:ids[2],strength:null,forward:1,reverse:0},
+  ]);
+  assert.deepEqual(run([ids[0]]),[]);
+  assert.throws(()=>run(Array(61).fill(ids[0])),/60/);
+  assert.equal(Object.keys(state).length,1);
+});
 test('preview strengths migrate legacy pairs, validate inputs and restore through revision-safe Undo',()=>{
   const state:PreviewRelations={};const run=(args:Record<string,unknown>)=>previewRelationOperation(state,'set_relation',args,notes,[]) as PairMutation;
   const initial=run({a:ids[0],b:ids[1],connected:true});assert.equal(initial.state.strength,3);

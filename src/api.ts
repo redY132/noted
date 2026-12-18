@@ -7,7 +7,7 @@ import { previewRelationOperation, type PreviewRelations } from './relations-pre
 import { documentFromEditor, documentToEditor, previewDocumentOperations, type DocumentPermission, type DocumentOperation } from './document-model';
 import { reviewTiming } from './review-calendar';
 import { validSchemaReference } from './document-schema';
-import type { Page, PairState, PairMutation, PickerNote, ConnectionEntry, ReferenceEntry, RelatedNote, ConnectionSearchPage, ConnectionSearchScope } from './model';
+import type { Page, PairState, DashboardEdge, PairMutation, PickerNote, ConnectionEntry, ReferenceEntry, RelatedNote, ConnectionSearchPage, ConnectionSearchScope } from './model';
 
 export const browserPreview = !isTauri();
 const key = 'noted-browser-preview-v1';
@@ -30,7 +30,7 @@ function plainText(value: unknown): string {
 
 async function preview<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
   const store = read();
-  if (['set_relation','restore_dismissed','search_graph','list_notes_page','picker_notes','list_connections','list_references','related_notes','export_relations','connection_edges','connection_search'].includes(command)) {
+  if (['set_relation','restore_dismissed','search_graph','list_notes_page','picker_notes','list_connections','list_references','related_notes','export_relations','connection_edges','dashboard_edges','connection_search'].includes(command)) {
     const relations = JSON.parse(localStorage.getItem('noted-preview-relations-v1') ?? '{}') as PreviewRelations;
     const result = previewRelationOperation(relations,command,args,store.notes,store.folders);
     if(command==='set_relation'||command==='restore_dismissed')localStorage.setItem('noted-preview-relations-v1',JSON.stringify(relations));
@@ -280,6 +280,7 @@ export const api = {
   applyDocumentOperations: (note: Note, operations: DocumentOperation[], grantId: string, renderToken:string) => call<Note>('apply_document_operations', { id: note.id, expectedRevision: note.revision, revisionToken: note.revisionToken, operations, grantId,renderToken }),
   exportRelations: () => call<{formatVersion:2;pairs:PairState[]}>('export_relations'),
   searchGraph: (query: string) => call<import('./search-graph').SearchGraph>('search_graph', {query}),
+  dashboardEdges: (noteIds:string[],sourceId?:string) => call<DashboardEdge[]>('dashboard_edges',{noteIds,sourceId}),
   dashboardNotes: (ids: string[]) => call<NoteSummary[]>('dashboard_notes', {ids}),
   pageNotes: (query = '', folderId?: string, cursor?: number | null, limit = 80) => call<Page<NoteSummary>>('list_notes_page', {query,folderId,cursor,limit}),
   picker: (sourceId: string, query = '', cursor?: number | null, limit = 40) => call<Page<PickerNote>>('picker_notes', {sourceId,query,cursor,limit}),
