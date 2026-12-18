@@ -46,6 +46,25 @@ def mcp(root,method,args,hosted=False):
     return result.stdout+result.stderr
 
 class RichImportTests(unittest.TestCase):
+    def test_journal_day_identifies_a_daily_note_even_with_a_custom_title(self):
+        for day, expected in [(20240229, ['daily', 'daily:2024-02-29']), (20250229, []), (None, [])]:
+            with self.subTest(day=day):
+                rows, schema = graph()
+                for entity, attr, value in [
+                    (905, 'db/ident', K('logseq.class/Journal')),
+                    (905, 'logseq.property/built-in?', True),
+                    (6, 'block/tags', 905),
+                    (6, 'block/journal-day', day),
+                    (1, 'block/journal-day', 20240229),
+                ]:
+                    if value is not None:
+                        row = [entity, K(attr), value, 536870913]
+                        rows[token(row)] = row
+                pages = {page['sourceId']: page for page in convert(rows, schema)['pages']}
+                self.assertEqual(pages[6]['tags'], expected)
+                self.assertEqual(pages[6]['title'], 'Other page')
+                self.assertEqual(pages[1]['tags'], [])
+
     def test_custom_properties_schema_pages_hierarchy_fractional_order_refs_code_quote_and_tasks(self):
         datoms,schema=graph();b=convert(datoms,schema)
         self.assertEqual(b['counts']['pages'],4);self.assertEqual(b['counts']['blocks'],8)

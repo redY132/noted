@@ -20,6 +20,14 @@ Portable backups include Trash, review state, assets and relationships. Agent gr
 
 Preview renders the actual candidate in both themes and three widths. Apply rejects a changed editor/theme/width and is one Undo step in the same editor. Existing interactive-component/motion proposal restrictions also apply to presets; a static preview cannot certify future dynamic states.
 
+## Continue a Logseq journal
+
+Choose **Today’s note** after indexing finishes. Noted uses the local date and opens that day’s imported entry, even if you renamed or moved it. It can also reopen an untagged page you wrote with the same date title in the journal folder. If a matching journal page and a separate daily note already exist, the journal page opens and both remain saved.
+
+On a new day, Noted creates a blank Outline note in the current folder of the most recent prior imported entry. If the import contains only future dates, the earliest one supplies the folder. The new page follows the journal’s date style, for example `Dec 18th, 2026`, and gets `daily` and `daily:2026-12-18` tags. The folder’s privacy rules apply. An untouched blank page created by the old button in that folder can adopt the journal title and Outline preset in place. Its previous version stays available.
+
+SQLite imports use the Logseq Journal class and a valid `block/journal-day` when available. Older import reports can identify dates by exact English titles such as `Dec 5th, 2026` or `Saturday, 5 December 2026`, or by `YYYY-MM-DD` or `YYYY_MM_DD`. File graphs use dated filenames directly under `journals/`. A custom SQLite title with a known journal day still opens on that day. New entries fall back to the abbreviated English style when that title has no recognizable date pattern. Without a recognized Logseq journal, the original localized **Daily notes** behavior continues.
+
 ## Offline review
 
 **Review notes** shows up to 30 saved original notes, prioritizing notes least recently reviewed with a stable daily tie-breaker. Reasons include editing age, saved connection count and tags. Filter by exact folder and tag. Opening a note does not automatically mark it reviewed.

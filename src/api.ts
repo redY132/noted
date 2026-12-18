@@ -90,10 +90,24 @@ async function preview<T>(command: string, args: Record<string, unknown> = {}): 
       if (folder.parentId && !store.folders.some(f => f.id === folder.parentId)) throw new Error('Parent folder no longer exists.');
       store.folders.push(folder); persist(store); result = folder; break;
     }
+    case 'open_daily_note':
     case 'create_note': {
+      let folderId = args.folderId as string | null, tags: string[] = [];
+      if (command === 'open_daily_note') {
+        // Browser preview has no import archive. Use the regular local daily-note convention.
+        tags = ['daily', `daily:${args.date}`];
+        const existing = store.notes.find(n => n.tags.includes(tags[1]));
+        if (existing) { result = existing; break; }
+        let folder = store.folders.find(f => f.name === 'Daily notes' && f.parentId === null);
+        if (!folder) {
+          folder = { id: crypto.randomUUID(), name: 'Daily notes', parentId: null };
+          store.folders.push(folder);
+        }
+        folderId = folder.id;
+      }
       const now = new Date().toISOString();
-      const note: Note = { formatVersion: 1, id: crypto.randomUUID(), title: String(args.title), folderId: args.folderId as string | null,
-        tags: [], revision: 1, revisionToken: crypto.randomUUID(), createdAt: now, updatedAt: now,
+      const note: Note = { formatVersion: 1, id: crypto.randomUUID(), title: String(args.title), folderId,
+        tags, revision: 1, revisionToken: crypto.randomUUID(), createdAt: now, updatedAt: now,
         content: { type: 'doc', content: [{ type: 'paragraph', attrs: { id: crypto.randomUUID() } }] }, presentation: { schemaId: 'default' } };
       store.notes.push(note); persist(store); result = note; break;
     }
@@ -260,6 +274,7 @@ export const api = {
   folders: () => call<Folder[]>('list_folders'),
   createFolder: (name: string, parentId: string | null) => call<Folder>('create_folder', { name, parentId }),
   createNote: (title: string, folderId: string | null) => call<Note>('create_note', { title, folderId }),
+  openDailyNote: (date: string, title: string) => call<Note>('open_daily_note', { date, title }),
   load: (id: string) => call<Note>('load_note', { id }),
   save: (note: Note, expectedRevision: number) => call<Note>('save_note', { note, expectedRevision }),
   search: (query: string) => call<NoteSummary[]>('search_notes', { query }),

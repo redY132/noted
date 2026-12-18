@@ -95,6 +95,7 @@ pub struct Store {
     pub(crate) relations: Connection,
     reconcile: std::collections::VecDeque<PathBuf>,
     reconciling: bool,
+    pub(crate) journals: Option<Vec<crate::daily::Journal>>,
     pub(crate) warnings: Vec<String>,
     pub(crate) document_grants: crate::document::Grants,
     _lock: File,
@@ -184,6 +185,7 @@ impl Store {
             relations,
             reconcile: Default::default(),
             reconciling: false,
+            journals: None,
             warnings: Vec::new(),
             document_grants: Default::default(),
             _lock: File::open(self.root.join("workspace.lock")).map_err(err)?,
@@ -259,6 +261,7 @@ impl Store {
             relations,
             reconcile: std::collections::VecDeque::new(),
             reconciling: false,
+            journals: None,
             warnings: Vec::new(),
             document_grants: Default::default(),
             _lock: lock,
@@ -365,20 +368,30 @@ impl Store {
     }
 
     pub fn create_note(&mut self, title: String, folder_id: Option<String>) -> Result<Note> {
+        self.create_with_metadata(title, folder_id, vec![], "default")
+    }
+
+    pub(crate) fn create_with_metadata(
+        &mut self,
+        title: String,
+        folder_id: Option<String>,
+        tags: Vec<String>,
+        schema: &str,
+    ) -> Result<Note> {
         let timestamp = now();
         let note = Note {
             format_version: 1,
             id: Uuid::new_v4().to_string(),
             title,
             folder_id,
-            tags: vec![],
+            tags,
             revision: 1,
             created_at: timestamp.clone(),
             updated_at: timestamp,
             content: json!({"type":"doc","content":[{"type":"paragraph","attrs":{"id":Uuid::new_v4().to_string()}}]}),
             document: None,
             presentation: Presentation {
-                schema_id: "default".into(),
+                schema_id: schema.into(),
             },
             revision_token: String::new(),
         };
@@ -651,6 +664,7 @@ fn file_signature(path: &Path) -> Result<String> {
 
 impl Store {
     pub fn start_reconcile(&mut self) -> Result<()> {
+        self.journals = None;
         self.reconciling = true;
         self.reconcile = fs::read_dir(self.root.join("notes"))
             .map_err(err)?
