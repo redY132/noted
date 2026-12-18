@@ -41,6 +41,12 @@ This revision supersedes the Browse header, automatic explorer dismissal and pre
 
 The right edge and Ctrl+Shift+E reveal a left explorer that stays open while navigating. Show the last three other notes, optional frequent or nearby lists, the progressive directory and a rotating neighborhood. Filter by direct membership before pagination. The root search includes unfiled notes and top-level folders. Use the same device-local card shape in both surfaces. Render saved edges from confirmed pairs, distinguish card leaders and suggestions, respect reduced motion and suspend hidden scenes. Put workspace controls together in Settings (Ctrl+,). See [browsing behavior](docs/sidebar-navigation.md).
 
+### Mind maps and drawing, December 18, 2026
+
+The writing toolbar opens an offline drawing editor built in TypeScript and SVG. Keep drawing code lazy-loaded and independent of React and the Excalidraw package. Maps support labeled, movable branches, automatic tree layout, attached connectors, freehand strokes, shapes, sticky notes and multi-selection. Include pan, zoom, grid snapping, alignment, stacking, styles, undo and redo.
+
+Insert or replace a map as one note edit. The note owns a PNG with a validated editable scene. Keep placement, image links, logical order and the previous asset when editing an existing drawing. Discarding a draft leaves the saved asset alone. Standard PNG and SVG exports provide static copies. The versioned Noted map file preserves editable objects. A line in a drawing never creates a connection between notes.
+
 ### Manual writing and appearance, November 12, 2026
 
 Ordinary writing now exposes safe custom text colors and paragraph/headline

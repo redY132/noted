@@ -1,20 +1,35 @@
-// Run with playwright-cli run-code --filename against a disposable preview on 1430.
+// Run only in a disposable preview or an isolated desktop test workspace.
 async page => {
-  if (new URL(page.url()).origin !== 'http://127.0.0.1:1430') throw Error('Test preview only');
+  const native=await page.evaluate(async()=>{
+    if(window.__TAURI_INTERNALS__){
+      const status=await window.__TAURI_INTERNALS__.invoke('workspace_status');
+      if(!/noted-dash-[a-f0-9]{32}[\\/]workspace$/i.test(status.path))throw Error('Use a disposable dashboard workspace');
+      return true;
+    }
+    if(location.origin!=='http://127.0.0.1:1430')throw Error('Use the test preview');
+    return false;
+  });
   const errors=[];
   page.on('pageerror', reason=>errors.push(String(reason)));
   const check=(ok,description)=>{if(!ok)throw Error(description);};
   const q=s=>page.locator(s);
   page.setDefaultTimeout(4500);
-  await page.setViewportSize({width:1200,height:800});
+  if(!native)await page.setViewportSize({width:1200,height:800});
   await page.evaluate(async()=>{
-    if(window.__TAURI_INTERNALS__)throw Error('Browser preview only');
-    const {api}=await import('/src/api.ts');
-    const parent=await api.createFolder('Desk test '+crypto.randomUUID().slice(0,6),null);
+    const invoke=window.__TAURI_INTERNALS__?.invoke;
+    const api=invoke?{
+      createFolder:(name,parentId)=>invoke('create_folder',{name,parentId}),
+      createNote:(title,folderId)=>invoke('create_note',{title,folderId}),
+      save:(note,expectedRevision)=>invoke('save_note',{note,expectedRevision}),
+      setRelation:(a,b,connected,dismissed,expectedRevision,strength)=>invoke('set_relation',{a,b,connected,dismissed,expectedRevision,strength}),
+    }:(await import('/src/api.ts')).api;
+    const prefix='Desk'+crypto.randomUUID().slice(0,6)+' ';
+    const parent=await api.createFolder(prefix+'test',null);
+    sessionStorage.setItem('test-desk-prefix',prefix);
     const folder=await api.createFolder('Grove photos',parent.id);
     const notes=[];
     for(const name of ['Grove child','Grove journal','Light study','River','Sky','Source']){
-      const note=await api.createNote('Desk '+name,name==='Grove child'?folder.id:parent.id);
+      const note=await api.createNote(prefix+name,name==='Grove child'?folder.id:parent.id);
       note.content.content=Array.from({length:18},(_,i)=>({type:'paragraph',attrs:{id:crypto.randomUUID()},content:[{type:'text',text:'Water and trees '+i}]}));
       notes.push(await api.save(note,note.revision));
     }
@@ -23,6 +38,7 @@ async page => {
     sessionStorage.setItem('test-desk-folder',parent.id);
   });
   await page.reload();
+  const prefix=await page.evaluate(()=>sessionStorage.getItem('test-desk-prefix'));
   await q('#note-title').waitFor();
   check(!await q('#navigation-panel').isVisible()&&!await q('#note-dashboard').isVisible(),'quiet editor');
   check(await q('#writing-hotbar [data-edit=undo]').isVisible()&&await q('#writing-hotbar [data-edit=redo]').isVisible(),'edit history');
@@ -35,21 +51,21 @@ async page => {
   await q('#note-glimpse').waitFor();
   check(await q('#note-glimpse').evaluate(e=>e.scrollHeight>e.clientHeight&&!e.querySelector('[contenteditable]')),'read-only scrolling');
   await page.keyboard.press('Escape');
-  await q('#dashboard-query').fill('Desk Grove');
+  await q('#dashboard-query').fill(prefix+'Grove');
   await q('.orbit-stage[data-nodes="2"][data-edges="0"]').waitFor();
-  await q('#dashboard-query').fill('Desk Light study');
+  await q('#dashboard-query').fill(prefix+'Light study');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(()=>document.querySelector('#note-title').value==='Desk Light study');
-  await page.mouse.move(1199,300);
+  await page.waitForFunction(prefix=>document.querySelector('#note-title').value===prefix+'Light study',prefix);
+  await page.mouse.move(await page.evaluate(()=>innerWidth-1),300);
   await q('#navigation-panel').waitFor();
   const parent=await page.evaluate(()=>sessionStorage.getItem('test-desk-folder'));
   await q('[data-folder="'+parent+'"]').click();
   await q('#search').fill('Grove');
   await q('#folder-children [data-folder]').waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('#note-list [data-tile]').length===1);
-  check((await q('#note-list .tile-title').textContent())==='Desk Grove journal','search respects direct membership');
+  check((await q('#note-list .tile-title').textContent())===prefix+'Grove journal','search respects direct membership');
   await q('#note-list [data-tile]').click();
-  await page.waitForFunction(()=>document.querySelector('#note-title').value==='Desk Grove journal');
+  await page.waitForFunction(prefix=>document.querySelector('#note-title').value===prefix+'Grove journal',prefix);
   check(await q('#navigation-panel').isVisible(),'persistent explorer');
   await page.keyboard.press('Control+,');
   await q('[data-page=appearance]').click();
@@ -67,5 +83,5 @@ async page => {
   await q('#dashboard-query').waitFor();
   await page.keyboard.press('Escape');
   check(errors.length===0,errors.join('\n'));
-  return 'Dashboard checks passed';
+  return (native?'Native':'Preview')+' dashboard checks passed';
 }

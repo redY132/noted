@@ -3,6 +3,7 @@ import 'katex/dist/katex.min.css';
 import 'mathlive/fonts.css';
 import './markup-preview.css';
 import { closeHistory } from '@tiptap/pm/history';
+import { isMapImage } from './mind-map-image';
 import { createEditorExtensions } from './editor-extensions';
 import { editingMarkup, initializeEditingUI } from './editing-ui';
 import { api, browserPreview } from './api';
@@ -82,7 +83,7 @@ import './authoring-dialog.css';
 import { initializeMarketplace } from './tool-marketplace';
 import { initializeThemeStudio } from './theme-studio';
 import { initializeVimControls } from './vim-controls';
-import { insertLocalImage as insertSketchImage } from './note-components';
+import { insertLocalImage as insertSketchImage, replaceMapImage, selectedComponent } from './note-components';
 import './customization.css';
 import { initializeToolbox } from './toolbox-ui';
 import './toolbox.css';
@@ -106,7 +107,7 @@ $('#app').innerHTML = `
     <div id="error-banner" class="error-banner" role="alert" hidden><span id="error-message" role="region" aria-label="Error details" tabindex="0"></span><div><button id="retry-save">Retry save</button><button id="recover-draft">Recover draft / keep both</button><button id="download-draft">Download draft</button><button id="dismiss-error" aria-label="Dismiss message">×</button></div></div>
     <section id="empty-state" class="empty-state"><div>${iconButton('empty-new','plus','New note (Ctrl+N)')}${iconButton('empty-search','search','Search all notes (Ctrl+K)')}${iconButton('empty-folder','folder','File explorer (Ctrl+Shift+E)')}${iconButton('empty-settings','settings','Settings (Ctrl+,)')}</div></section>
     <section id="note-pane" class="note-pane" hidden>
-      <div class="note-product-actions"><button id="open-presets">Note presets</button><button type="button" id="edit-schema" title="Free Placement, reusable schemas and full document guides">Schemas &amp; layout</button><button id="open-ai-formatting">Format with AI</button><button id="copy-block-link">Copy block link</button><button id="trash-current">Move note to Trash</button></div>${formattingMarkup}
+      <div class="note-product-actions"><button id="insert-mind-map" type="button">Mind map</button><button id="open-presets">Note presets</button><button type="button" id="edit-schema" title="Free Placement, reusable schemas and full document guides">Schemas &amp; layout</button><button id="open-ai-formatting">Format with AI</button><button id="copy-block-link">Copy block link</button><button id="trash-current">Move note to Trash</button></div>${formattingMarkup}
       ${componentMarkup.replace('<div class="component-toolbar"','<div id="layout-tools" class="component-toolbar"')}
       <div class="document-scroll"><article class="document" data-schema="default"><div id="note-kicker" class="document-kicker"><span id="note-date"></span></div><textarea id="note-title" class="note-title" aria-label="Note title" aria-describedby="note-title-hint" placeholder="Untitled" maxlength="300" rows="1"></textarea><span id="note-title-hint" hidden>Press Enter to move into the note body.</span><div id="note-details" class="note-properties">${schemaControl}<label><span>Folder</span><select id="note-folder" aria-label="Move note to folder"></select></label><label class="tag-field"><span>Tags</span><input id="note-tags" aria-label="Note tags, separated by commas" placeholder="Add tags, separated by commas" /></label></div><div id="editor"></div></article></div>
       <footer id="note-footer" class="editor-footer"><span id="word-count">0 words</span><span id="revision-label"></span></footer>
@@ -133,7 +134,7 @@ let previousSaveUI: ReturnType<typeof initializePreviousSave> | null = null;
 let selectedFolder: string | null | 'all' = 'all';
 let session: NoteSession | null = null;
 let editor: Editor | null = null;
-const noteTitleUI = initializeNoteTitle($<HTMLTextAreaElement>('#note-title'), () => { editor?.commands.focus(); });
+const noteTitleUI = initializeNoteTitle($<HTMLTextAreaElement>('#note-title'), () => { editor?.view.focus(); });
 let navigating = false;
 let noteLocator:ReturnType<typeof createNoteLocator>|null=null,noteLocationTicket=0;
 let readingPositionEpoch = 0;
@@ -239,6 +240,43 @@ dashboard=initializeDashboard({
   blocked:()=>navigating,closeConnections:()=>{if(connectionsUI.isOpen())connectionsUI.close();},
   dragging:connectionsUI.isDragging,refreshEdges:()=>navigationUI?.refreshEdges(),
 });
+let mapWindow:ReturnType<typeof import('./mind-map').openMindMap>|undefined;
+let openingMap=false;
+async function launchMap(existing?:{position:number;assetId:string}){
+  const target=editor,noteId=session?.note.id;
+  if(!target||!noteId||!target.isEditable||mapWindow||openingMap||navigating)return;
+  const doc=target.state.doc,selection=target.state.selection;
+  const valid=()=>editor===target&&!target.isDestroyed&&target.isEditable&&session?.note.id===noteId&&!navigating&&target.state.doc.eq(doc);
+  openingMap=true;
+  try{
+    const [{openMindMap},saved]=await Promise.all([import('./mind-map'),existing?api.readAsset(noteId,existing.assetId):null]);
+    if(!valid()||document.querySelector('dialog[open]'))throw Error('The note changed. Open the map again.');
+    mapWindow=openMindMap({
+      bytes:saved?.bytes,
+      async save(file,alt){
+        if(!valid())throw Error('The note changed. Export the map before closing and reopen the note.');
+        const asset=await api.importAsset(noteId,file);
+        if(!valid())throw Error('The note changed while the map was being saved. Export the map to keep your changes.');
+        if(!existing&&!target.state.selection.eq(selection)){
+          target.view.dispatch(target.state.tr.setSelection(selection.getBookmark().resolve(target.state.doc)));
+        }
+        const applied=existing?replaceMapImage(target,existing.position,existing.assetId,asset.id,alt):insertSketchImage(target,asset.id,alt);
+        if(!applied)throw Error('Cannot insert the map here. Export the map before closing.');
+        // The note owns the change now. Keep a failed disk save in the normal draft recovery workflow.
+        target.view.dispatch(closeHistory(target.state.tr));
+        void flush().catch(()=>{});
+      },
+      closed(){mapWindow=undefined;if(editor===target&&!target.isDestroyed)target.view.focus();},
+    });
+  }catch(reason){error(reason);}finally{openingMap=false;}
+}
+$('#insert-mind-map').onclick=()=>{
+  if(!editor)return;
+  const selected=selectedComponent(editor);
+  if(selected?.node.type.name==='localImage'&&isMapImage((editor.view.nodeDOM(selected.position) as HTMLElement|null)?.querySelector('img')?.src??'')){
+    void launchMap({position:selected.position,assetId:selected.node.attrs.assetId});
+  }else void launchMap();
+};
 $('#customize-folder').onclick = () => library.open('folders', selectedFolder && selectedFolder !== 'all' ? selectedFolder : undefined);
 initializeSemanticControls({current:()=>session?.note.id??null,changed:()=>void connectionsUI.refresh(),error});
 let releaseAssets = () => {};
@@ -309,7 +347,7 @@ async function flush() {
     saveError = false;
     updateSaveState();
     const changed = upsertSummary(session.note);
-    if (changed || $<HTMLInputElement>('#search').value.trim()) await renderList();
+    if (changed || (wroteChanges && $<HTMLInputElement>('#search').value.trim())) await renderList();
   } catch (reason) { error(reason, true); throw reason; }
   // A committed note remains saved if derived-index work or diagnostics fail.
   // Status is cheap metadata, and is fetched only after an actual save.
@@ -449,7 +487,7 @@ function showNote(note: Note) {
   refreshMetadata();
   editor = new Editor({
     element: $('#editor'), content: note.content,
-    extensions: createEditorExtensions(() => session?.note.presentation.schemaId ?? 'default', { resolveAsset, runtime:componentRuntime,noteId:note.id,importAsset:api.importAsset,copyAsset:api.copyAsset,error }), editable: !navigating,
+    extensions: createEditorExtensions(() => session?.note.presentation.schemaId ?? 'default', { resolveAsset, editMap:(position,assetId)=>void launchMap({position,assetId}), runtime:componentRuntime,noteId:note.id,importAsset:api.importAsset,copyAsset:api.copyAsset,error }), editable: !navigating,
     editorProps: { attributes: { 'aria-label': 'Note content', role: 'textbox', 'aria-multiline': 'true', spellcheck: 'true' } },
     onSelectionUpdate: ({ editor: current }) => { editingUI.sync(current); componentUI.sync(); },
     onTransaction: ({ editor: current, transaction }) => { vimControls.refresh(current); if(transaction.docChanged){readingLayoutVersion++;readingResize.changed();} editingUI.sync(current, transaction.docChanged); componentUI.sync(); schemaUI.sync(); },
@@ -457,7 +495,20 @@ function showNote(note: Note) {
   });
   vimControls.attach(editor);
   dashboard?.visit(note.id);
-  wordCount(); updateSaveState(); editingUI.sync(); editingUI.reset(); componentUI.sync(); schemaUI.sync(); connectionsUI.changed(); void renderList();
+  wordCount(); updateSaveState(); editingUI.sync(); editingUI.reset(); componentUI.sync(); schemaUI.sync(); connectionsUI.changed();
+  // Keep the explorer's current page and its DOM scroll anchor when reading through
+  // a folder. Refresh the listing only when this visit changes its contents.
+  const listed=loadedList.find(n=>n.id===note.id);
+  if(listed&&listed.revision===note.revision){
+    const list=$('#note-list');
+    for(const card of list.querySelectorAll<HTMLElement>('[data-note]')){
+      const current=card.dataset.note===note.id;
+      card.classList.toggle('active',current);
+      if(current)card.setAttribute('aria-current','page');else card.removeAttribute('aria-current');
+    }
+    navigationUI?.setActive(note.id);
+    void dashboard?.decorateExplorer(loadedList);
+  }else void renderList();
 }
 function captureCurrentVisit() {
   if (session && editor) noteHistory.capture(session.note.id, captureNoteView(editor, $('.document-scroll'), session.note.revisionToken));
@@ -646,7 +697,7 @@ document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'n') { event.preventDefault(); if (!event.repeat && !document.querySelector('dialog[open]')) void newNote(); }
   if (event.key === '/' && !(event.target as HTMLElement).closest('input,textarea,[contenteditable],dialog')) { event.preventDefault(); shell.setPanel('navigation',true); navigationUI?.showNotes(); $('#search').focus(); }
 });
-window.addEventListener('beforeunload', event => { if (session?.dirty || session?.saving) { event.preventDefault(); event.returnValue = ''; } });
+window.addEventListener('beforeunload', event => { if (session?.dirty || session?.saving || mapWindow?.dirty()) { event.preventDefault(); event.returnValue = ''; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) void flush().catch(() => {}); });
 
 async function start() {
@@ -671,6 +722,7 @@ async function start() {
       const window = getCurrentWindow();
       await window.onCloseRequested(async event => {
         event.preventDefault();
+        if(mapWindow){mapWindow.requestClose();return;}
         if (navigating) { error('Please wait for the note to finish opening before closing.'); return; }
         navigating = true; $('#note-pane').inert = true; editor?.setEditable(false, false);
         try { await flush(); await window.destroy(); }

@@ -118,7 +118,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
     const ghost=element.cloneNode(true) as HTMLElement;
     ghost.removeAttribute('id'); for(const child of ghost.querySelectorAll('[id]')) child.removeAttribute('id');
     for(const child of [ghost,...ghost.querySelectorAll<HTMLElement>('*')]) {
-      for(const attr of ['data-folder','data-note','data-explorer-parent-note','data-parent-more','data-folder-graph-note','data-note-target','data-connect-source','aria-controls','aria-labelledby','for'])child.removeAttribute(attr);
+      for(const attr of ['data-folder','data-note','data-tile','data-explorer-parent-note','data-parent-more','data-folder-graph-note','data-note-target','data-connect-source','aria-controls','aria-labelledby','for'])child.removeAttribute(attr);
     }
     ghost.inert=true; ghost.setAttribute('aria-hidden','true'); ghost.classList.add('explorer-ghost'); ghosts.add(ghost); return ghost;
   }
@@ -418,6 +418,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
       notes=value;total=count;currentCursor=nextCursor;currentLoaded=true;active=current;pointerPreview=null;const focused=focusId();highlighted=notes.some(n=>n.id===focused)?focused:null;popup.removeAttribute('aria-busy');$('#collection-status').hidden=true;layout();updateGraph(true);},
     loading(){popup.setAttribute('aria-busy','true');$('#collection-status').hidden=false;text('#collection-status','Loading notes in this collection.');},
     failed(){popup.removeAttribute('aria-busy');$('#collection-status').hidden=false;text('#collection-status','Notes could not load. Select the collection again to retry.');},
+    setActive(id:string){active=id;pointerPreview=null;highlighted=null;updateGraph();},
     noteOpened(){options.focusEditor();},
     destroy(){destroyed=true;stopMotion();stopGraph();++epoch;clearTimeout(edgeTimer);cancelAnimationFrame(frame);observer?.disconnect();for(const fn of cleanup)fn();},
   };

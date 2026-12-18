@@ -1,3 +1,5 @@
+import { icon } from './dashboard-model.ts';
+import { isMapImage } from './mind-map-image.ts';
 import { Node as TiptapNode, type Editor, type JSONContent } from '@tiptap/core';
 import type { Node as DocumentNode } from '@tiptap/pm/model';
 import { AllSelection, NodeSelection, TextSelection } from '@tiptap/pm/state';
@@ -11,7 +13,7 @@ export const MIN_COMPONENT_WIDTH = 160;
 export const MAX_COMPONENT_WIDTH = 1200;
 export const MAX_COMPONENT_POSITION = 100000;
 export const MAX_COMPONENT_LAYER = 10000;
-export type ComponentOptions = { noteId?:string; importAsset?:(noteId:string,file:File)=>Promise<{id:string}>; copyAsset?:(source:string,target:string,asset:string)=>Promise<{id:string}>; error?:(error:unknown)=>void; resolveAsset?: (assetId: string) => Promise<string>; runtime?: import('./component-runtime').ComponentRuntimeHost };
+export type ComponentOptions = { editMap?:(position:number,assetId:string)=>void; noteId?:string; importAsset?:(noteId:string,file:File)=>Promise<{id:string}>; copyAsset?:(source:string,target:string,asset:string)=>Promise<{id:string}>; error?:(error:unknown)=>void; resolveAsset?: (assetId: string) => Promise<string>; runtime?: import('./component-runtime').ComponentRuntimeHost };
 export type ComponentProperties = { width?: number; align?: 'left' | 'center' | 'right'; tone?: 'plain' | 'soft' | 'accent'; alt?: string; placement?: 'flow' | 'free'; x?: number; y?: number; z?: number; animation?: 'none' | 'fade' | 'float' | 'pulse'; href?: string | null; layoutKind?: 'free' | 'column' | 'row' | 'grid'; padding?: number; gap?: number; gridColumns?: number };
 const validWidth = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= MIN_COMPONENT_WIDTH && value <= MAX_COMPONENT_WIDTH;
 const validCoordinate = (value: unknown, limit = MAX_COMPONENT_POSITION) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= limit;
@@ -203,6 +205,16 @@ export function unwrapPanel(editor: Editor): boolean {
   editor.view.dispatch(tr);
   return true;
 }
+export function replaceMapImage(editor:Editor,position:number,expected:string,assetId:string,alt:string){
+  if(editor.isDestroyed||!editor.isEditable||position<0||position>=editor.state.doc.content.size)return false;
+  const node=editor.state.doc.nodeAt(position);
+  if(node?.type.name!=='localImage'||node.attrs.assetId!==expected)return false;
+  const tr=closeHistory(editor.state.tr);
+  editor.view.dispatch(tr.setNodeMarkup(position,undefined,{...node.attrs,assetId,alt}));
+  editor.view.dispatch(closeHistory(editor.state.tr));
+  return true;
+}
+
 export function insertLocalImage(editor: Editor, assetId: string, alt: string): boolean {
   return insertLocalImages(editor, [{assetId, alt}]);
 }
@@ -334,7 +346,7 @@ export const NotePanel = TiptapNode.create({
       const destroyMove = moveHandle(editor, dom, getPos, () => current, extent.update);
       return { dom, contentDOM, update(next) { if (next.type !== current.type) return false; const layoutChanged = next.attrs !== current.attrs; current = next; if (layoutChanged) { applyLayout(dom, next); extent.update(); motion.refresh(); } return true; },
         destroy() { destroyResize(); destroyMove(); extent.destroy(); motion.destroy(); },
-        stopEvent: event => Boolean((event.target as HTMLElement).closest?.('.component-resize,.component-move')),
+        stopEvent: event => Boolean((event.target as HTMLElement).closest?.('.component-resize,.component-move,.map-edit')),
         ignoreMutation: mutation => mutation.type !== 'selection' && !contentDOM.contains(mutation.target) };
     };
   },
@@ -381,7 +393,15 @@ export const LocalImage = TiptapNode.create<ComponentOptions>({
       const image = document.createElement('img'); image.loading = 'lazy'; image.decoding = 'async'; image.draggable = false;
       const link = document.createElement('a'); link.className = 'image-link'; link.append(image);
       const status = document.createElement('span'); status.className = 'image-status'; status.textContent = 'Loading local image…';
-      dom.append(link, status);
+      const mapEdit=document.createElement('button');mapEdit.type='button';mapEdit.className='map-edit';mapEdit.hidden=true;
+      mapEdit.title='Edit map';mapEdit.setAttribute('aria-label','Edit map');mapEdit.innerHTML=icon('pencil');
+      const edit=()=>{
+        const pos=getPos();
+        if(pos!=null&&editor.isEditable&&isMapImage(source))this.options.editMap?.(pos,current.attrs.assetId);
+      };
+      mapEdit.onmousedown=e=>e.preventDefault();
+      mapEdit.onclick=e=>{e.preventDefault();e.stopPropagation();edit();};
+      dom.append(link, status, mapEdit);
       const playback = attachImagePlayback(image);
       let source = '';
       let dismissPreview: (() => void) | undefined;
@@ -406,6 +426,7 @@ export const LocalImage = TiptapNode.create<ComponentOptions>({
         link.title = href ? 'Enlarge image (Ctrl+click to follow link)' : 'Enlarge image';
         link.setAttribute('aria-label', image.alt ? 'Enlarge image: ' + image.alt : 'Enlarge image');
         if (!load || !visible) return;
+        mapEdit.hidden=true;
         dismissPreview?.();
         dismissPreview = undefined;
         source = '';
@@ -413,7 +434,9 @@ export const LocalImage = TiptapNode.create<ComponentOptions>({
         const ticket = ++generation; image.removeAttribute('src'); status.hidden = false;
         const asset = this.options.resolveAsset?.(next.attrs.assetId);
         if (!asset) { status.textContent = 'Local image unavailable'; return; }
-        void asset.then(url => { if (disposed || ticket !== generation) return; source = url; link.tabIndex = 0; playback.setSource(url); status.hidden = true; }, () => { if (!disposed && ticket === generation) status.textContent = 'Local image unavailable'; });
+        void asset.then(url => { if (disposed || ticket !== generation) return; source = url; link.tabIndex = 0;
+          mapEdit.hidden=!this.options.editMap||!isMapImage(url);
+          playback.setSource(url); status.hidden = true; }, () => { if (!disposed && ticket === generation) status.textContent = 'Local image unavailable'; });
       };
       render(node, true);
       const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
@@ -432,7 +455,7 @@ export const LocalImage = TiptapNode.create<ComponentOptions>({
           // fresh browser viewport listener. Remove the image afterward so its
           // removal steps clear that listener and it cannot retain the note.
           image.remove();
-        }, stopEvent: event => Boolean((event.target as HTMLElement).closest?.('.component-resize,.component-move')),
+        }, stopEvent: event => Boolean((event.target as HTMLElement).closest?.('.component-resize,.component-move,.map-edit')),
         ignoreMutation: () => true };
     };
   },

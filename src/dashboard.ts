@@ -57,7 +57,7 @@ async function pairsFor(notes:NoteSummary[],current?:string) {
 function stamp(container:HTMLElement,values:Map<string,number>,current?:string){
   for(const b of container.querySelectorAll<HTMLElement>('[data-tile]')){
     const id=b.dataset.tile!;
-    if(values.has(id))b.querySelector('.tile-strength')!.outerHTML=strengthMarkup(values.get(id),current===id);
+    b.querySelector('.tile-strength')!.outerHTML=strengthMarkup(values.get(id),current===id);
   }
 }
 function visitKey(path:string) {
@@ -80,7 +80,7 @@ export function initializeDashboard(o:DashboardOptions){
 
   let historyKey='',visits:Visit[]=[],visitMode='recent';
   let explorerGeneration=0,shelfGeneration=0,searchGeneration=0,stripGeneration=0,graphGeneration=0;
-  let explorerNotes:NoteSummary[]=[], connected:ConnectionEntry[]=[], more:number|null=null, loading=false;
+  let explorerNotes:NoteSummary[]=[], recentEdits:NoteSummary[]=[],connected:ConnectionEntry[]=[], more:number|null=null, loading=false;
   let resultPage=0, total=0, graphRange='', anchorFrame=0;
   let hover:ReturnType<typeof setTimeout>|undefined,debounce:ReturnType<typeof setTimeout>|undefined;
   let edge='',origin:HTMLElement|null=null;
@@ -123,24 +123,42 @@ export function initializeDashboard(o:DashboardOptions){
         '<p>'+(nearby?'No connections yet.':'Other notes you visit will appear here.')+'</p>';
     }catch{if(ticket===shelfGeneration)shelf.textContent='Could not load notes.';}
   }
-  // The native edge endpoint is capped at 60 visible IDs, including the source.
-  async function decorateExplorer(notes:NoteSummary[]){
+  // Load strengths close to the viewport. Paged folders can keep thousands of
+  // cards, while the graph endpoint accepts just 60 IDs including the source.
+  let strengthObserver:IntersectionObserver|undefined;
+  function decorateExplorer(notes:NoteSummary[]){
     explorerNotes=notes;
     const current=o.current()?.id, ticket=++explorerGeneration;
+    strengthObserver?.disconnect();
     if(!o.explorer()||!current)return;
-    const values=new Map<string,number>();
-    for(let i=0;i<notes.length;i+=59){
-      try{
-        const pairs=await pairsFor(notes.slice(i,i+59),current);
-        if(ticket!==explorerGeneration)return;
-        for(const [id,strength] of strengths(current,pairs))values.set(id,strength);
-      }catch{return;}
-    }
-    if(ticket===explorerGeneration)stamp($('#note-list'),values,current);
+    const list=$('#note-list');
+    const near=new Map<string,HTMLElement>();
+    strengthObserver=new IntersectionObserver(changes=>{
+      if(ticket!==explorerGeneration)return;
+      const cards=changes.filter(c=>c.isIntersecting).map(c=>c.target as HTMLElement);
+      for(const b of cards){
+        strengthObserver!.unobserve(b);
+        const id=b.dataset.tile!;
+        near.set(id,b);
+        b.querySelector('.tile-strength')!.outerHTML=strengthMarkup(undefined,id===current);
+      }
+      for(let i=0;i<cards.length;i+=59){
+        const ids=cards.slice(i,i+59).map(b=>b.dataset.tile!).filter(id=>id!==current);
+        if(!ids.length)continue;
+        void api.edges([...ids,current],current).then(pairs=>{
+          if(ticket!==explorerGeneration)return;
+          for(const [id,value] of strengths(current,pairs)){
+            const indicator=near.get(id)?.querySelector('.tile-strength');
+            if(indicator)indicator.outerHTML=strengthMarkup(value);
+          }
+        },()=>{ /* An unavailable strength does not prevent opening the note. */ });
+      }
+    },{root:list,rootMargin:'350px 0px'});
+    for(const card of list.querySelectorAll<HTMLElement>('[data-tile]'))strengthObserver.observe(card);
   }
   function explorerChanged(open:boolean){
     if(open){hide();void refreshShelf();void decorateExplorer(explorerNotes);}
-    else{++shelfGeneration;++explorerGeneration;preview.close();}
+    else{++shelfGeneration;++explorerGeneration;strengthObserver?.disconnect();preview.close();}
   }
   function go(id:string){
     preview.close();hide();void o.open(id);
@@ -150,7 +168,7 @@ export function initializeDashboard(o:DashboardOptions){
     ++stripGeneration;++graphGeneration;++searchGeneration;
     clearTimeout(debounce);cancelAnimationFrame(anchorFrame);anchorFrame=0;
     preview.close();graph.clear();pane.hidden=true;
-    connected=[];more=null;graphRange='';loading=false;query.value='';
+    connected=[];recentEdits=[];more=null;graphRange='';loading=false;query.value='';
     pendingEnter=false;results.inert=false;results.replaceChildren();strip.replaceChildren();pane.dataset.searching='false';
     if(restore){
       if(origin?.isConnected&&!origin.closest('[hidden]')&&origin!==document.body)origin.focus({preventScroll:true});else o.focus();
@@ -171,14 +189,14 @@ export function initializeDashboard(o:DashboardOptions){
     const source=o.current();
     const first=strip.querySelector<HTMLElement>('[data-tile]');
     const step=first?first.offsetWidth+Number.parseFloat(getComputedStyle(strip).columnGap||'0'):150;
-    const offset=Math.max(0,Math.min(connected.length-48,Math.floor(strip.scrollLeft/(step||150))-16));
-    const notes=connected.slice(offset,offset+48).flatMap(c=>c.note?[c.note]:[]);
+    const offset=Math.max(0,Math.min(connected.length-48,Math.floor(strip.scrollLeft/((step||150)*16))*16-16));
+    const notes=connected.length?connected.slice(offset,offset+48).flatMap(c=>c.note?[c.note]:[]):recentEdits;
     const key=offset+':'+notes.length+':'+(source?.id??'');
     if(key===graphRange){graph.anchors();return;}
     graphRange=key;
     const ticket=++graphGeneration;
     const items=source?[source,...notes]:notes;
-    graph.update(items,connected.map(c=>c.state),source?.id);
+    graph.update(items,connected.slice(offset,offset+48).map(c=>c.state),source?.id);
     if(notes.length>1)void pairsFor(notes,source?.id).then(pairs=>{
       if(ticket===graphGeneration)graph.update(items,pairs,source?.id);
     },()=>{if(ticket===graphGeneration)$('#orbit-status').textContent='Showing direct connections only.';});
@@ -192,21 +210,34 @@ export function initializeDashboard(o:DashboardOptions){
   async function loadConnections(reset:boolean){
     const current=o.current();
     if(reset){
-      ++stripGeneration;connected=[];more=null;graphRange='';strip.replaceChildren();
+      ++stripGeneration;connected=[];recentEdits=[];more=null;graphRange='';strip.replaceChildren();
+      strip.setAttribute('aria-label','Connected notes');
       $('#dashboard-source').textContent=current?.title||(current?'Untitled':'No note open');
       $('#dashboard-connect').innerHTML=current?connectionHandle(current.id,current.title):'';
       $('#connected-count').textContent='';
     }
-    if(!current){strip.textContent='Open a note to browse its connections.';arrows();return;}
+
     const ticket=stripGeneration;loading=true;
     try{
-      const page=await api.connections(current.id,reset?0:more,40);
+      const page=current?await api.connections(current.id,reset?0:more,40):{items:[],total:0,nextCursor:null};
       if(ticket!==stripGeneration)return;
       connected.push(...page.items);more=page.nextCursor;
       $('#connected-count').textContent=page.total+' connected';
       strip.insertAdjacentHTML('beforeend',page.items.map(c=>c.note?noteTile(c.note,c.state.strength):
         '<span class="missing-tile">Unavailable note</span>').join(''));
-      if(!connected.length)strip.innerHTML='<p>Use the arrow beside the title to connect another note.</p>';
+      if(!connected.length){
+        const latest=await api.pageNotes('',undefined,0,17);
+        if(ticket!==stripGeneration)return;
+        recentEdits=latest.items.filter(n=>n.id!==current?.id).slice(0,16);
+        if(recentEdits.length){
+          strip.setAttribute('aria-label','Recently edited notes');
+          $('#connected-count').textContent='Recently edited';
+          strip.innerHTML=recentEdits.map(n=>noteTile(n)).join('');
+        }else{
+          $('#connected-count').textContent='';
+          strip.innerHTML='<p>Use + to create another note.</p>';
+        }
+      }
       connectedView();
     }catch{if(ticket===stripGeneration){more=null;strip.insertAdjacentHTML('beforeend','<p>Could not load connections.</p>');}}
     finally{if(ticket===stripGeneration){loading=false;arrows();}}
@@ -278,10 +309,14 @@ export function initializeDashboard(o:DashboardOptions){
     void refreshShelf();
   };
   document.addEventListener('noted-rotation',()=>graph.pause(document.documentElement.dataset.rotation==='off'));
+  let connectionTimer:ReturnType<typeof setTimeout>|undefined;
   document.addEventListener('noted-connections-changed',()=>{
+    clearTimeout(connectionTimer);connectionTimer=setTimeout(refreshConnections,100);
+  });
+  function refreshConnections(){
     if(o.explorer()){o.refreshEdges();void refreshShelf();void decorateExplorer(explorerNotes);}
     if(!pane.hidden){void loadConnections(true);if(query.value.trim())void search(resultPage);}
-  });
+  }
   document.addEventListener('beforeinput',e=>{
     if(!pane.hidden&&(e.target as HTMLElement).closest('#editor,#note-title'))hide();
   },true);

@@ -34,9 +34,10 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
     const visible=row.getBoundingClientRect();
     pointers=[];
     for(const tile of row.querySelectorAll<HTMLElement>('[data-tile]')){
+      if(!buttons.has(tile.dataset.tile!))continue;
       const r=tile.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
-      if(x<visible.left||x>visible.right||y<visible.top||y>visible.bottom)continue;
-      pointers.push({id:tile.dataset.tile!,x:x-box.left,y:(selector==='#dashboard-results'?Math.min(visible.bottom,r.bottom):r.top)-box.top});
+      if(r.right<=visible.left||r.left>=visible.right||y<visible.top||y>visible.bottom)continue;
+      pointers.push({id:tile.dataset.tile!,x:Math.min(visible.right-4,Math.max(visible.left+4,x))-box.left,y:(selector==='#dashboard-results'?Math.min(visible.bottom,r.bottom):r.top)-box.top});
     }
     paint();
   }

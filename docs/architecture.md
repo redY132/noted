@@ -46,6 +46,16 @@ Imported PNG/JPEG/WebP/GIF bytes are copied to `assets/<note-id>/<asset-id>.imag
 
 Images resolve near the viewport, through narrow IPC and blob URLs; image bytes never enter note JSON or typing autosaves. Browser preview uses a separate IndexedDB image store. URLs are cached for the active note and revoked on switching notes, including late async results. Imported assets are retained through undo/recovery; garbage collection and copying image references between notes remain future work. Loading many distinct images while scrolling can still accumulate memory during that note session; byte-array IPC also has transient overhead.
 
+## Mind maps
+
+`mind-map.ts` loads on demand and owns a modal SVG workspace. It uses a versioned scene of shapes, paths and connectors. Topic branches bind to shape IDs. Moving an object updates attached endpoints in the current projection. Pointer motion updates the affected SVG groups on animation frames. A completed gesture records one history step. Closing the editor cancels pending painting and removes its window listeners.
+
+`mind-map-model.ts` checks IDs, bindings, coordinates, colors, labels, point counts and the allowed fields of each shape. The scene is limited to 800 objects, 48,000 stroke points and 2 MiB of encoded JSON. Import accepts data only. SVG is generated with fixed element names and text nodes. An imported SVG is never executed or embedded. The PNG preview is bounded to 3,200 pixels per side and six megapixels.
+
+`mind-map-png.ts` puts the scene in a private CRC-checked ancillary PNG chunk (`noTD`) before IEND. Regular image viewers can display the raster independently. Opening a note checks for the chunk without parsing its contents. Editing performs full validation. Damaged metadata leaves the existing preview in place. Flat image exports omit the editable data.
+
+The save handler rechecks the active note and editor document before and after asynchronous asset import. It inserts or updates a `localImage` in one editor transaction. The old immutable asset remains available to history. Note JSON, relationships and the workspace backup format require no migration. Only normal image metadata enters the note. Drawn labels are not separately indexed.
+
 ## Persistence and conflicts
 
 The native store serializes access and locks a workspace against a second native writer. Note changes require a matching revision and file fingerprint. External edits that do not increment revisions are still detected. Conflicts retain the in-memory draft and require an explicit recovery action.

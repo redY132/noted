@@ -41,7 +41,7 @@ Open the localhost URL printed by Vite. The explicitly labeled browser preview u
 
 ## Appearance and layout
 
-Move to the **top edge** or press **Ctrl+K** or **Ctrl+P** to open the dashboard. Search all saved notes, drag the 3D graph to turn it, scroll to zoom, or scroll sideways through connected notes. While searching, the graph switches to the current result page. A solid edge is a saved connection. A dotted line points to the matching card.
+Move to the **top edge** or press **Ctrl+K** or **Ctrl+P** to open the dashboard. Search all saved notes, drag the 3D graph to turn it, scroll to zoom, or scroll sideways through connected notes. While searching, the graph switches to the current result page. A solid edge is a saved connection. A dotted line points to the matching card. On notes without connections, the strip shows **Recently edited** so you can still browse.
 
 Move to the **right edge** or press **Ctrl+Shift+E** to open the **left explorer**. It stays open as you click through notes. Recent shows the last three other notes. Frequent uses visit counts and Nearby shows direct connections. Pick a folder to see its immediate children. A folder search includes only its own notes and child folder names. At the workspace root, a search covers top-level folders and unfiled notes. Use the top dashboard for a search across folders.
 
@@ -94,6 +94,15 @@ Show **Layout tools** in View to use **Group in box**, nested vertical/horizonta
 The advanced **Document API** dialog previews revision-checked operation batches with separate formatting, arrangement, reading-order, content and state permissions. It is a local developer interface. Accepted proposals require an inert rendered preview with geometry and contrast checks in both themes and multiple widths. Dynamic component proposals are refused; see [rendered validation](docs/rendered-validation.md).
 
 **Editable components:** select paragraphs and choose **Text panel**, or add an independent **New panel**. Panels and copied PNG/JPEG/WebP/GIF images support guided flow or free placement, width, coordinates and layers. Use drag/resize handles or numeric controls; layout and text share undo/redo. Motion presets and GIFs respect pause and reduced-motion settings. Images are limited to 10 MiB and 32 megapixels, with additional GIF frame/work limits.
+
+## Mind maps and drawings
+
+Click the **Mind map** icon (three linked boxes) on the writing toolbar. Type the central idea, then press **Tab** to add a child. Press **Enter** to finish the label and **Enter** again to add a sibling of the selected topic. Double-click a topic or press **F2** to edit it. The **+** beside a topic grows a branch. **Arrange** spaces the branches into a tree.
+
+- Draw shapes, sticky notes, text, freehand strokes and arrows. Draw between two shapes to keep the ends attached. Hold Shift to constrain a shape or line. Drag across empty space or Shift-click to select several items.
+- Hold **Space** and drag to pan. Use the wheel to zoom, **0** to fit, or **?** for shortcuts. Open **Style and layers** to set colors, line weight, sketch style, size, alignment or stacking. Use Alt-drag or **Ctrl+D** to duplicate.
+- Choose **Insert map** or **Ctrl+S** to add it to the note. Hover the saved drawing and click its pencil (**Edit map**) to revise it. Undo inside the canvas steps through gestures. Undo in the note restores the previous drawing.
+- The export menu offers PNG and SVG for sharing. Use **Editable map file** to transfer a `.noted.json` drawing between notes. **Import editable map** also accepts a Noted PNG that still contains its drawing data. Import replaces the open drawing and can be undone before saving.
 
 ## Connections and local discovery
 

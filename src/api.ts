@@ -1,3 +1,4 @@
+import { markMapImage, forgetMapImage } from './mind-map-image';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import type { Folder, ImageAsset, ImageAssetData, Note, NoteSummary, WorkspaceStatus } from './model';
 import { MAX_IMAGE_BYTES, rasterDimensions, rasterMime, validateImageDimensions } from './image-assets';
@@ -203,8 +204,7 @@ async function importAsset(noteId: string, file: File): Promise<ImageAsset> {
   await putPreviewImage({ ...info, key: imageKey(noteId, info.id), bytes });
   return info;
 }
-/** Caller owns the returned blob URL and must revoke it on editor disposal. */
-async function assetUrl(noteId: string, assetId: string): Promise<string> {
+async function readAsset(noteId:string,assetId:string){
   const data = browserPreview ? await getPreviewImage(imageKey(noteId, assetId))
     : await invoke<ImageAssetData>('read_image', { noteId, assetId });
   const bytes = new Uint8Array(data.bytes);
@@ -212,11 +212,17 @@ async function assetUrl(noteId: string, assetId: string): Promise<string> {
   rasterDimensions(bytes, mime);
   validateImageDimensions(data.width, data.height);
   if (mime !== data.mime) throw new Error('Image metadata does not match its bytes.');
+  return {bytes,mime};
+}
+/** Caller owns the returned blob URL and must revoke it on editor disposal. */
+async function assetUrl(noteId: string, assetId: string): Promise<string> {
+  const {bytes,mime}=await readAsset(noteId,assetId);
   const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  if(mime==='image/png')markMapImage(url,bytes);
   registerImageSource(url, mime);
   return url;
 }
-function releaseAssetUrl(url: string) { unregisterImageSource(url); URL.revokeObjectURL(url); }
+function releaseAssetUrl(url: string) { forgetMapImage(url); unregisterImageSource(url); URL.revokeObjectURL(url); }
 
 async function copyPreviewAssets(source:string,target:string){
  const db=await imageDatabase();try{const records=await new Promise<PreviewImage[]>((resolve,reject)=>{const r=db.transaction('images','readonly').objectStore('images').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});for(const record of records)if(record.key.startsWith(source+'/'))await putPreviewImage({...record,key:target+record.key.slice(source.length)});}finally{db.close();}
@@ -285,6 +291,7 @@ export const api = {
   setRelation: (a:string,b:string,connected?:boolean,dismissed?:boolean,expectedRevision?:number,strength?:number) => call<PairMutation>('set_relation',{a,b,connected,dismissed,expectedRevision,strength}),
   restoreDismissed: (noteId:string) => call<number>('restore_dismissed',{noteId}),
   importAsset,
+  readAsset,
   assetUrl,
   releaseAssetUrl,
   notes: () => call<NoteSummary[]>('list_notes'),

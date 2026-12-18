@@ -113,7 +113,7 @@ export function initializePreview(api:PreviewSource, open:(id:string)=>void, act
     if(tile&&e.pointerType!=='touch'&&!e.buttons)schedule(tile,315);
   });
   document.addEventListener('pointerout',e=>{
-    if(source?.contains(e.target as Node)&&!source.contains(e.relatedTarget as Node|null))leave();
+    if(source?.contains(e.target as Node)&&!(e.relatedTarget instanceof Node&&source.contains(e.relatedTarget)))leave();
   });
   preview.onpointerleave=leave;
   preview.onpointerenter=()=>clearTimeout(dismiss);

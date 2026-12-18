@@ -6,5 +6,7 @@ export default defineConfig({
     host: '127.0.0.1', port: 1420, strictPort: true,
     watch: { ignored: ['**/src-tauri/**', '**/output/**'] },
   },
-  build: { target: 'es2022' },
+  // WebView2 allows bundled fonts from the application origin. Keep small
+  // KaTeX fonts as files instead of inlining data URLs that the CSP rejects.
+  build: { target: 'es2022', assetsInlineLimit: 0 },
 });

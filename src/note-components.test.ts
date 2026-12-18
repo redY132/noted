@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { Editor, type JSONContent } from '@tiptap/core';
 import { AllSelection } from '@tiptap/pm/state';
 import { createEditorExtensions } from './editor-extensions.ts';
-import { moveComponent, panelFixture, selectedComponent, updateComponent, wrapInPanel, canWrapInPanel, unwrapPanel, insertLocalImage, changeComponentLayer, insertPanel } from './note-components.ts';
+import { moveComponent, panelFixture, selectedComponent, updateComponent, wrapInPanel, canWrapInPanel, unwrapPanel, insertLocalImage, replaceMapImage, changeComponentLayer, insertPanel } from './note-components.ts';
 import { componentMarkup, initializeComponentUI } from './component-ui.ts';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true, url: 'http://localhost/' });
@@ -436,4 +436,19 @@ test('pasting image files inserts one undoable batch and preserves selected word
     assert.equal(editor.commands.undo(), true);
     assert.deepEqual(editor.getJSON(), before);
   } finally { editor.destroy(); element.remove(); }
+});
+
+test('map saves keep placement, IDs, links and surrounding words while using one undo step',()=>{
+ const oldAsset=crypto.randomUUID(),nextAsset=crypto.randomUUID();
+ const editor=make([paragraph('Before'),{type:'localImage',attrs:{id:'map-id',alt:'Mind map · old',assetId:oldAsset,placement:'free',x:97,y:212,width:350,href:'https://example.org/'}},paragraph('After')]);
+ try{
+  const pos=editor.state.doc.child(0).nodeSize,before=editor.getJSON();
+  assert.equal(replaceMapImage(editor,pos,'wrong',nextAsset,'Other'),false);
+  assert.deepEqual(editor.getJSON(),before);
+  assert.equal(replaceMapImage(editor,pos,oldAsset,nextAsset,'Mind map · next'),true);
+  const after=editor.getJSON();
+  assert.deepEqual({...after.content?.[1].attrs},{...before.content?.[1].attrs,assetId:nextAsset,alt:'Mind map · next'});
+  assert.equal(editor.commands.undo(),true);assert.deepEqual(editor.getJSON(),before);
+  assert.equal(editor.commands.redo(),true);assert.deepEqual(editor.getJSON(),after);
+ }finally{editor.destroy();}
 });

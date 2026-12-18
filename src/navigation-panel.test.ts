@@ -214,6 +214,8 @@ test('opening a note keeps the explorer available until explicitly closed', asyn
   try {
     h.ui.setNotes([note(100)], 1, null); await delay();
     document.querySelector<HTMLButtonElement>('[data-folder-graph-note]')!.click(); await delay(10);
+    h.ui.setActive(id(100));
+    assert.equal(document.querySelector('[data-folder-graph-note]')!.getAttribute('aria-current'),'true');
     h.ui.noteOpened();
     document.querySelector('#editor')!.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
     assert.equal(document.querySelector<HTMLElement>('#notes-panel')!.hidden, false);

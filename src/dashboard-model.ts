@@ -43,6 +43,7 @@ const symbols:Record<string,string>={
   newFolder:'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM12 10v7m-3.5-3.5h7',
   calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 5h3',
   settings:'M9.5 5 10 2.8h4l.5 2.2 2 1.2 2.3-.7 2 3.5-1.6 1.7v2.6l1.6 1.7-2 3.5-2.3-.7-2 1.2-.5 2.2h-4L9.5 19l-2-1.2-2.3.7-2-3.5 1.6-1.7v-2.6L3.2 9l2-3.5 2.3.7ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+  pencil:'m4 16 12-12q1-1 2 0l2 2q1 1 0 2L8 20l-5 1zM13 7l4 4M4 16l4 4',
   map:'M3 9h7v6H3zM15 3h6v5h-6zm0 13h6v5h-6zm-5-4h2.5V5.5H15m-2.5 6.5v6.5H15',
   tools:'M5 12h.01M12 12h.01M19 12h.01', back:'m14 6-6 6 6 6', next:'m10 6 6 6-6 6',
   pause:'M8 5v14M16 5v14', play:'m7 4 12 8-12 8Z',refresh:'M20 11a8 8 0 1 0-1 5M20 5v6h-6',
