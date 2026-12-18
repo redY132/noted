@@ -666,6 +666,20 @@ impl Store {
         Ok(SearchGraph { nodes, edges: edges.into_iter().collect() })
     }
 
+    /// Resolve a small device-local visit list without loading any note bodies.
+    pub fn dashboard_notes(&self, ids: &[String]) -> Result<Vec<NoteSummary>> {
+        if ids.len() > 24 {
+            return Err("Choose at most 24 recent notes".into());
+        }
+        let mut notes = Vec::new();
+        for id in ids {
+            crate::store::valid_id(id)?;
+            if let Some(summary) = self.summary_for(id)? {
+                notes.push(summary);
+            }
+        }
+        Ok(notes)
+    }
     pub fn list_notes_page(
         &self,
         query: &str,
@@ -686,28 +700,8 @@ impl Store {
         let (terms, search) = note_search_filter(query, exclude.is_some())?;
         let q = query.trim().to_lowercase();
         let limit = limit.clamp(1, 100);
-        let mut scope = folder_id.map(str::to_owned);
-        let folder_filter = if let Some(root) = folder_id.filter(|id| !id.is_empty() && !q.is_empty()) {
-            let folders = self.list_folders()?;
-            let mut children = HashMap::<&str, Vec<&str>>::new();
-            for folder in &folders {
-                if let Some(parent) = folder.parent_id.as_deref() {
-                    children.entry(parent).or_default().push(&folder.id);
-                }
-            }
-            let mut branch = vec![root];
-            let mut index = 0;
-            while index < branch.len() {
-                if let Some(ids) = children.get(branch[index]) {
-                    branch.extend_from_slice(ids);
-                }
-                index += 1;
-            }
-            scope = Some(serde_json::to_string(&branch).map_err(err)?);
-            "json_extract(summary,'$.folderId') IN (SELECT value FROM json_each(?2))"
-        } else {
-            "(?2 IS NULL OR COALESCE(json_extract(summary,'$.folderId'),'')=?2)"
-        };
+        let scope = folder_id;
+        let folder_filter = "(?2 IS NULL OR COALESCE(json_extract(summary,'$.folderId'),'')=?2)";
         let condition = format!("{search} AND {folder_filter} AND (?3 IS NULL OR id<>?3)");
         let total: usize = self
             .db
@@ -1003,6 +997,22 @@ mod tests {
         assert_eq!(isolated.nodes[0].0, c);
         assert!(isolated.edges.is_empty());
         assert!(reader.search_graph("missing").unwrap().nodes.is_empty());
+    }
+
+    #[test]
+    fn dashboard_summaries_are_ordered_bounded_and_ignore_missing_notes() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut store = Store::open(temp.path()).unwrap();
+        let a = store.create_note("A".into(), None).unwrap();
+        let b = store.create_note("B".into(), None).unwrap();
+        let reader = store.read_view().unwrap();
+        let ids = [b.id.clone(), uuid::Uuid::new_v4().to_string(), a.id.clone()];
+        let found = reader.dashboard_notes(&ids).unwrap();
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].id, b.id);
+        assert_eq!(found[1].id, a.id);
+        assert!(reader.dashboard_notes(&["bad id".into()]).is_err());
+        assert!(reader.dashboard_notes(&vec![a.id; 25]).is_err());
     }
 
     #[test]
@@ -1547,7 +1557,7 @@ mod tests {
         );
     }
     #[test]
-    fn folder_search_includes_only_its_branch_before_pagination() {
+    fn folder_search_is_direct_only_before_pagination() {
         let temp = tempfile::tempdir().unwrap();
         let mut store = Store::open(temp.path()).unwrap();
         let root = store.create_folder("Root".into(), None).unwrap();
@@ -1560,12 +1570,9 @@ mod tests {
         store.create_note("Needle".into(), None).unwrap();
         let page = |q, folder, cursor| store.list_notes_page(q, folder, cursor, 2).unwrap();
         let first = page("needle", Some(&root.id), 0);
-        assert_eq!((first.total, first.next_cursor), (3, Some(2)));
-        let second = page("needle", Some(&root.id), 2);
-        assert_eq!((second.total, second.next_cursor), (3, None));
-        let found: HashSet<_> = first.items.into_iter().chain(second.items)
-            .map(|note| note.folder_id.unwrap()).collect();
-        assert_eq!(found, HashSet::from([root.id.clone(), child.id.clone(), leaf.id]));
+        assert_eq!((first.total, first.next_cursor), (1, None));
+        assert_eq!(first.items[0].folder_id.as_ref(), Some(&root.id));
+        assert_eq!(page("needle", Some(&child.id), 0).total, 1);
         assert_eq!(page(" ", Some(&root.id), 0).total, 1);
         assert_eq!(page("needle", Some(""), 0).total, 1);
         assert_eq!(page("needle", None, 0).total, 5);

@@ -1,3 +1,4 @@
+import {icon} from './dashboard-model.ts';
 import {defaultPins,matchingTools,readToolbox,toolboxKey} from './toolbox-state.ts';
 import {initializeHotbarFocus} from './hotbar-focus.ts';
 
@@ -10,7 +11,7 @@ Object.assign(symbols,{undo:svg('<path d="M9 4 3 10l6 6M3 10h10a7 7 0 0 1 7 7v3"
 export function initializeToolbox(o:Options){
  const doc=document,$=<T extends HTMLElement>(s:string)=>doc.querySelector<T>(s)!;
  const pane=$('#note-pane'),bar=doc.createElement('div');bar.id='writing-hotbar';bar.className='writing-hotbar';bar.setAttribute('aria-label','Writing hotbar');
- bar.innerHTML='<div class="hotbar-pins" role="group" aria-label="Pinned writing tools"></div><div class="hotbar-note-actions" role="group" aria-label="Note actions"></div><button type="button" id="hotbar-tools" aria-haspopup="dialog" aria-controls="toolbox-dialog">Tools<span aria-hidden="true"> ···</span></button><span id="hotbar-status" class="sr-only" role="status"></span>';
+ bar.innerHTML='<div class="hotbar-undo" role="group" aria-label="Edit history"></div><div class="hotbar-pins" role="group" aria-label="Pinned writing tools"></div><div class="hotbar-note-actions" role="group" aria-label="Note actions"></div><button type="button" id="hotbar-tools" aria-haspopup="dialog" aria-controls="toolbox-dialog" aria-label="Writing tools" title="Writing tools (Ctrl+Shift+P)">'+icon('tools')+'</button><span id="hotbar-status" class="sr-only" role="status"></span>';
  pane.prepend(bar);
  const rack=doc.createElement('div');rack.hidden=true;rack.id='toolbox-sources';pane.append(rack);
  const host=doc.createElement('div');doc.body.append(host);
@@ -52,6 +53,8 @@ export function initializeToolbox(o:Options){
  routes.splice(3,0,['#shell-show-note-folder','Show note in folder','Locate the open note: save its draft and reveal its folder path in Browse.','Notes']);
  for(const [selector,label,detail,group] of routes){const source=doc.querySelector<HTMLButtonElement>(selector);if(!source)continue;tools.push({id:selector.slice(1),label,detail,category:group,glyph:'≡',stateSource:selector==='#shell-show-note-folder'?source:undefined,available:()=>!source.disabled,run(){source.click();}});}
  let storage:Storage|undefined;try{storage=localStorage;}catch{}
+ const fixed = new Set(['undo','redo','mind-map']);
+ if(doc.querySelector('#insert-mind-map'))button('mind-map','#insert-mind-map','Mind map','Draw a diagram, add branches or edit a saved map.','Layout',icon('map'));
  const included=tools.slice();
  const ids=tools.map(t=>t.id);let firstRun=true;try{firstRun=!storage?.getItem(toolboxKey);}catch{}
  let state=readToolbox(storage,ids),opener:HTMLElement|null=null,customizing=false,restoreOnClose=true;
@@ -59,8 +62,12 @@ export function initializeToolbox(o:Options){
  function persist(){try{storage?.setItem(toolboxKey,JSON.stringify(state));}catch{$('#toolbox-status').textContent='Preferences work for this session. Device storage is unavailable.';}}
  function decorate(source:HTMLButtonElement,t:Tool){source.classList.add('hotbar-tool');source.dataset.toolId=t.id;source.setAttribute('aria-label',t.label);source.title=t.label;source.innerHTML=`<span class="hotbar-glyph" aria-hidden="true">${t.glyph}</span><span class="hotbar-label" aria-hidden="true"></span>`;source.querySelector('.hotbar-label')!.textContent=t.label;}
  function layout(){
+  state.pins=state.pins.filter(id=>!fixed.has(id));
   o.beforeChange();for(const [source,home] of homes){if(source.classList.contains('hotbar-tool')){source.classList.remove('hotbar-tool');delete source.dataset.toolId;source.innerHTML=home.html;home.marker.after(source);}}
   const pins=$('.hotbar-pins');pins.replaceChildren();for(const id of state.pins){const t=tools.find(t=>t.id===id)!;const b=t.source??doc.createElement('button');if(!t.source){b.type='button';b.onclick=()=>execute(t);}decorate(b,t);pins.append(b);}
+  for(const t of tools)if(fixed.has(t.id)&&t.source){
+   decorate(t.source,t);(t.id==='mind-map'?$('.hotbar-note-actions'):$('.hotbar-undo')).append(t.source);
+  }
   bar.hidden=!state.visible;syncPins();o.afterChange();
  }
  function syncPins(){for(const t of tools){if(t.source)continue;const b=bar.querySelector<HTMLButtonElement>(`[data-tool-id="${t.id}"]`);if(!b)continue;b.disabled=!t.available();if(t.stateSource){b.setAttribute('aria-label',t.stateSource.getAttribute('aria-label')??t.label);b.title=t.stateSource.title;const pressed=t.stateSource.getAttribute('aria-pressed');if(pressed!==null)b.setAttribute('aria-pressed',pressed);}}}
@@ -76,7 +83,7 @@ export function initializeToolbox(o:Options){
    const matches=matchingTools(tools,input.value,category.value,state.uses);results.replaceChildren();
    for(const t of matches){const row=doc.createElement('div');row.className='toolbox-row';row.dataset.tool=t.id;const run=doc.createElement('button');run.type='button';run.className='toolbox-run';run.disabled=!t.available();run.innerHTML='<strong></strong><span></span>';run.querySelector('strong')!.textContent=t.label;run.querySelector('span')!.textContent=t.detail+(run.disabled?' Open an editable note or select the required content.':'');run.onclick=()=>execute(t);
     if(run.disabled&&t.id==='motion')run.querySelector('span')!.textContent=t.stateSource?.title??t.detail;
-    const pin=doc.createElement('button');pin.type='button';const pinned=state.pins.includes(t.id);pin.textContent=pinned?'Unpin':'Pin';pin.setAttribute('aria-label',`${pinned?'Unpin':'Pin'}: ${t.label}`);pin.setAttribute('aria-pressed',String(pinned));pin.dataset.pin=t.id;pin.disabled=!pinned&&state.pins.length>=24;pin.onclick=()=>{state.pins=pinned?state.pins.filter(id=>id!==t.id):[...state.pins,t.id];persist();layout();render();results.querySelector<HTMLButtonElement>(`[data-pin="${t.id}"]`)?.focus();};row.append(run,pin);results.append(row);
+    const pin=doc.createElement('button');pin.type='button';const pinned=state.pins.includes(t.id);pin.textContent=pinned?'Unpin':'Pin';pin.setAttribute('aria-label',`${pinned?'Unpin':'Pin'}: ${t.label}`);pin.setAttribute('aria-pressed',String(pinned));pin.dataset.pin=t.id;pin.disabled=!pinned&&state.pins.length>=24;pin.onclick=()=>{state.pins=pinned?state.pins.filter(id=>id!==t.id):[...state.pins,t.id];persist();layout();render();results.querySelector<HTMLButtonElement>(`[data-pin="${t.id}"]`)?.focus();};row.append(run);if(!fixed.has(t.id))row.append(pin);results.append(row);
    }if(!matches.length)results.textContent='No matching tools. Try another word or choose All categories.';
    $('#toolbox-status').textContent=`${matches.length} tools. Recommended orders commands by your use on this device. Shortcuts and context menus remain available.`;
   }

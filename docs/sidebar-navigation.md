@@ -1,47 +1,16 @@
-# Dynamic navigation panel
+# Browsing notes
 
-## Progressive explorer, current behavior
+## Current behavior
 
-The November 11 feedback replaces the historical tree behavior below. Browse
-starts with one directory. Select a folder to reveal its immediate child folders
-and notes alongside it and its saved-link graph on the right. Further choices
-move the previous right directory left and remove the older level; Back moves
-one level up and eventually returns to the single directory. Arrow keys,
-Home/End, Enter and Escape retain keyboard access. Folder rows and note lists
-scroll; Customize folder preserves stable identity while changing names/icons.
-The previous directory retains its own files alongside child folders. Its file
-list pages independently in groups of eighty; only one parent-directory window
-is retained, and stale responses cannot replace a newly opened level.
+The writing toolbar contains history, editing commands and Settings. No browsing header consumes document space. The explorer opens from the **right** pointer edge on purpose and docks on the **left**. The dashboard drops from the top edge. Each edge requires a brief hover without a pressed mouse button. Keyboard equivalents are Ctrl+Shift+E, Ctrl+K or Ctrl+P, and Ctrl+, for Settings.
 
-Curved rays replace orthogonal branches. The bounded graph shows up to sixty
-loaded notes, includes a hovered/focused note when available, and reports the
-displayed count. It uses collision, repulsion and saved-link springs, settles
-instead of running continuously, and supports node dragging without opening a
-note. Clicking a node opens it. Links remain actual saved relationships, not
-invented edges. The detailed existing connection editor remains available.
+- Search the entire workspace at the top. The central scene shows the current note and its connected strip, or the current search page. The strip remains available during search. Drag the background to rotate the graph and scroll on it to zoom. The pause control is shared across graph views.
+- Hover over a note card to read its preview. Focus a card and press Space for the keyboard preview. Page Up and Page Down scroll it. The preview builds inert text and local images from the document. It executes no components. Click to open the note. Escape dismisses the preview, then the dashboard.
+- Keep the explorer open to switch notes repeatedly. Recent and Frequent show up to three other notes from the last 100 distinct visits, with counts saved locally per workspace. Nearby shows direct connections. Clear recent and frequent entries in Settings. The separate Back and Forward reading history lives in memory.
+- The explorer search is direct-only. The unfiltered All notes collection lists the workspace. Typing at that level narrows to top-level folders and unfiled notes. Select a named folder to search its child folder names and the notes it directly contains.
+- The arrow on an explorer note or beside the current dashboard title opens the connection editor. Dragging it onto another note still creates a saved pair. Connected graphs project saved edges only. Suggestions in the connection editor retain their labels and dashed edges. Dotted dashboard leaders identify cards.
 
-A temporary, inert copy of the current top graph control travels into the
-explorer graph and spreads outward. The original control is restored afterward.
-New navigation, closing, resizing, hidden pages, keyboard focus and reduced
-motion cancel obsolete transitions. Graph timers stop on close/disposal. Reduced
-motion solves the layout without animation. Successful note navigation through
-the list, graph, quick-open or history closes the explorer; failed navigation
-preserves it. Closing restores writing space without changing authored data.
-
-The explorer reserves layout width and pushes the document. At small widths or
-large text the two directories sit above the graph, and the document is pushed
-below; no panel overlays the document. Both themes retain 44px controls.
-
-Run the generated browser fixture and `progressive-explorer-smoke.js` through
-Playwright CLI. For a matching clean Windows package, run
-`scripts/Test-ProgressiveExplorer.ps1 -PlaywrightCLI C:\path\to\playwright-cli.js`.
-The native runner verifies the archive, isolates fresh fixture/profile/client
-directories, disables the runner, checks exact workspace identity and disabled
-sharing, seeds only synthetic folders/notes/links, and closes its own app.
-It never opens a native file dialog or invokes a model. Source-specific reports
-are stored in ignored `output/progressive-browser.log` and
-`output/progressive-native-state.json`. The older test totals below apply only
-to their recorded historical layout. These checks do not certify low-end hardware.
+The following sections describe older designs and measurements.
 
 ## Previous tree layout and evidence
 

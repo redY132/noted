@@ -51,8 +51,9 @@ import './error-banner.css';
 import './workspace-backup.css';
 import { initializeNavigation, navigationMarkup } from './navigation-panel';
 import './navigation-panel.css';
-import { initializeQuickOpen } from './quick-open';
-import './quick-open.css';
+import { initializeDashboard, dashboardMarkup } from './dashboard';
+import { settingsMarkup } from './workspace-settings';
+import { noteTile, iconButton } from './dashboard-model';
 import './note-link-picker.css';
 import './ai-request-summary.css';
 import { NavigationHistory, type HistoryTarget } from './navigation-history';
@@ -87,6 +88,7 @@ import { initializeToolbox } from './toolbox-ui';
 import './toolbox.css';
 import {createNoteWithFocus} from './note-creation-focus';
 import './note-location.css';
+import './dashboard.css';
 import {createNoteLocator,type NoteLocation} from './note-location';
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -102,7 +104,7 @@ $('#app').innerHTML = `
     ${shellTopbar}
     <div id="ai-activity-host"></div>
     <div id="error-banner" class="error-banner" role="alert" hidden><span id="error-message" role="region" aria-label="Error details" tabindex="0"></span><div><button id="retry-save">Retry save</button><button id="recover-draft">Recover draft / keep both</button><button id="download-draft">Download draft</button><button id="dismiss-error" aria-label="Dismiss message">×</button></div></div>
-    <section id="empty-state" class="empty-state"><h2>No note open</h2><p>Create a note or choose one from the list.</p><button id="empty-new" class="primary">Create note</button></section>
+    <section id="empty-state" class="empty-state"><div>${iconButton('empty-new','plus','New note (Ctrl+N)')}${iconButton('empty-search','search','Search all notes (Ctrl+K)')}${iconButton('empty-folder','folder','File explorer (Ctrl+Shift+E)')}${iconButton('empty-settings','settings','Settings (Ctrl+,)')}</div></section>
     <section id="note-pane" class="note-pane" hidden>
       <div class="note-product-actions"><button id="open-presets">Note presets</button><button type="button" id="edit-schema" title="Free Placement, reusable schemas and full document guides">Schemas &amp; layout</button><button id="open-ai-formatting">Format with AI</button><button id="copy-block-link">Copy block link</button><button id="trash-current">Move note to Trash</button></div>${formattingMarkup}
       ${componentMarkup.replace('<div class="component-toolbar"','<div id="layout-tools" class="component-toolbar"')}
@@ -112,7 +114,9 @@ $('#app').innerHTML = `
   </main>
   ${connectionsMarkup}
   ${shellPopovers}
-  <div id="library-ui-host"></div><div id="presets-ui-host"></div><div id="schema-ui-host"></div><div id="interactive-ui-host"></div><div id="document-api-host"></div><div id="quick-open-host"></div><div id="note-history-host"></div><div id="document-outline-host"></div><div id="previous-save-host"></div><div id="help-host"></div>
+  ${dashboardMarkup}
+  ${settingsMarkup}
+  <div id="library-ui-host"></div><div id="presets-ui-host"></div><div id="schema-ui-host"></div><div id="interactive-ui-host"></div><div id="document-api-host"></div><div id="note-history-host"></div><div id="document-outline-host"></div><div id="previous-save-host"></div><div id="help-host"></div>
   <dialog id="folder-dialog"><form id="folder-form"><h2>New folder</h2><label>Folder name<input id="folder-name" required maxlength="100" autocomplete="off" /></label><label>Inside<select id="folder-parent"></select></label><div class="dialog-actions"><button type="button" data-close="folder-dialog">Cancel</button><button type="submit" class="primary">Create folder</button></div></form></dialog>
   <dialog id="link-dialog" aria-labelledby="link-dialog-title"><h2 id="link-dialog-title">Link to a note</h2><p class="dialog-description">Links keep their destination when notes are renamed or moved.</p><label class="search-box"><input id="link-search" type="search" aria-label="Find a note to link" placeholder="Find a note…" /></label><div id="link-results" class="link-results" role="group" aria-label="Matching notes" tabindex="0"></div><div class="dialog-actions"><button type="button" data-close="link-dialog">Cancel</button></div></dialog>
   <dialog id="workspace-dialog" aria-labelledby="workspace-title"><header class="workspace-header"><h2 id="workspace-title">Workspace</h2><button type="button" data-close="workspace-dialog">Close</button></header><div id="workspace-backup-host"></div><div id="workspace-migration-host"></div><p id="workspace-path" class="workspace-path"></p><p class="dialog-description">Core editing and keyword search work offline. Generate proposal sends the approved saved note and instructions to OpenAI through your signed-in Codex client. Permitted agents can read explicitly shared folders or active one-note requests and may send that text to their model provider. Full-document guidance requires per-request consent. The desktop search index can be rebuilt from your note files.</p><div class="dialog-actions"><button id="rebuild-index">Rebuild search index</button></div></dialog>`;
@@ -121,7 +125,7 @@ let folders: Folder[] = [];
 let notes: NoteSummary[] = [];
 let workspaceTotal = 0;
 let navigationUI: ReturnType<typeof initializeNavigation> | null = null;
-let quickOpenUI: ReturnType<typeof initializeQuickOpen> | null = null;
+let dashboard: ReturnType<typeof initializeDashboard> | null = null;
 const noteHistory = new NavigationHistory();
 let historyUI: ReturnType<typeof initializeNoteHistory> | null = null;
 let outlineUI: ReturnType<typeof initializeDocumentOutline> | null = null;
@@ -179,7 +183,7 @@ $('#confirm-trash-note').onclick=()=>{const target=trashTarget;trashConfirmation
 trashConfirmation.addEventListener('close',()=>{trashTarget=null;});
 initializeBackupUI($('#workspace-backup-host'),{native:!browserPreview,api,flush,error});
 initializeMigrationUI($('#workspace-migration-host'),{native:!browserPreview,api,flush,error});
-const shell = initializeShell({appearance,getEditor:()=>editor,newNote:()=>void newNote(),quickOpen:()=>{if(!navigating)quickOpenUI?.show($('#view-toggle'));},showNoteFolder:()=>void showNoteInFolder(),workspace:()=>$<HTMLDialogElement>('#workspace-dialog').showModal(),closeTransient:()=>connectionsUI.close(),navigationChanged:open=>{if(!open)noteLocationTicket++;navigationUI?.setOpen(open);}},initialLayout);
+const shell = initializeShell({appearance,getEditor:()=>editor,newNote:()=>void newNote(),quickOpen:()=>{if(!navigating)dashboard?.show();},showNoteFolder:()=>void showNoteInFolder(),workspace:()=>$<HTMLDialogElement>('#workspace-dialog').showModal(),closeTransient:()=>{connectionsUI.close();dashboard?.hide();},navigationChanged:open=>{if(!open)noteLocationTicket++;navigationUI?.setOpen(open);if(open)navigationUI?.choose(selectedFolder);dashboard?.explorerChanged(open);}},initialLayout);
 const connectionsUI = initializeConnectionsUI({api,current:()=>session?.note ?? null,open:async id=>{await openNote(id);return session?.note.id===id;},folder:folderPath,error});
 navigationUI = initializeNavigation($('#navigation-panel'), {
   select: collection => {
@@ -205,13 +209,6 @@ const readingResize=initializeReadingResize({
   restore:point=>{if(!editor)return;writingPosition.cancel();if(restoreNoteReadingPoint(editor,$('.document-scroll'),point)){writingPosition.capture();writingPosition.restore();}},
 });
 initializeWritingWidth($('#appearance-popover'),{beforeChange:writingPosition.capture,afterChange:writingPosition.restore});
-quickOpenUI = initializeQuickOpen($('#quick-open-host'), {
-  graph: api.searchGraph,
-  search: (query, cursor) => api.pageNotes(query, undefined, cursor, 40), indexing: async () => Boolean((await api.status()).indexing), folders: () => folders,
-  current: () => session?.note.id ?? null,
-  open: async id => { await openNote(id); return !navigating && session?.note.id === id; },
-  focusEditor: () => editor?.view.focus(),
-});
 historyUI = initializeNoteHistory($('#note-history-host'), {
   history: noteHistory, busy: () => navigating, folder: folderPath,
   go: target => navigate(() => api.load(target.id), target), focusEditor: () => editor?.view.focus(),
@@ -236,6 +233,12 @@ initializeMarketplace({getEditor:()=>editor,report:error,core:writingToolbox.too
     if(editor!==target || target.isDestroyed || session?.note.id!==noteId || !target.isEditable)throw Error('The note changed while saving the drawing.');
     insertSketchImage(target,asset.id,file.name);target.view.focus();
   }});
+dashboard=initializeDashboard({
+  current:()=>session?.note??null,open:openNote,focus:()=>editor?.view.focus(),
+  explorer:()=>shell.isOpen('navigation'),setExplorer:open=>shell.setPanel('navigation',open),
+  blocked:()=>navigating,closeConnections:()=>{if(connectionsUI.isOpen())connectionsUI.close();},
+  dragging:connectionsUI.isDragging,refreshEdges:()=>navigationUI?.refreshEdges(),
+});
 $('#customize-folder').onclick = () => library.open('folders', selectedFolder && selectedFolder !== 'all' ? selectedFolder : undefined);
 initializeSemanticControls({current:()=>session?.note.id??null,changed:()=>void connectionsUI.refresh(),error});
 let releaseAssets = () => {};
@@ -273,6 +276,7 @@ function error(reason: unknown, saving = false) {
 function updateSaveState() {
   syncNoteLocation();
   $('#save-state').textContent = saveError ? 'Not saved · draft kept open' : session?.saving ? 'Saving…' : session?.dirty ? 'Unsaved changes' : session ? '✓ Saved on this device' : 'Ready';
+  $('#save-state').title=$('#save-state').textContent??'';
   $('#save-state').classList.toggle('save-error', saveError);
   if (session) $('#revision-label').textContent = `Revision ${session.note.revision}`;
   outlineUI?.sync();
@@ -382,7 +386,7 @@ async function renderList(reset = true) {
   navigationUI?.loading();
   let page;
   try {
-    page = await api.pageNotes(query, selectedFolder === 'all' ? undefined : selectedFolder ?? '', reset ? 0 : listCursor ?? 0, 80);
+    page = await api.pageNotes(query, selectedFolder === 'all' ? (query?'':undefined) : selectedFolder ?? '', reset ? 0 : listCursor ?? 0, 80);
     const countPage = !query && selectedFolder === 'all' ? page : await api.pageNotes('',undefined,0,1);
     if(generation===searchGeneration) {workspaceTotal=countPage.total;$('#total-count').textContent=String(workspaceTotal);}
   }
@@ -393,9 +397,10 @@ async function renderList(reset = true) {
   listCursor = page.nextCursor;
   for (const note of page.items) upsertSummary(note);
   $('#list-count').textContent = String(page.total);
-  $('#collection-title').textContent = selectedFolder === 'all' ? 'All notes' : selectedFolder === null ? 'Unfiled' : folders.find(f => f.id === selectedFolder)?.name ?? 'Folder';
+  $('#collection-title').textContent = selectedFolder === 'all' ? (query?'Workspace root':'All notes') : selectedFolder === null ? 'Unfiled' : folders.find(f => f.id === selectedFolder)?.name ?? 'Folder';
   $('#list-description').textContent = query ? 'Matching notes' : 'Recently written';
-  $('#note-list').innerHTML = loadedList.map(n => `<div class="note-card-shell" data-note-target="${escape(n.id)}"><button type="button" class="note-card ${session?.note.id === n.id ? 'active' : ''}" data-note="${escape(n.id)}"><span class="note-card-title">${escape(n.title || 'Untitled')}</span><span class="note-card-location">${escape(folderPath(n.folderId))}</span><span class="note-card-bottom"><time>${new Date(n.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time><span>${n.tags.slice(0, 2).map(t => `#${escape(t)}`).join(' ')}</span></span></button>${connectionHandle(n.id,n.title)}</div>`).join('') || `<div class="list-empty"><p>${query ? 'No matching notes.' : 'No notes.'}</p><small>${query ? 'Try a different word or folder.' : 'Create a note from the View menu.'}</small></div>`;
+  $('#note-list').innerHTML = loadedList.map(n => `<div class="note-card-shell" data-note-target="${escape(n.id)}">${noteTile(n,undefined,session?.note.id===n.id,true)}${connectionHandle(n.id,n.title)}</div>`).join('') || `<div class="list-empty"><p>${query ? 'No matching notes.' : 'No notes.'}</p></div>`;
+  void dashboard?.decorateExplorer(loadedList);
   if (listCursor !== null) $('#note-list').insertAdjacentHTML('beforeend', `<button class="show-more" id="show-more">Show more notes</button>`);
   navigationUI?.setNotes(loadedList, page.total, session?.note.id ?? null, page.nextCursor);
   return true;
@@ -411,7 +416,6 @@ function refreshMetadata() {
   $('.document').dataset.schema = note.presentation.schemaId;
   $('.document').dataset.noteTarget = note.id;
   $('#breadcrumb').textContent = `${folderPath(note.folderId)}  /  ${note.title || 'Untitled'}`;
-  $('#header-connection-handle').innerHTML = connectionHandle(note.id,note.title);
   $('#breadcrumb').dataset.noteTarget = note.id;
   $('#note-date').textContent = new Date(note.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase();
 }
@@ -452,6 +456,7 @@ function showNote(note: Note) {
     onUpdate: () => { edit(() => {}); clearTimeout(countTimer); countTimer = setTimeout(wordCount, 500); },
   });
   vimControls.attach(editor);
+  dashboard?.visit(note.id);
   wordCount(); updateSaveState(); editingUI.sync(); editingUI.reset(); componentUI.sync(); schemaUI.sync(); connectionsUI.changed(); void renderList();
 }
 function captureCurrentVisit() {
@@ -561,12 +566,14 @@ $('#editor').addEventListener('auxclick', interceptEditorLink, { capture: true }
 $('#copy-block-link').onmousedown=e=>e.preventDefault();
 $('#copy-block-link').onclick=()=>{const id=editor&&currentBlockId(editor),note=session?.note;if(!id||!note||!noteLinkTarget(`noted://note/${note.id}#block=${id}`)){error('Place the caret in a saved block to copy its link.');return;}void flush().then(()=>navigator.clipboard.writeText(`noted://note/${note.id}#block=${id}`)).then(()=>{$('#hotbar-status').textContent='Block link copied.';}).catch(error);};
 $('#new-note').onclick = () => { void newNote(); };
+$('#empty-search').onclick = () => dashboard?.show();
+$('#empty-folder').onclick = () => shell.setPanel('navigation',true);
 $('#empty-new').onclick = () => { void newNote(); };
 $('#daily-note').onclick = () => { void dailyNote().catch(error); };
-$('#all-notes').onclick = () => { noteLocationTicket++;selectedFolder = 'all'; navigationUI?.choose('all'); void renderList(); };
+$('#all-notes').onclick = () => { noteLocationTicket++;selectedFolder = 'all'; $<HTMLInputElement>('#search').value=''; navigationUI?.choose('all'); void renderList(); };
 $('#note-list').onclick = event => { if ((event.target as HTMLElement).closest('#show-more')) { void renderList(false); return; } const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-note]'); if (button) void openNote(button.dataset.note!).then(() => { if (session?.note.id === button.dataset.note) navigationUI?.noteOpened(); }); };
-$('#search').oninput = () => { noteLocationTicket++;clearTimeout(searchTimer); searchGeneration++; searchTimer = setTimeout(() => { void renderList(); }, 180); };
-$('#note-title').oninput = () => { const title = $<HTMLTextAreaElement>('#note-title').value; edit(n => { n.title = title; }); if(session){noteHistory.update(session.note);historyUI?.sync();} const handle=$<HTMLButtonElement>('#header-connection-handle [data-connect-source]'); handle.dataset.sourceTitle=title || 'Untitled'; handle.setAttribute('aria-label','Connections for '+(title || 'Untitled')); $('#breadcrumb').textContent = `${folderPath(session!.note.folderId)}  /  ${title || 'Untitled'}`; };
+$('#search').oninput = () => { noteLocationTicket++;navigationUI?.filterFolders();clearTimeout(searchTimer); searchGeneration++; searchTimer = setTimeout(() => { void renderList(); }, 180); };
+$('#note-title').oninput = () => { const title = $<HTMLTextAreaElement>('#note-title').value; edit(n => { n.title = title; }); if(session){noteHistory.update(session.note);historyUI?.sync();} $('#breadcrumb').textContent = `${folderPath(session!.note.folderId)}  /  ${title || 'Untitled'}`; };
 $('#note-tags').oninput = () => { const tags = [...new Set($<HTMLInputElement>('#note-tags').value.split(',').map(t => t.trim().replace(/^#/, '')).filter(Boolean))]; edit(n => { n.tags = tags; }); };
 $('#note-folder').onchange = () => { edit(n => { n.folderId = $<HTMLSelectElement>('#note-folder').value || null; }); if(session){noteHistory.update(session.note);historyUI?.sync();} $('#breadcrumb').textContent = `${folderPath(session!.note.folderId)}  /  ${session!.note.title || 'Untitled'}`; };
 $('#schema').onchange = () => { const schemaId = $<HTMLSelectElement>('#schema').value as SchemaId; edit(n => { n.presentation.schemaId = schemaId; }); $('.document').dataset.schema = schemaId; editingUI.sync(); };
@@ -634,14 +641,6 @@ $('#rebuild-index').onclick = async () => {
   finally { button.disabled = false; }
 };
 document.addEventListener('keydown', event => {
-  if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
-      !['k', 'p'].includes(event.key.toLowerCase())) return;
-  if (document.querySelector('dialog[open]') && !$('#quick-open-host dialog').hasAttribute('open')) return;
-  event.preventDefault();
-  event.stopPropagation();
-  if (!event.repeat && !navigating) quickOpenUI?.show();
-}, true);
-document.addEventListener('keydown', event => {
   if (event.isComposing) return;
   if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') { event.preventDefault(); if (!event.repeat) void flush().catch(() => {}); }
   if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'n') { event.preventDefault(); if (!event.repeat && !document.querySelector('dialog[open]')) void newNote(); }
@@ -659,6 +658,7 @@ async function start() {
     for(const definition of builtinComponentDefinitions)try{await api.saveDocumentDefinition('component',definition);}catch(reason){error(reason);}
     const result = await Promise.all([api.pageNotes('',undefined,0,80), api.folders(), api.status()]);
     notes = result[0].items; workspaceTotal=result[0].total; folders = result[1];
+    dashboard?.storage(result[2].path);
     $('#workspace-path').textContent = result[2].path;
     $('#total-count').textContent = String(workspaceTotal);
     renderFolders(); await renderList();

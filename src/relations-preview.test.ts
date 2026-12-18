@@ -4,19 +4,19 @@ import { previewRelationOperation, type PreviewRelations } from './relations-pre
 import type { Note, NoteSummary, PairMutation } from './model.ts';
 const ids=[1,2,3].map(n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`);
 const notes=ids.map((id,i):Note=>({id,title:`Topic ${i}`,folderId:null,tags:['topic'],revision:1,revisionToken:'token',formatVersion:1,createdAt:'2026-01-01',updatedAt:'2026-01-01',presentation:{schemaId:'default'},content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Private words'}]}]}}));
-test('searching a folder pages its whole branch and keeps ordinary browsing one level deep', () => {
+test('searching a folder only returns notes filed directly inside it', () => {
   const folders = [
     {id:'a', parentId:null}, {id:'b', parentId:'a'}, {id:'c', parentId:'b'}, {id:'d', parentId:null},
   ].map(folder => ({...folder, name:'Folder'}));
   const corpus = ['a','b','c','d',null].map((folderId,i) => ({...notes[0], id:String(i), folderId}));
   const search = (query:string, folderId?:string, cursor=0) => previewRelationOperation({}, 'list_notes_page',
     {query, folderId, cursor, limit:2}, corpus, folders) as {items:NoteSummary[]; total:number; nextCursor:number|null};
-  const first=search('topic','a'), second=search('topic','a',first.nextCursor!);
-  assert.equal(first.total,3);
-  assert.deepEqual([...first.items,...second.items].map(note=>note.folderId),['a','b','c']);
-  assert.equal(second.nextCursor,null);
+  const first=search('topic','a');
+  assert.equal(first.total,1);
+  assert.deepEqual(first.items.map(note=>note.folderId),['a']);
+  assert.equal(first.nextCursor,null);
   assert.equal(search(' ','a').total,1);
-  assert.equal(search('private words','b').total,2);
+  assert.equal(search('private words','b').total,1);
   assert.equal(search('topic','').total,1);
   assert.equal(search('topic').total,5);
 });

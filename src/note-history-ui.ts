@@ -81,7 +81,7 @@ export function initializeNoteHistory(host: HTMLElement, o: Options) {
     closeMenu(); const target = o.history.step(e.key === 'ArrowLeft' ? -1 : 1); if (target) void go(target);
   };
   doc.addEventListener('keydown', keydown);
-  const topbar = doc.querySelector<HTMLElement>('.shell-topbar')!;
+  const topbar = doc.querySelector<HTMLElement>('.shell-topbar') ?? doc.querySelector<HTMLElement>('.workspace') ?? host;
   const resize = () => { const hidden = topbar.clientWidth < 440; if (hidden && controls.contains(doc.activeElement)) viewToggle.focus(); controls.hidden = hidden; };
   const observer = typeof win.ResizeObserver === 'function' ? new win.ResizeObserver(resize) : null;
   observer?.observe(topbar); win.addEventListener('resize', resize); resize(); sync();

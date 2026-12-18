@@ -436,14 +436,21 @@ mod desktop {
         read_work(state, move |store| store.search_graph(&query)).await
     }
     #[tauri::command]
+    pub async fn dashboard_notes(
+        state: State<'_, SharedGraph>,
+        ids: Vec<String>,
+    ) -> Result<Vec<NoteSummary>, String> {
+        read_work(state, move |s| s.dashboard_notes(&ids)).await
+    }
+    #[tauri::command]
     pub async fn list_notes_page(
-        state: State<'_, SharedStore>,
+        state: State<'_, SharedGraph>,
         query: String,
         folder_id: Option<String>,
         cursor: Option<usize>,
         limit: Option<usize>,
     ) -> Result<crate::relations::Page<NoteSummary>, String> {
-        work(state, move |s| {
+        read_work(state, move |s| {
             s.list_notes_page(
                 &query,
                 folder_id.as_deref(),
@@ -1128,6 +1135,7 @@ mod desktop {
                 list_references,
                 picker_notes,
                 list_notes_page,
+                dashboard_notes,
                 search_graph,
                 related_notes,
                 export_relations,

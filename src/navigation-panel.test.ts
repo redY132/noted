@@ -123,8 +123,8 @@ test('progressive directories start collapsed and Back reverses each level witho
       document.querySelector<HTMLButtonElement>('#navigation-back')!.click();
       assert.equal(h.selected.at(-1),expected);
     }
-    assert.equal(h.root.dataset.explorerExpanded,'false');
-    assert.equal(document.querySelector<HTMLElement>('#folder-graph')!.inert,true);
+    assert.equal(h.root.dataset.explorerExpanded,'true');
+    assert.equal(document.querySelector<HTMLElement>('#folder-graph')!.inert,false);
   } finally {h.close();}
 });
 test('directory keys traverse note titles and mixed parent rows while leaving search and modifier keys alone',async()=>{
@@ -177,7 +177,7 @@ test('long lists keep the focused note in the bounded graph and survive an async
     h.ui.setOpen(false); assert.equal(document.querySelector<HTMLElement>('#notes-panel')!.inert, true);
   } finally { h.close(); }
 });
-test('the previous directory keeps its files, pages them, and closes after opening one', async () => {
+test('the previous directory keeps its files, pages them, and stays visible after opening one', async () => {
   const requests:unknown[]=[];
   const h=setup(undefined,async()=>true,async(folder,cursor)=>{requests.push([folder,cursor]);return{items:[note(101)],total:2,nextCursor:null};});
   try {
@@ -189,7 +189,7 @@ test('the previous directory keeps its files, pages them, and closes after openi
     await waitUntil(()=>document.querySelectorAll('[data-explorer-parent-note]').length===2);
     assert.deepEqual(requests,[[id(1),1]]);assert.equal(document.querySelector('[data-parent-more]'),null);
     document.querySelector<HTMLButtonElement>(`[data-explorer-parent-note="${id(101)}"]`)!.click();await delay(10);
-    assert.equal(document.querySelector<HTMLElement>('#notes-panel')!.hidden,true);
+    assert.equal(document.querySelector<HTMLElement>('#notes-panel')!.hidden,false);
   } finally{h.close();}
 });
 
@@ -209,15 +209,15 @@ test('obsolete parent-directory results cannot replace a newer level and failure
   }finally{h.close();}
 });
 
-test('opening a note closes the explorer and reopening starts with one directory', async () => {
+test('opening a note keeps the explorer available until explicitly closed', async () => {
   const h = setup();
   try {
     h.ui.setNotes([note(100)], 1, null); await delay();
     document.querySelector<HTMLButtonElement>('[data-folder-graph-note]')!.click(); await delay(10);
     h.ui.noteOpened();
     document.querySelector('#editor')!.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
-    assert.equal(document.querySelector<HTMLElement>('#notes-panel')!.hidden, true);
-    assert.equal(document.querySelector<HTMLElement>('#folder-graph')!.hidden, true);
+    assert.equal(document.querySelector<HTMLElement>('#notes-panel')!.hidden, false);
+    assert.equal(document.querySelector<HTMLElement>('#folder-graph')!.hidden, false);
     assert.equal(document.activeElement!.id, 'editor');
     h.ui.setOpen(false);
     assert.equal(document.querySelector<HTMLElement>('#folder-graph')!.inert, true);

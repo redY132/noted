@@ -1,0 +1,71 @@
+// Run with playwright-cli run-code --filename against a disposable preview on 1430.
+async page => {
+  if (new URL(page.url()).origin !== 'http://127.0.0.1:1430') throw Error('Test preview only');
+  const errors=[];
+  page.on('pageerror', reason=>errors.push(String(reason)));
+  const check=(ok,description)=>{if(!ok)throw Error(description);};
+  const q=s=>page.locator(s);
+  page.setDefaultTimeout(4500);
+  await page.setViewportSize({width:1200,height:800});
+  await page.evaluate(async()=>{
+    if(window.__TAURI_INTERNALS__)throw Error('Browser preview only');
+    const {api}=await import('/src/api.ts');
+    const parent=await api.createFolder('Desk test '+crypto.randomUUID().slice(0,6),null);
+    const folder=await api.createFolder('Grove photos',parent.id);
+    const notes=[];
+    for(const name of ['Grove child','Grove journal','Light study','River','Sky','Source']){
+      const note=await api.createNote('Desk '+name,name==='Grove child'?folder.id:parent.id);
+      note.content.content=Array.from({length:18},(_,i)=>({type:'paragraph',attrs:{id:crypto.randomUUID()},content:[{type:'text',text:'Water and trees '+i}]}));
+      notes.push(await api.save(note,note.revision));
+    }
+    for(let i=0;i<5;i++)await api.setRelation(notes[5].id,notes[i].id,true,undefined,undefined,i+1);
+    await api.setRelation(notes[2].id,notes[3].id,true);
+    sessionStorage.setItem('test-desk-folder',parent.id);
+  });
+  await page.reload();
+  await q('#note-title').waitFor();
+  check(!await q('#navigation-panel').isVisible()&&!await q('#note-dashboard').isVisible(),'quiet editor');
+  check(await q('#writing-hotbar [data-edit=undo]').isVisible()&&await q('#writing-hotbar [data-edit=redo]').isVisible(),'edit history');
+  await page.mouse.move(300,120);
+  await page.mouse.move(300,1);
+  await q('#note-dashboard').waitFor();
+  await q('.orbit-stage[data-nodes="6"][data-edges="6"]').waitFor();
+  check(await q('#connected-strip .note-object').count()===5,'confirmed strip');
+  await q('#connected-strip .note-object').first().hover();
+  await q('#note-glimpse').waitFor();
+  check(await q('#note-glimpse').evaluate(e=>e.scrollHeight>e.clientHeight&&!e.querySelector('[contenteditable]')),'read-only scrolling');
+  await page.keyboard.press('Escape');
+  await q('#dashboard-query').fill('Desk Grove');
+  await q('.orbit-stage[data-nodes="2"][data-edges="0"]').waitFor();
+  await q('#dashboard-query').fill('Desk Light study');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#note-title').value==='Desk Light study');
+  await page.mouse.move(1199,300);
+  await q('#navigation-panel').waitFor();
+  const parent=await page.evaluate(()=>sessionStorage.getItem('test-desk-folder'));
+  await q('[data-folder="'+parent+'"]').click();
+  await q('#search').fill('Grove');
+  await q('#folder-children [data-folder]').waitFor();
+  await page.waitForFunction(()=>document.querySelectorAll('#note-list [data-tile]').length===1);
+  check((await q('#note-list .tile-title').textContent())==='Desk Grove journal','search respects direct membership');
+  await q('#note-list [data-tile]').click();
+  await page.waitForFunction(()=>document.querySelector('#note-title').value==='Desk Grove journal');
+  check(await q('#navigation-panel').isVisible(),'persistent explorer');
+  await page.keyboard.press('Control+,');
+  await q('[data-page=appearance]').click();
+  await q('#note-shape').selectOption('ticket');
+  await q('#pause-rotation').check();
+  await q('#settings-close').click();
+  await page.reload();
+  await q('#note-title').waitFor();
+  check(await page.evaluate(()=>document.documentElement.dataset.noteShape==='ticket'&&document.documentElement.dataset.rotation==='off'),'persisted preferences');
+  await page.keyboard.press('Control+Shift+e');
+  await q('#navigation-panel').waitFor();
+  await q('#visit-notes [data-tile]').first().waitFor();
+  await page.keyboard.press('Control+Shift+e');
+  await page.keyboard.press('Control+k');
+  await q('#dashboard-query').waitFor();
+  await page.keyboard.press('Escape');
+  check(errors.length===0,errors.join('\n'));
+  return 'Dashboard checks passed';
+}

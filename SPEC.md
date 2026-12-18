@@ -35,6 +35,12 @@ Additional features may support note-taking, memory retention, and reflection on
 
 ## Expressive notes and app customization
 
+### Edge dashboards and shared note cards, December 18, 2026
+
+This revision supersedes the Browse header, automatic explorer dismissal and previous graph presentation. Writing starts with one toolbar. Keep navigation history, Undo and Redo there. The top edge and Ctrl+K or Ctrl+P reveal workspace search above a rotating 3D graph and a horizontal connected-note strip. A query expands the results above the graph and changes its membership to those results. Cards display title, date, tags and saved strength relative to the open note. Hover or Space opens a scrollable read-only preview. Explicit activation saves the current draft and opens the chosen note.
+
+The right edge and Ctrl+Shift+E reveal a left explorer that stays open while navigating. Show the last three other notes, optional frequent or nearby lists, the progressive directory and a rotating neighborhood. Filter by direct membership before pagination. The root search includes unfiled notes and top-level folders. Use the same device-local card shape in both surfaces. Render saved edges from confirmed pairs, distinguish card leaders and suggestions, respect reduced motion and suspend hidden scenes. Put workspace controls together in Settings (Ctrl+,). See [browsing behavior](docs/sidebar-navigation.md).
+
 ### Manual writing and appearance, November 12, 2026
 
 Ordinary writing now exposes safe custom text colors and paragraph/headline
@@ -58,7 +64,7 @@ See [current writing controls](docs/help-and-shortcuts.md) and the
 Inexpensive-device acceptance and agreed whole-app resource budgets remain
 separate unresolved gates; desktop synthetic results do not certify them.
 
-### Progressive explorer revision, November 11, 2026
+### Historical progressive explorer revision, November 11, 2026
 
 The latest folder-explorer feedback supersedes the earlier permanently expanded
 tree and graph-while-writing direction. Browse opens one left directory; folder

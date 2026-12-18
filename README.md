@@ -41,27 +41,31 @@ Open the localhost URL printed by Vite. The explicitly labeled browser preview u
 
 ## Appearance and layout
 
-**Browse** starts with one left directory. Choosing a folder reveals a second directory and the folder's saved-connections graph; deeper navigation shifts the older directory offscreen. Back reverses the path. The dock pushes the document right on one continuous background. Hover or focus a note to highlight its graph node. Opening a note closes the explorer for writing space. The 52px top bar keeps Browse, formatting, **View**, **Appearance**, the connection arrow and save status available. **View** offers layout tools, note details, the footer, Open note, New note and Workspace details.
+Move to the **top edge** or press **Ctrl+K** or **Ctrl+P** to open the dashboard. Search all saved notes, drag the 3D graph to turn it, scroll to zoom, or scroll sideways through connected notes. While searching, the graph switches to the current result page. A solid edge is a saved connection. A dotted line points to the matching card.
 
-**F8** toggles Focus mode, hiding optional panels and restoring their previous arrangement when you exit. **/** reveals workspace search. **Ctrl+F** opens Find even with formatting hidden. Hiding controls keeps the current editor, selection and undo history intact.
+Move to the **right edge** or press **Ctrl+Shift+E** to open the **left explorer**. It stays open as you click through notes. Recent shows the last three other notes. Frequent uses visit counts and Nearby shows direct connections. Pick a folder to see its immediate children. A folder search includes only its own notes and child folder names. At the workspace root, a search covers top-level folders and unfiled notes. Use the top dashboard for a search across folders.
 
-**View > Go to heading** searches the open note's H1-H6 titles in logical reading order. Choose a heading to move within the same editor, or Escape to return without changing the selection. Long outlines load in pages. Heading and block-link jumps preserve Undo and reliably reveal the destination. See [Go to heading](docs/go-to-heading.md).
+Hover over a card and scroll inside its read-only preview. Click the card or preview to open the note. From the keyboard, focus a card and use Space, Page Up or Page Down, Enter and Escape. Use **+** to create a note, the calendar for today’s note and the gear or **Ctrl+,** for Settings. In **Appearance**, choose a card shape, pause rotation or clear visit counts. Browsing stores only IDs and counts on this device. The dashboard and explorer start closed.
 
-**Browse > Review notes** revisits original notes offline. Filters update the queue directly; Reviewed today follows the device's local calendar and Snooze lasts 24 hours. Include hidden notes to reset reviewed, snoozed or excluded choices. Opening saves the current draft first and does not mark a note reviewed. See [review behavior and checks](docs/review-notes.md).
+**F8** toggles Focus mode, hiding optional panels and restoring their previous arrangement when you exit. **/** focuses folder search outside text fields. **Ctrl+F** opens Find even with formatting hidden. Hiding controls keeps the current editor, selection and undo history intact.
 
-**View > Previous save** previews the immediately previous completed save and recovers it into a separate note. Your current draft is saved before switching; the captured old copy never replaces the original. Supported images and private-note AI exclusion carry into the copy. This keeps one previous save, rather than a full version history. See [previous-save recovery](docs/previous-save.md).
+**Settings > Editor > Go to heading** searches the open note's H1-H6 titles in logical reading order. Choose a heading to move within the same editor, or Escape to return without changing the selection. Long outlines load in pages. Heading and block-link jumps preserve Undo and reliably reveal the destination. See [Go to heading](docs/go-to-heading.md).
 
-**Ctrl P / Cmd P** or **View > Open note** searches saved titles, text and tags locally without changing dock visibility. Arrow keys and Enter open a result; Escape returns to writing. Switching saves the current draft first. The picker identifies an updating search index, supports paging and retries, and preserves the editor/Undo when cancelled. See [Open note](docs/open-note.md).
+**Settings > Daily review** revisits original notes offline. Filters update the queue directly; Reviewed today follows the device's local calendar and Snooze lasts 24 hours. Include hidden notes to reset reviewed, snoozed or excluded choices. Opening saves the current draft first and does not mark a note reviewed. See [review behavior and checks](docs/review-notes.md).
 
-**Back / Forward**, **View > Note history**, or **Alt Left / Alt Right** on Windows return to previous visits with their reading position and selection. History keeps up to 100 visits in memory, preserves unavailable Trash entries and follows Restore. Failed saves and loads leave the draft and destination available for retry. See [Note history](docs/note-history.md).
+**Settings > Editor > Previous save** previews the immediately previous completed save and recovers it into a separate note. Your current draft is saved before switching; the captured old copy never replaces the original. Supported images and private-note AI exclusion carry into the copy. This keeps one previous save, rather than a full version history. See [previous-save recovery](docs/previous-save.md).
+
+Switching notes saves the current draft first. If the save fails, the draft stays open with recovery options.
+
+**Back / Forward**, **Settings > Editor > Note history**, or **Alt Left / Alt Right** on Windows return to previous visits with their reading position and selection. History keeps up to 100 visits in memory, preserves unavailable Trash entries and follows Restore. Failed saves and loads leave the draft and destination available for retry. See [Note history](docs/note-history.md).
 
 Explicitly started AI jobs have a status strip that remains available after closing their dialog. Open generation or Review proposal returns to the correct note through save-before-switch. Closed-dialog polling reads local job metadata only; it does not send more notes or wake agents. See [AI formatting](docs/ai-formatting.md).
 
-**View > Note actions** always provides presets, schemas, AI formatting, Copy block link and Move note to Trash. In short writing areas, this replaces the wrapping action row to keep the document visible.
+**Settings > Editor > Note actions** always provides presets, schemas, AI formatting, Copy block link and Move note to Trash. In short writing areas, this replaces the wrapping action row to keep the document visible.
 
-**View > Help & shortcuts** searches the local command and workflow reference, including recovery, keyboard navigation and the optional AI proposal flow. It works before creating a note and needs no account or network. See [Help and shortcuts](docs/help-and-shortcuts.md).
+**Settings > Editor > Help & shortcuts** searches the local command and workflow reference, including recovery, keyboard navigation and the optional AI proposal flow. It works before creating a note and needs no account or network. See [Help and shortcuts](docs/help-and-shortcuts.md).
 
-**Appearance** offers System, Light and Dark, accent swatches and a custom color picker. Appearance and panel choices are saved on this device separately from notes, with independent **Reset appearance** and **Reset layout** actions. Explicit note colors and component styles remain authored content. Brief fluid transitions follow the system reduced-motion preference; typing does not wait for animations.
+**Settings > Appearance** offers System, Light and Dark, accent swatches and a custom color picker. Appearance and panel choices are saved on this device separately from notes, with independent **Reset appearance** and **Reset layout** actions. Explicit note colors and component styles remain authored content. Brief fluid transitions follow the system reduced-motion preference; typing does not wait for animations.
 
 **Text formatting > Paragraph appearance** changes selected paragraphs/headings: typeface, size, line height, spacing and a named or hex background. Example preview and Cancel leave the note untouched; Apply is one Undo step. Typography and background resets are independent. Inline words, links, colors and indentation are preserved, and enabled automatic schema rules remain authoritative. **Custom color** offers hex input, a color picker and light/dark contrast samples. Color and URL dialogs retain selected table cells and the style for subsequent typing. **Clear text formatting** keeps destinations; **Unlink** removes a link deliberately.
 
@@ -78,7 +82,7 @@ The formatting toolbar reflects the caret or selection, including mixed formatti
 - **Tables:** Tab / Shift+Tab moves between cells. The Table menu inserts a table and changes rows, columns, headers and merged cells.
 - **Code blocks:** Tab inserts code indentation. **Escape, then Tab** leaves the editor for app controls.
 - **Ctrl+F / Ctrl+H:** find and replace within this note. Matches stay within text blocks; replacement is undoable. Workspace search remains separate.
-- **Ctrl+K:** add/edit a web link. Explicit activation opens HTTP(S) links in the system browser. The Note button inserts an inline reference to a local note by stable ID.
+- **Ctrl+Shift+K** to add/edit a web link. Explicit activation opens HTTP(S) links in the system browser. The Note button inserts an inline reference to a local note by stable ID.
 - **Clear text formatting** removes inline styles; it keeps headings, indentation, lists and tables.
 
 See the [editor audit](docs/editor-feature-audit.md) for the source-backed comparison, delivered scope, tests and remaining gaps. This is not full Logseq/Obsidian feature parity or a complete configurable schema engine.
@@ -93,7 +97,7 @@ The advanced **Document API** dialog previews revision-checked operation batches
 
 ## Connections and local discovery
 
-Click a note's **⤳** handle to reveal its connections as free-floating nodes and individual controls, without an enclosing window or background fade. **Click a node or press Enter for a small popup pointing to it**, then choose **Open note** or **Connect**. The popup also offers removal or dismissal where applicable. **Ctrl+click** (Cmd+click on macOS) toggles multiple notes; **Connect N notes** links each to the named source, with one Undo for the batch. It never creates links between the selected notes themselves. Escape dismisses the popup/selection first, then closes the graph. Dragging moves nodes without opening a popup or navigating; pan the empty graph area and scroll to zoom. Released nodes and panning coast to a stop; reduced motion removes momentum. The source name stays visible, including when opening from a card. Outside click, the source arrow and Focus mode close the graph. Keyboard navigation and a **List view** alternative are available.
+Click **⤳** beside the source title in the dashboard or on an explorer card to reveal its connections as free-floating nodes and individual controls, without an enclosing window or background fade. **Click a node or press Enter for a small popup pointing to it**, then choose **Open note** or **Connect**. The popup also offers removal or dismissal where applicable. **Ctrl+click** (Cmd+click on macOS) toggles multiple notes; **Connect N notes** links each to the named source, with one Undo for the batch. It never creates links between the selected notes themselves. Escape dismisses the popup/selection first, then closes the graph. Dragging moves nodes without opening a popup or navigating; pan the empty graph area and scroll to zoom. Released nodes and panning coast to a stop; reduced motion removes momentum. The source name stays visible, including when opening from a card. Outside click, Escape and Focus mode close the graph. Keyboard navigation and a **List view** alternative are available.
 
 Search initially covers all direct saved connections of the named source, even those outside the visible graph. **Add notes** switches to workspace search; connecting keeps results open for multiple links. Result titles open notes directly; the separate **Show in graph** control reveals a result without navigating. **References** shows incoming/outgoing written links. Stronger saved edges are thicker and more emphasized, independent of zoom. Hover/focus an edge to see its exact **1–5** value; select it to adjust strength. Dashed edges remain unconfirmed suggestions. Connection and strength changes offer Undo independently of text history. Removing a connection leaves written references intact.
 
@@ -154,7 +158,7 @@ with each exact code version disabled until explicitly enabled.
 
 ## Backup and restore
 
-Open **View > Workspace details > Backup and restore**. Create a checksummed
+Open **Settings > Editor > Workspace details > Backup and restore**. Create a checksummed
 `.noted-backup` archive, inspect it, and restore into a **new folder**. Existing
 destinations are not replaced. Notes, supported assets, definitions, connections
 and private-note AI exclusion are preserved together. **Open restored copy**

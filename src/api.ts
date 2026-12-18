@@ -86,6 +86,13 @@ async function preview<T>(command: string, args: Record<string, unknown> = {}): 
     }
     case 'workspace_status': result = { path: 'Browser preview storage · separate from your desktop notes', warnings: [] }; break;
     case 'list_notes': result = store.notes.map(summary); break;
+    case 'dashboard_notes': {
+      result = (args.ids as string[]).flatMap(id => {
+        const note = store.notes.find(n => n.id === id);
+        return note ? [summary(note)] : [];
+      });
+      break;
+    }
     case 'list_folders': result = store.folders; break;
     case 'create_folder': {
       const folder = { id: crypto.randomUUID(), name: String(args.name).trim(), parentId: args.parentId as string | null };
@@ -267,6 +274,7 @@ export const api = {
   applyDocumentOperations: (note: Note, operations: DocumentOperation[], grantId: string, renderToken:string) => call<Note>('apply_document_operations', { id: note.id, expectedRevision: note.revision, revisionToken: note.revisionToken, operations, grantId,renderToken }),
   exportRelations: () => call<{formatVersion:2;pairs:PairState[]}>('export_relations'),
   searchGraph: (query: string) => call<import('./search-graph').SearchGraph>('search_graph', {query}),
+  dashboardNotes: (ids: string[]) => call<NoteSummary[]>('dashboard_notes', {ids}),
   pageNotes: (query = '', folderId?: string, cursor?: number | null, limit = 80) => call<Page<NoteSummary>>('list_notes_page', {query,folderId,cursor,limit}),
   picker: (sourceId: string, query = '', cursor?: number | null, limit = 40) => call<Page<PickerNote>>('picker_notes', {sourceId,query,cursor,limit}),
   connections: (noteId: string, cursor?: number | null, limit = 40) => call<Page<ConnectionEntry>>('list_connections',{noteId,cursor,limit}),

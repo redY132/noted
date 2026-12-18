@@ -76,19 +76,7 @@ export function previewRelationOperation(state:PreviewRelations,command:string,a
   if (command === 'list_notes_page') {
     const folder = args.folderId;
     if (typeof folder !== 'string') return page(matchingNotes(notes).map(summary), args);
-    const scope = new Set<string | null>([folder || null]);
-    if (query && folder) {
-      const children = new Map<string, string[]>();
-      for (const { id, parentId } of folders) {
-        if (!parentId) continue;
-        if (!children.has(parentId)) children.set(parentId, []);
-        children.get(parentId)!.push(id);
-      }
-      for (const id of scope) {
-        if (id) for (const child of children.get(id) ?? []) scope.add(child);
-      }
-    }
-    return page(matchingNotes(notes.filter(note => scope.has(note.folderId))).map(summary), args);
+    return page(matchingNotes(notes.filter(note => note.folderId === (folder || null))).map(summary), args);
   }
   if(command==='picker_notes')return page(matchingNotes(notes.filter(n=>n.id!==source)).map(n=>({note:summary(n),connected:pair(source,n.id).value.connected})),args);
   if(command==='connection_search'){
