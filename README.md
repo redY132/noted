@@ -79,10 +79,11 @@ Explicitly started AI jobs have a status strip that remains available after clos
 
 The formatting toolbar reflects the caret or selection, including mixed formatting and unavailable commands. It offers paragraph/H1–H6 styles, bold/italic/underline/strike, highlight, inline code, subscript/superscript, text colors, alignment, quotes, code blocks, dividers, lists and checklists, links, tables, undo/redo, and current-note find/replace.
 
-- **Paper and Compact:** Tab / Shift+Tab changes paragraph or heading indentation, up to eight steps. Inside lists, it nests or lifts items.
-- **Outline:** use a bullet, numbered or task list to create a hierarchy. Tab nests beneath a preceding sibling; Shift+Tab lifts one level. Free paragraph indentation is disabled. Changing schemas preserves existing content and stored offsets; it does not automatically convert them into a hierarchy.
+- **Enter** after text starts a line one level deeper in the same block. On a blank indented line, press Enter to step out. Backspace at the start of a line also steps out. Shift+Enter inserts a line break. Turn off **Settings → Editor → Indent one level on Enter** for ordinary paragraph breaks.
+- **Alt+0 through Alt+8** sets the exact depth for one or more paragraphs. **Tab / Shift+Tab** adjusts it one step at a time in Paper, Compact and Outline, including imported Logseq rows. Paper and Compact also allow heading indentation. Outline keeps headings aligned. Lists and tasks use structural nesting. A fixed automatic schema indent still takes precedence.
+- **Settings → Editor → Vim keybindings** shows the mode and indent in the writing toolbar. In Normal mode, Enter opens a child line and starts typing when automatic indentation is on. Use `o` below or `O` above for a sibling. `j` and `k` move by visible row, including wraps. Try `3j` or select with `v`. Use `V` for whole paragraphs and `>` or `<` to shift selected lines repeatedly. F6 moves between editing regions.
 - **Tables:** Tab / Shift+Tab moves between cells. The Table menu inserts a table and changes rows, columns, headers and merged cells.
-- **Code blocks:** Tab inserts code indentation. **Escape, then Tab** leaves the editor for app controls.
+- **Code blocks:** Tab inserts code indentation. With Vim off, **Escape immediately followed by Tab** leaves the editor for app controls.
 - **Ctrl+F / Ctrl+H:** find and replace within this note. Matches stay within text blocks; replacement is undoable. Workspace search remains separate.
 - **Ctrl+Shift+K** to add/edit a web link. Explicit activation opens HTTP(S) links in the system browser. The Note button inserts an inline reference to a local note by stable ID.
 - **Clear text formatting** removes inline styles; it keeps headings, indentation, lists and tables.

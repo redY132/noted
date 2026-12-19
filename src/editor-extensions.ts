@@ -1,6 +1,7 @@
-import { Extension, Node as TiptapNode, type Command, type Extensions } from '@tiptap/core';
+import { Extension, Node as TiptapNode, type Command, type Editor, type Extensions } from '@tiptap/core';
+import { closeHistory } from '@tiptap/pm/history';
 import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model';
-import { Plugin } from '@tiptap/pm/state';
+import { Plugin, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { Mapping } from '@tiptap/pm/transform';
 import StarterKit from '@tiptap/starter-kit';
 import UniqueID from '@tiptap/extension-unique-id';
@@ -14,7 +15,7 @@ import { Color, TextStyle } from '@tiptap/extension-text-style';
 import type { SchemaId } from './model.ts';
 import { NotePanel, LocalImage, type ComponentOptions } from './note-components.ts';
 import { DocumentOrder } from './document-editor.ts';
-import { SchemaPresentation } from './document-schema.ts';
+import { fixedParagraphIndent, SchemaPresentation } from './document-schema.ts';
 import { InteractiveComponent } from './interactive-components.ts';
 import { AssetClipboard } from './asset-clipboard.ts';
 import { MathSource, MarkupPreview } from './markup-preview.ts';
@@ -22,9 +23,9 @@ import { NoteBackground } from './note-background.ts';
 
 export const MAX_INDENT = 8;
 export const INDENT_STEP_EM = 2;
-export const indentationHint = (schema: SchemaId) => schema === 'outline'
-  ? 'Tab / Shift+Tab indents paragraphs or nests list items. Outline headings stay aligned. Escape, then Tab leaves the editor.'
-  : 'Tab / Shift+Tab indents paragraphs or nests list items. Escape, then Tab leaves the editor.';
+export const indentationHint = (schema: SchemaId) =>
+  'Alt+0–8 sets paragraph depth. Tab / Shift+Tab adjusts indentation or list nesting.' +
+  (schema === 'outline' ? ' Outline headings stay aligned.' : '');
 
 export function normalizeTextColor(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -81,7 +82,7 @@ const DistinctBlockIds = Extension.create({
   },
 });
 
-// Each imported row retains its block anchor and contains ordinary editable blocks.
+// Imported rows and freely indented outlines keep a single stable block anchor.
 const IndentGroup = TiptapNode.create({
   name: 'indentGroup',
   group: 'block',
@@ -135,6 +136,7 @@ declare module '@tiptap/core' {
     schemaIndentation: {
       indent: () => ReturnType;
       outdent: () => ReturnType;
+      setParagraphIndent: (level: number) => ReturnType;
     };
   }
 }
@@ -154,10 +156,47 @@ function inSpecialBlock(position: ResolvedPos): boolean {
   return false;
 }
 
+// Imported rows carry an inset on their group, independent of paragraph styles.
+function insetDepths(pos: ResolvedPos): number[] {
+  const depths: number[] = [];
+  for (let depth = pos.depth - 1; depth > 0 && pos.node(depth).type.name === 'indentGroup'; depth--) {
+    if (pos.node(depth).attrs.inset) depths.push(depth);
+  }
+  return depths;
+}
+
+export function paragraphIndent(pos: ResolvedPos) {
+  return pos.parent.type.name === 'paragraph' ? pos.parent.attrs.indent + insetDepths(pos).length : undefined;
+}
+
+// Release one inherited level. Give it back to the other branches so they
+// stay put. Only visit the siblings along this row's path, never the page.
+function releaseInset(tr: Transaction, pos: ResolvedPos, depth: number) {
+  tr.setNodeAttribute(pos.before(depth), 'inset', false);
+  const others: { node: ProseMirrorNode; start: number }[] = [];
+  for (let d = depth; d < pos.depth; d++) {
+    pos.node(d).forEach((node, offset, index) => {
+      if (index !== pos.index(d)) others.push({ node, start: pos.start(d) + offset });
+    });
+  }
+  // Right to left keeps the original positions valid even if a sibling needs wrapping.
+  for (const { node, start: at } of others.sort((a, b) => b.start - a.start)) {
+    if (node.type.name === 'indentGroup' && !node.attrs.inset) {
+      tr.setNodeAttribute(at, 'inset', true);
+    } else if (node.type.name === 'paragraph' && node.attrs.indent < MAX_INDENT) {
+      tr.setNodeAttribute(at, 'indent', node.attrs.indent + 1);
+    } else {
+      const range = tr.doc.resolve(at).blockRange(tr.doc.resolve(at + node.nodeSize))!;
+      tr.wrap(range, [{type: tr.doc.type.schema.nodes.indentGroup, attrs: {id: crypto.randomUUID(), inset: true}}]);
+    }
+  }
+}
+
 // Commands only inspect the selected subtree. In particular, there is no
 // document-wide normalization on ordinary typing or selection updates.
-function changeIndent(delta: number, getSchemaId: () => SchemaId): Command {
-  return ({ state, tr, dispatch, commands }) => {
+function changeIndent(delta: number, getSchemaId: () => SchemaId, level?: number): Command {
+  return ({ state, tr, dispatch, commands, editor }) => {
+    if (level !== undefined && (!Number.isInteger(level) || level < 0 || level > MAX_INDENT)) return false;
     const { selection } = state;
     if (inSpecialBlock(selection.$from) || inSpecialBlock(selection.$to)) return false;
     const fromItem = nearestItem(selection.$from);
@@ -165,14 +204,15 @@ function changeIndent(delta: number, getSchemaId: () => SchemaId): Command {
     if (fromItem || toItem) {
       // One operation must not partially format a selection crossing different
       // lists or crossing from a list into a free paragraph.
-      if (!fromItem || !toItem || fromItem.name !== toItem.name || fromItem.list !== toItem.list) return false;
+      if (level !== undefined || !fromItem || !toItem || fromItem.name !== toItem.name || fromItem.list !== toItem.list) return false;
       return delta > 0 ? commands.sinkListItem(fromItem.name) : commands.liftListItem(fromItem.name);
     }
     const outline = getSchemaId() === 'outline';
     const blocks: { node: ProseMirrorNode; position: number }[] = [];
     let unsupported = false;
     state.doc.nodesBetween(selection.from, selection.to, (node, position) => {
-      if (['bulletList', 'orderedList', 'taskList', 'table', 'codeBlock'].includes(node.type.name) || (outline && node.type.name === 'heading')) {
+      if (['bulletList', 'orderedList', 'taskList', 'table', 'codeBlock'].includes(node.type.name) ||
+          ((outline || level !== undefined) && node.type.name === 'heading')) {
         unsupported = true;
         return false;
       }
@@ -183,10 +223,32 @@ function changeIndent(delta: number, getSchemaId: () => SchemaId): Command {
       return true;
     });
     if (unsupported || blocks.length === 0) return false;
-    const changes = blocks.map(block => ({ ...block, indent: Math.max(0, Math.min(MAX_INDENT, (block.node.attrs.indent ?? 0) + delta)) }))
-      .filter(block => block.indent !== block.node.attrs.indent);
-    if (changes.length === 0) return false;
-    if (dispatch) for (const { node, position, indent } of changes) tr.setNodeMarkup(position, undefined, { ...node.attrs, indent });
+    if (blocks.some(block => block.node.type.name === 'paragraph') && fixedParagraphIndent(editor) !== undefined) return false;
+    const mapFrom = tr.steps.length;
+    let wrapped = false;
+    for (const { position } of blocks) {
+      const resolve = () => tr.doc.resolve(wrapped ? tr.mapping.slice(mapFrom).map(position + 1) : position + 1);
+      let pos = resolve();
+      const inherited = pos.parent.type.name === 'paragraph' ? insetDepths(pos) : [];
+      const current = pos.parent.attrs.indent + inherited.length;
+      const desired = level ?? (delta < 0 ? Math.max(0, current - 1) : Math.min(MAX_INDENT, current + 1));
+      if (current === desired || (level === undefined && delta > 0 && current > MAX_INDENT)) continue;
+      if (!dispatch) return true;
+      while (inherited.length > desired) {
+        releaseInset(tr, pos, inherited.shift()!);
+        wrapped = true;
+        pos = resolve();
+      }
+      const indent = desired - inherited.length;
+      if (indent !== pos.parent.attrs.indent) tr.setNodeAttribute(pos.before(), 'indent', indent);
+    }
+    if (tr.steps.length === mapFrom) return false;
+    // Linewise Vim selections include paragraph boundaries, which normal
+    // text selection mapping otherwise collapses to the nearest caret.
+    if (selection instanceof TextSelection && !selection.empty) {
+      const mapping = tr.mapping.slice(mapFrom);
+      tr.setSelection(TextSelection.create(tr.doc, mapping.map(selection.anchor), mapping.map(selection.head)));
+    }
     return true;
   };
 }
@@ -202,11 +264,71 @@ function focusOutsideEditor(editorElement: HTMLElement, backward: boolean): void
   target?.focus();
 }
 
-export const SchemaIndentation = Extension.create<{ getSchemaId: () => SchemaId }, { leaveOnTab: boolean }>({
+function freeParagraph(editor: Editor) {
+  const { empty, $from } = editor.state.selection;
+  return empty && $from.parent.type.name === 'paragraph' &&
+    ['doc', 'notePanel', 'indentGroup'].includes($from.node(-1).type.name) &&
+    !nearestItem($from) && !inSpecialBlock($from) && fixedParagraphIndent(editor) === undefined;
+}
+
+export function indentOnEnter(editor: Editor, openBelow = false) {
+  if (!freeParagraph(editor)) return false;
+  const { state, view } = editor;
+  const $from = openBelow ? state.doc.resolve(state.selection.$from.end()) : state.selection.$from;
+  const { attrs, content, type } = $from.parent;
+  if (!content.size) {
+    if (paragraphIndent($from)! > 0) return editor.commands.outdent();
+    if (!openBelow) return false;
+    view.dispatch(state.tr);
+    return true;
+  }
+  // Inserting a blank above an existing line must not move its text to a deeper level.
+  if (!$from.parentOffset) return false;
+  const tr = closeHistory(state.tr);
+  if (openBelow) tr.setSelection(TextSelection.create(state.doc, $from.pos));
+  // A direct child of the document or a layout panel is one saved content
+  // object. Keep its ID and layout slot, even in a row or grid. Subsequent
+  // splits stay flat in this same group, including in imported Logseq rows.
+  if ($from.node(-1).type.name !== 'indentGroup') {
+    const range = $from.blockRange();
+    if (!range) return false;
+    tr.wrap(range, [{ type: state.schema.nodes.indentGroup, attrs: { id: attrs.id ?? crypto.randomUUID() } }]);
+    tr.setNodeAttribute(tr.selection.$from.before(), 'id', crypto.randomUUID());
+  }
+  tr.split(tr.selection.from, 1, [{ type, attrs: {
+    ...attrs, id: crypto.randomUUID(), indent: attrs.indent + (paragraphIndent($from)! < MAX_INDENT ? 1 : 0),
+  } }]);
+  const marks = state.storedMarks ?? $from.marks();
+  tr.ensureMarks(marks.filter(mark => editor.extensionManager.splittableMarks.includes(mark.type.name)));
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+export const SchemaIndentation = Extension.create<{
+  getSchemaId: () => SchemaId;
+  deepenOnEnter: () => boolean;
+}, { leaveOnTab: boolean }>({
   name: 'schemaIndentation',
   priority: 1100,
-  addOptions: () => ({ getSchemaId: () => 'default' }),
+  addOptions: () => ({ getSchemaId: () => 'default', deepenOnEnter: () => true }),
   addStorage: () => ({ leaveOnTab: false }),
+  addProseMirrorPlugins() {
+    const reset = () => { this.storage.leaveOnTab = false; return false; };
+    return [new Plugin({ props: { handleDOMEvents: {
+      keydown: (view, event) => {
+        if (event.key !== 'Tab' && event.key !== 'Shift') reset();
+        // Leave AltGr, IME input and Windows numeric-keypad character codes alone.
+        if (view.editable && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+            !event.isComposing && !view.composing && /^Digit[0-8]$/.test(event.code)) {
+          event.preventDefault();
+          if (!event.repeat) this.editor.commands.setParagraphIndent(Number(event.code.at(-1)));
+          return true;
+        }
+        return false;
+      },
+      pointerdown: reset, blur: reset, beforeinput: reset,
+    } } })];
+  },
   addGlobalAttributes() {
     return [{ types: ['paragraph', 'heading'], attributes: { indent: {
       default: 0,
@@ -225,6 +347,7 @@ export const SchemaIndentation = Extension.create<{ getSchemaId: () => SchemaId 
     return {
       indent: () => changeIndent(1, this.options.getSchemaId),
       outdent: () => changeIndent(-1, this.options.getSchemaId),
+      setParagraphIndent: level => changeIndent(0, this.options.getSchemaId, level),
     };
   },
   addKeyboardShortcuts() {
@@ -242,6 +365,12 @@ export const SchemaIndentation = Extension.create<{ getSchemaId: () => SchemaId 
       return true;
     };
     return {
+      Enter: () => this.options.deepenOnEnter() && indentOnEnter(this.editor),
+      Backspace: () => {
+        const { $from } = this.editor.state.selection;
+        return !$from.parentOffset && freeParagraph(this.editor)
+          && this.editor.commands.outdent();
+      },
       Tab: () => tab(false),
       'Shift-Tab': () => tab(true),
       Escape: () => { this.storage.leaveOnTab = true; return true; },
@@ -251,7 +380,8 @@ export const SchemaIndentation = Extension.create<{ getSchemaId: () => SchemaId 
   },
 });
 
-export function createEditorExtensions(getSchemaId: () => SchemaId = () => 'default', componentOptions: ComponentOptions = {}): Extensions {
+export function createEditorExtensions(getSchemaId: () => SchemaId = () => 'default', componentOptions: ComponentOptions = {},
+  deepenOnEnter: () => boolean = () => true): Extensions {
   return [
     StarterKit.configure({
       trailingNode: false,
@@ -267,7 +397,7 @@ export function createEditorExtensions(getSchemaId: () => SchemaId = () => 'defa
     TextStyle,
     SafeColor,
     TableKit.configure({ table: { resizable: false } }),
-    SchemaIndentation.configure({ getSchemaId }),
+    SchemaIndentation.configure({ getSchemaId, deepenOnEnter }),
     DocumentOrder,
     SchemaPresentation,
     NoteBackground,

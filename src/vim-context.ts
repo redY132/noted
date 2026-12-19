@@ -1,7 +1,9 @@
 import type { Node as DocNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection, type EditorState, type Selection } from '@tiptap/pm/state';
 import { Mapping } from '@tiptap/pm/transform';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { defaultVimState, getVimStateFromEditorState, type createVimPlugin } from 'vim-prosemirror';
+import { moveByRows } from './vim-rows.ts';
 
 type Region = { from: number; to: number };
 type Context = Region & { label: string; lines: Region[]; children: Region[] };
@@ -70,25 +72,95 @@ function project(lines: Region[], target: number, origin: number) {
   return lines[0].from;
 }
 
-export function scopeVimKeys(plugin: ReturnType<typeof createVimPlugin>) {
+type WritingCommands = {
+  shiftIndent(backward: boolean): boolean;
+  openChild(): boolean;
+};
+
+export function scopeVimKeys(plugin: ReturnType<typeof createVimPlugin>, writing?: WritingCommands) {
   const handle = plugin.props.handleKeyDown!;
   const decorations = plugin.props.decorations!;
   plugin.props.decorations = function(state) {
     if (state.selection instanceof NodeSelection && labels[state.selection.node.type.name]) return null;
-    return decorations.call(plugin, state);
+    const result = decorations.call(plugin, state);
+    const vim = getVimStateFromEditorState(state)!;
+    const pos = vim.visualHead ?? state.selection.head;
+    // A <br> has no ink or width, so the inline cursor vanishes on blank rows.
+    if (result instanceof DecorationSet && vim.mode !== 'insert' && vim.mode !== 'replace' &&
+        pos < state.doc.content.size && state.doc.nodeAt(pos)?.type.name === 'hardBreak') {
+      return result.add(state.doc, [Decoration.widget(pos, view => {
+        const mark = view.dom.ownerDocument.createElement('span');
+        mark.className = 'vim-break-cursor';
+        mark.setAttribute('aria-hidden', 'true');
+        return mark;
+      }, { side: -1, key: 'vim-break' })]);
+    }
+    return result;
   };
   let handling = false, nativeMotion = false;
   let deletingInPanel: Context | null = null;
+  let openingIndent: number | undefined;
+  let column: { x: number; pos: number; doc: DocNode } | undefined;
+  function resetMotion() { nativeMotion = false; column = undefined; return false; }
   const events = plugin.props.handleDOMEvents ?? {};
   plugin.props.handleDOMEvents = { ...events,
-    pointerdown() { nativeMotion = false; return false; },
-    blur() { nativeMotion = false; return false; },
+    pointerdown: resetMotion,
+    blur: resetMotion,
   };
   plugin.props.handleKeyDown = function(view, event) {
     nativeMotion = false;
     if (!view.editable || event.isComposing || event.key === 'Process' || ((event.ctrlKey || event.metaKey) && event.shiftKey)) return false;
     const state = view.state, vim = getVimStateFromEditorState(state)!;
     const all = contexts(state.doc), active = selectedContext(all, state.selection);
+    const plain = !event.ctrlKey && !event.altKey && !event.metaKey;
+    const ready = plain && !vim.searchActive && !vim.operator && !vim.findPending && !vim.markPending &&
+      !vim.gotoMarkPending && vim.replacePendingCount === null && !vim.shiftRightPending && !vim.shiftLeftPending &&
+      !vim.zzPending && !('_textObjectType' in vim);
+    const vertical = ready && (event.key === 'j' || event.key === 'k') &&
+      (vim.mode === 'normal' || vim.mode === 'visual');
+    if (!vertical && !/^[0-9]$/.test(event.key)) column = undefined;
+    if (vertical && state.selection instanceof TextSelection) {
+      const start = vim.visualHead ?? state.selection.head;
+      const x = column?.doc === state.doc && column.pos === start ? column.x : undefined;
+      const motion = moveByRows(view, active.lines, start, event.key === 'j' ? 1 : -1, vim.count ?? 1,
+        x, vim.mode === 'visual' ? active.children : []);
+      if (motion) {
+        column = { ...motion, doc: state.doc };
+        vim.count = vim.goalColumn = null;
+        vim.ggPending = false;
+        vim.statusMessage = '';
+        const head = motion.pos;
+        let selection: TextSelection;
+        if (vim.mode === 'visual' && vim.visualAnchor !== null) {
+          vim.visualHead = head;
+          const anchor = vim.visualAnchor;
+          const end = Math.max(anchor, head);
+          const after = Math.min(state.doc.resolve(end).end(), end + 1);
+          selection = head < anchor ? TextSelection.create(state.doc, after, head)
+            : TextSelection.create(state.doc, anchor, after);
+        } else {
+          selection = TextSelection.create(state.doc, head);
+        }
+        view.dispatch(state.tr.setSelection(selection).setMeta('addToHistory', false).scrollIntoView());
+        return true;
+      }
+    }
+    if (ready && !vim.ggPending && vim.mode === 'normal' && event.key === 'Enter' && !event.shiftKey && writing) {
+      // The normal cursor sits *on* a character. Open a child after the
+      // paragraph without splitting the word under that cursor.
+      vim.mode = 'insert';
+      if (writing.openChild()) {
+        vim.count = vim.goalColumn = null;
+        return true;
+      }
+      vim.mode = 'normal';
+    }
+    if (ready && !vim.ggPending && (vim.mode === 'visual' || vim.mode === 'visual-line') &&
+        (event.key === '>' || event.key === '<' || event.key === 'Tab') && writing) {
+      vim.count = null;
+      writing.shiftIndent(event.key === '<' || (event.key === 'Tab' && event.shiftKey));
+      return true;
+    }
     if (event.key === 'F6' && !event.ctrlKey && !event.altKey && !event.metaKey) {
       const options = all.filter(c => c.lines.length || c.from >= 0);
       if (options.length < 2) return true;
@@ -97,9 +169,12 @@ export function scopeVimKeys(plugin: ReturnType<typeof createVimPlugin>) {
       view.dispatch(state.tr.setSelection(entry(state.doc, options[index])).scrollIntoView());
       return true;
     }
-    if (all.length === 1) return handle.call(plugin, view, event);
     nativeMotion = /^(Arrow(Left|Right|Up|Down)|Page(Up|Down)|Home|End)$/.test(event.key);
     if (!active.lines.length) return nativeMotion || (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.length === 1);
+    if (ready && !vim.ggPending && vim.mode === 'normal' && state.selection.$head.parent.type.name === 'paragraph') {
+      const action = event.key === '.' ? vim.lastAction?.key : event.key;
+      if (action === 'o' || action === 'O') openingIndent = state.selection.$head.parent.attrs.indent;
+    }
     const repeatingDelete = event.key === '.' && vim.lastAction?.key === 'dd' && vim.operator === null;
     const panelDelete = active.label === labels.notePanel && vim.mode === 'normal' && !vim.searchActive &&
       !event.ctrlKey && !event.metaKey && !event.altKey && !vim.findPending && !vim.markPending &&
@@ -113,7 +188,7 @@ export function scopeVimKeys(plugin: ReturnType<typeof createVimPlugin>) {
       const remaining = active.lines.filter(line => line.to >= head && line.from < boundary).length;
       vim.count = Math.min(requested, Math.max(1, remaining));
     }
-    handling = true;
+    handling = all.length > 1;
     try {
       const handled = handle.call(plugin, view, event);
       if (panelDelete && !repeatingDelete && vim.lastAction?.key === 'dd') vim.lastAction.count = requested;
@@ -121,6 +196,7 @@ export function scopeVimKeys(plugin: ReturnType<typeof createVimPlugin>) {
     } finally {
       handling = false;
       deletingInPanel = null;
+      openingIndent = undefined;
     }
   };
 
@@ -141,6 +217,15 @@ export function scopeVimKeys(plugin: ReturnType<typeof createVimPlugin>) {
     });
   };
   plugin.spec.appendTransaction = (transactions, old, state) => {
+    if (openingIndent && transactions.some(tr => tr.docChanged)) {
+      const { $head } = state.selection;
+      const indent = openingIndent;
+      openingIndent = undefined;
+      if ($head.parent.type.name === 'paragraph' && !$head.parent.content.size &&
+          ['doc', 'indentGroup', 'notePanel'].includes($head.node(-1).type.name)) {
+        return state.tr.setNodeAttribute($head.before(), 'indent', indent);
+      }
+    }
     if (deletingInPanel && transactions.some(tr => tr.docChanged)) {
       const all = contexts(state.doc);
       const panel = all.find(c => c.from === deletingInPanel!.from);

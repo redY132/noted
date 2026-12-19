@@ -16,7 +16,7 @@
 .tiptap ::selection{background:#c8dab9}
 .document[data-schema=outline] .tiptap>p{padding-left:0;border-left:0}
 .document[data-schema=outline] .tiptap :is(h1,h2,h3,h4,h5,h6)[data-indent],.tiptap li>[data-indent],.tiptap li>div>[data-indent]{margin-inline-start:0!important}
-.tiptap [data-indent-group][data-inset]{padding-inline-start:1.6em}
+.tiptap [data-indent-group][data-inset]{padding-inline-start:2em}
 .tiptap ul[data-hide-bullets="true"] > li::marker{content:""}
 .tiptap ul[data-type=taskList]{list-style:none;padding-left:0}
 .tiptap li[data-checked]{display:flex;align-items:flex-start;gap:.6em}

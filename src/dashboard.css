@@ -12,6 +12,15 @@
 #writing-hotbar .hotbar-undo,#writing-hotbar .note-history-controls { display:flex; border-right:1px solid var(--ui-border); padding-right:4px; }
 #writing-hotbar .hotbar-undo svg { width:17px; height:17px; }
 #writing-hotbar #save-state { flex:none; display:block; width:7px; height:7px; background:var(--ui-strong-border); font-size:0; border-radius:50%; cursor:help; }
+#vim-status {
+  flex:none; width:122px; padding:4px 6px; border-radius:5px; color:var(--ui-text); background:var(--ui-subtle);
+  font:550 12px/1.4 system-ui,sans-serif; font-variant-numeric:tabular-nums; text-align:center;
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis; cursor:help;
+}
+#vim-status:not([data-mode=normal]) { background:var(--accent-soft); color:var(--accent-text); }
+.tiptap.vim-mode :is(.vim-block-cursor,.vim-block-cursor-eol) { background:var(--ui-text); color:var(--ui-surface); }
+.tiptap .vim-break-cursor { display:inline-block; width:0; height:1em; vertical-align:text-bottom; }
+.tiptap .vim-break-cursor::before { content:""; display:block; width:.55em; height:100%; background:var(--ui-text); border-radius:1px; }
 #writing-hotbar #save-state.save-error { background:var(--ui-danger); }
 #empty-state>div { display:flex; justify-content:center; gap:14px; }
 #empty-state .desk-icon { width:44px; height:44px; background:var(--ui-subtle); }

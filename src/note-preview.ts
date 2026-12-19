@@ -38,7 +38,9 @@ export function previewBody(note:Note, image:(node:HTMLImageElement,asset:string
     const tag=type==='heading'?'h'+Math.min(6,Math.max(1,Number(n.attrs?.level)||2)):Object.hasOwn(tags,type)?tags[type]:'div';
     const el=document.createElement(tag);
     if(type==='taskItem')el.append(n.attrs?.checked?'☑ ':'☐ ');
-    if(type==='indentGroup')el.style.paddingInlineStart='1em';
+    if(type==='indentGroup'&&n.attrs?.inset)el.style.paddingInlineStart='1em';
+    if(type==='paragraph'&&Number.isInteger(n.attrs?.indent)&&n.attrs!.indent>0)
+      el.style.marginInlineStart=Math.min(8,n.attrs!.indent)+'em';
     if(type==='notePanel')el.classList.add('glimpse-panel');
     if(n.attrs?.latex)el.textContent=String(n.attrs.latex);
     for(const child of n.content??[]){if(remaining<=0)break;append(el,child);}

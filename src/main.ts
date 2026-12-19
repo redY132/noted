@@ -225,7 +225,7 @@ previousSaveUI = initializePreviousSave($('#previous-save-host'), {
 initializeHelp($('#help-host'), { menu: $('#view-popover'), focusEditor: () => editor?.view.focus() });
 const writingToolbox=initializeToolbox({setPanel:(panel,open)=>shell.setPanel(panel,open),beforeChange:writingPosition.capture,afterChange:writingPosition.restore});
 initializeThemeStudio($('#appearance-popover'));
-const vimControls=initializeVimControls($('#appearance-popover'),()=>editor);
+const vimControls=initializeVimControls($('#view-popover'),()=>editor);
 const marketButtons=[$('#appearance-popover'),$('#toolbox-dialog header')].map(host=>{const button=document.createElement('button');button.type='button';button.textContent='Tool marketplace';host.append(button);return button;});
 initializeMarketplace({getEditor:()=>editor,report:error,core:writingToolbox.tools(),runCore:writingToolbox.runIncluded,canRunCore:writingToolbox.canRun,update:writingToolbox.setAddons,openButtons:marketButtons,
   async saveSketch(target,file){
@@ -487,7 +487,7 @@ function showNote(note: Note) {
   refreshMetadata();
   editor = new Editor({
     element: $('#editor'), content: note.content,
-    extensions: createEditorExtensions(() => session?.note.presentation.schemaId ?? 'default', { resolveAsset, editMap:(position,assetId)=>void launchMap({position,assetId}), runtime:componentRuntime,noteId:note.id,importAsset:api.importAsset,copyAsset:api.copyAsset,error }), editable: !navigating,
+    extensions: createEditorExtensions(() => session?.note.presentation.schemaId ?? 'default', { resolveAsset, editMap:(position,assetId)=>void launchMap({position,assetId}), runtime:componentRuntime,noteId:note.id,importAsset:api.importAsset,copyAsset:api.copyAsset,error }, vimControls.deepenOnEnter), editable: !navigating,
     editorProps: { attributes: { 'aria-label': 'Note content', role: 'textbox', 'aria-multiline': 'true', spellcheck: 'true' } },
     onSelectionUpdate: ({ editor: current }) => { editingUI.sync(current); componentUI.sync(); },
     onTransaction: ({ editor: current, transaction }) => { vimControls.refresh(current); if(transaction.docChanged){readingLayoutVersion++;readingResize.changed();} editingUI.sync(current, transaction.docChanged); componentUI.sync(); schemaUI.sync(); },

@@ -72,9 +72,9 @@ Normal selection, cut/copy/paste, word movement, deletion and undo are also part
 
 ## Two meanings of indentation
 
-For Paper/Compact documents, an indented paragraph remains a sibling of the preceding paragraph. Its visual offset is a bounded numeric attribute. Changing the offset must not insert spaces into the user's text, create a list, or imply ownership by a preceding block. Lists still use real list nesting even in this mode.
+In all three built-in presets, an indented paragraph remains a sibling of the preceding paragraph. Its visual offset is a bounded numeric attribute. Changing the offset must not insert spaces into the user's text, create a list, or imply ownership by a preceding block. Lists still use real list nesting even in this mode.
 
-For an Outline schema, indent means “make this item a child of the previous sibling.” Outdent lifts it one structural level. A first item cannot be indented when no prior sibling exists. Nested descendants move with their parent. This is the behavior to borrow from outliners; painting every paragraph with extra left padding does not implement it. Logseq records nested blocks in its [official mirror format](https://github.com/logseq/logseq/blob/master/docs/logseq-markdown-syntax.md), while Notion explicitly describes indent as nesting in its [shortcut guide](https://www.notion.com/help/keyboard-shortcuts).
+In bullet, numbered and task lists, Tab nests an item under its preceding sibling. Shift+Tab lifts it one level. A first item needs a preceding sibling before it can nest. Logseq records nested blocks in its [official mirror format](https://github.com/logseq/logseq/blob/master/docs/logseq-markdown-syntax.md), while Notion explicitly describes indent as nesting in its [shortcut guide](https://www.notion.com/help/keyboard-shortcuts).
 
 Changing a schema should not silently reinterpret all existing visual offsets as a hierarchy, or flatten a real hierarchy into margin values. Existing content should remain intact, with an explicit, undoable conversion when needed. At this stage, a hierarchy-aware indentation mode is not equivalent to full Logseq parity: block zoom, transclusion, collapsing, arbitrary block moves, and graph queries are separate capabilities.
 
@@ -105,8 +105,9 @@ The comparison above preserves the pre-upgrade baseline. The following changes a
 | Text formatting | Bold, italic, underline, strike, highlight, inline code, subscript, superscript and a text-color palette |
 | Paragraph structure | Paragraph and H1–H6 selection, alignment, quotes, code blocks and horizontal rules |
 | Lists and tasks | Bullet, ordered and nested task lists; indent/outdent operates on list structure |
-| Free indentation | Paper and Compact support paragraph/heading indentation levels 0–8, persisted independently of text content |
-| Outline policy | List/task indentation is structural. Free indentation controls are unavailable for ordinary paragraphs; existing free-indent attributes are preserved but their visual offsets are suppressed in Outline and restored when switching back. Changing the preset does not silently convert paragraphs into outline items. This is a hierarchy-aware mode, not a complete Logseq-style outliner. |
+| Free indentation | Paragraphs in all presets support levels 0–8. Enter after text starts a deeper line in the same saved block by default. Paper and Compact also allow heading indentation. |
+| Outline policy | Headings stay aligned. Imported row offsets can be reduced independently. Lists and tasks retain structural nesting. |
+| Vim | Normal and characterwise Visual j/k follow visible rows, including wraps. The writing toolbar shows mode and depth. |
 | Tables | Insert a 3×3 table; add/delete rows and columns; toggle the header row; merge/split cells; delete table. Corresponding native document attributes are supported. |
 | Links | Add/edit/remove URL links and retain existing links to other notes. External URLs can be copied; opening them in a browser is not implemented. |
 | Current-note find/replace | Literal search within text blocks, next/previous navigation, case option, replace and replace all. Matches do not span text-block boundaries. Replace all is one undoable transaction. Results are bounded at 10,000 matches; broader searches require query refinement. |

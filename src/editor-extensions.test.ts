@@ -1,9 +1,10 @@
 import test from 'node:test';
 import { documentFromEditor, documentToEditor } from './document-model.ts';
 import assert from 'node:assert/strict';
+import { bindSchemaRegistry, SchemaRegistry } from './document-schema.ts';
 import { JSDOM } from 'jsdom';
 import { Editor, type JSONContent } from '@tiptap/core';
-import { createEditorExtensions, MAX_INDENT, normalizeTextColor } from './editor-extensions.ts';
+import { createEditorExtensions, MAX_INDENT, normalizeTextColor, paragraphIndent } from './editor-extensions.ts';
 import type { SchemaId } from './model.ts';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true, url: 'http://localhost/' });
@@ -231,13 +232,106 @@ test('lifting the middle item of an imported list keeps both fragments independe
   } finally { editor.destroy(); }
 });
 
-test('Enter then Tab in an Outline import indents the new paragraph and survives reopening', () => {
+test('Enter keeps one saved object and its block link through splits, indentation, undo and redo', async () => {
+  const { focusBlock } = await import('./block-links.ts');
+  const editor = makeEditor([p('Parent', 'stable'), p('Next', 'next')]);
+  try {
+    editor.commands.setTextSelection(at(editor, 'Parent') + 6);
+    const before = json(editor);
+    key(editor, 'Enter');
+    const split = json(editor);
+    assert.equal(split.content![0].type, 'indentGroup');
+    assert.equal(split.content![0].attrs!.id, 'stable');
+    assert.deepEqual(split.content![0].content!.map(node => node.attrs!.indent), [0, 1]);
+    assert.equal(editor.state.selection.$from.parent.attrs.indent, 1);
+    assert.ok(editor.commands.undo());
+    assert.deepEqual(json(editor), before);
+    assert.ok(editor.commands.redo());
+    assert.deepEqual(json(editor), split);
+    editor.commands.insertContent('Detail');
+    key(editor, 'Enter');
+    key(editor, 'Tab');
+    assert.equal(editor.state.selection.$from.parent.attrs.indent, 3);
+    key(editor, 'Enter');
+    key(editor, 'Backspace');
+    assert.equal(editor.state.selection.$from.parent.attrs.indent, 1);
+    editor.commands.insertContent('Sibling');
+    const saved = documentFromEditor(json(editor), 'fixture');
+    assert.deepEqual(saved.readingOrder, ['stable', 'next']);
+    const children = documentToEditor(saved).content![0].content!;
+    assert.deepEqual(children.map(n => n.attrs!.indent), [0, 1, 1]);
+    assert.deepEqual(children.map(n => n.content?.[0].text), ['Parent', 'Detail', 'Sibling']);
+    editor.setOptions({editorProps:{handleScrollToSelection:()=>true}});
+    assert.equal(focusBlock(editor,'stable'),true);
+    assert.equal(editor.state.selection.$head.parent.textContent,'Parent');
+    assert.equal(editor.state.selection.empty,true);
+  } finally { editor.destroy(); }
+});
+
+test('splitting formatted text in a grid preserves the slot, styles, inline link and indent bound', () => {
+  const original = { type: 'paragraph', attrs: {id:'source', indent:MAX_INDENT, textAlign:'right'},
+    content: [{type:'text', text:'one', marks:[{type:'bold'}]},
+      {type:'text', text:'two', marks:[{type:'link', attrs:{href:'noted://note/other'}}]}] };
+  const editor = makeEditor([{type:'notePanel',attrs:{id:'cell',layoutKind:'grid'},content:[original,p('Neighbour')]}]);
+  try {
+    editor.commands.setTextSelection(at(editor, 'two'));
+    key(editor,'Enter');
+    const saved = documentFromEditor(json(editor),'fixture');
+    assert.deepEqual(saved.readingOrder,['source','Neighbour']);
+    const panel = documentToEditor(saved).content![0];
+    assert.equal(panel.content!.length,2);
+    const [first, second] = panel.content![0].content!;
+    assert.equal(first.content![0].marks![0].type,'bold');
+    assert.equal(second.content![0].marks![0].attrs!.href,'noted://note/other');
+    assert.equal(second.attrs!.indent,MAX_INDENT);
+    assert.equal(second.attrs!.textAlign,'right');
+    key(editor,'Backspace');
+    assert.equal(editor.state.selection.$from.parent.attrs.indent, MAX_INDENT - 1);
+    assert.equal(editor.state.doc.textContent,'onetwoNeighbour');
+  } finally { editor.destroy(); }
+});
+
+test('Enter respects regular editing, explicit fixed indentation, lists, hard breaks, headings and code', () => {
+  const editor = makeEditor([p('Normal'),{type:'bulletList',content:[item('Milk')]},
+    {type:'heading',attrs:{level:2},content:[{type:'text',text:'Title'}]},
+    {type:'codeBlock',content:[{type:'text',text:'code'}]}]);
+  try {
+    const end = (s:string) => editor.commands.setTextSelection(at(editor,s)+s.length);
+    end('code'); key(editor,'Enter');
+    assert.equal(editor.state.selection.$from.parent.textContent,'code\n');
+    end('Title'); key(editor,'Enter');
+    assert.equal(editor.state.selection.$from.parent.attrs.indent,0);
+    end('Milk'); key(editor,'Enter');
+    assert.equal(editor.state.selection.$from.node(-1).type.name,'listItem');
+    end('Normal'); key(editor,'Enter',true);
+    assert.equal(editor.state.selection.$from.nodeBefore?.type.name,'hardBreak');
+    bindSchemaRegistry(editor,new SchemaRegistry());
+    editor.view.dispatch(editor.state.tr.setDocAttribute('schemaReference',{id:'default',version:1})
+      .setDocAttribute('schemaPolicy',{mode:'automatic',enabledRules:['indent']}));
+    key(editor,'Enter');
+    assert.equal(editor.state.selection.$from.parent.attrs.indent,0);
+    assert.equal(editor.state.doc.firstChild!.type.name,'paragraph');
+  } finally { editor.destroy(); }
+});
+
+test('Tab still indents after Escape followed by further editing', () => {
+  const editor = makeEditor([p('Resume')]);
+  try {
+    key(editor, 'Escape'); key(editor, 'ArrowRight'); key(editor, 'Tab');
+    assert.equal(editor.state.selection.$from.parent.attrs.indent,1);
+    key(editor, 'Escape'); editor.view.dom.dispatchEvent(new dom.window.Event('pointerdown'));
+    key(editor, 'Tab',true);
+    assert.equal(editor.state.selection.$from.parent.attrs.indent,0);
+  } finally { editor.destroy(); }
+});
+
+test('Enter in an Outline import indents the new paragraph and survives reopening', () => {
   const row = {type:'indentGroup',attrs:{id:'import-row',inset:true},content:[p('Parent')]};
   const editor = makeEditor([row], () => 'outline');
   try {
     editor.commands.setTextSelection(at(editor, 'Parent') + 'Parent'.length);
     key(editor, 'Enter');
-    key(editor, 'Tab');
+    assert.equal(editor.state.selection.$from.parent.attrs.indent, 1);
     editor.commands.insertContent('Child');
     const saved = documentFromEditor(editor.getJSON(), 'fixture');
     const reopened = makeEditor(documentToEditor(saved).content!, () => 'outline');
@@ -251,6 +345,58 @@ test('Enter then Tab in an Outline import indents the new paragraph and survives
       assert.equal(json(reopened).content![0].content![1].attrs!.indent, 0);
       assert.equal(reopened.state.doc.textContent, 'ParentChild');
     } finally { reopened.destroy(); }
+  } finally { editor.destroy(); }
+});
+
+test('setting an exact level is bounded, undoable and does not restructure a real list', () => {
+  const editor = makeEditor([p('One'),{...p('Two'),attrs:{id:'two',indent:5}},
+    {type:'bulletList',content:[item('Tea'),item('Coffee')]}]);
+  try {
+    editor.commands.setTextSelection({from:at(editor,'One'),to:at(editor,'Two')+1});
+    const original=json(editor);
+    for(const level of [-1,2.5,9]) assert.equal(editor.commands.setParagraphIndent(level),false);
+    assert.deepEqual(json(editor),original);
+    assert.ok(editor.commands.setParagraphIndent(4));
+    assert.equal(editor.commands.setParagraphIndent(4),false);
+    assert.deepEqual(json(editor).content!.slice(0,2).map(n=>n.attrs!.indent),[4,4]);
+    editor.commands.undo();
+    assert.deepEqual(json(editor),original);
+    editor.commands.setTextSelection(at(editor,'Coffee'));
+    assert.equal(editor.commands.setParagraphIndent(3),false);
+    assert.deepEqual(json(editor),original);
+  } finally { editor.destroy(); }
+});
+
+test('outdenting a nested imported row to zero preserves other rows, anchors, lists and undo', () => {
+  const group = (id:string, inset:boolean, ...content:JSONContent[]) => ({type:'indentGroup',attrs:{id,inset},content});
+  const editor = makeEditor([group('page',false,
+    group('first',true,p('Parent'),group('nested',false,
+      group('target',true,p('Before'),p('Child'),p('After'), {type:'orderedList',content:[item('Task')]}),
+      group('other',true,p('Cousin')))), group('last',true,p('Unrelated')))], () => 'outline');
+  try {
+    const levels = () => ['Parent','Before','Child','After','Cousin','Unrelated'].map(text =>
+      paragraphIndent(editor.state.doc.resolve(at(editor,text))));
+    editor.commands.setTextSelection(at(editor, 'Child'));
+    const before = json(editor);
+    assert.deepEqual(levels(),[1,2,2,2,2,1]);
+    assert.ok(editor.can().outdent());
+    key(editor,'Tab',true);
+    assert.deepEqual(levels(),[1,2,1,2,2,1]);
+    key(editor,'Backspace');
+    assert.deepEqual(levels(),[1,2,0,2,2,1]);
+    assert.equal(editor.can().outdent(),false);
+    assert.equal(editor.state.selection.$from.parent.textContent,'Child');
+    const saved = documentFromEditor(json(editor),'fixture');
+    assert.deepEqual(saved.readingOrder,['page']);
+    assert.equal(editor.view.dom.querySelector('[data-id="target"] ol')?.textContent,'Task');
+    assert.ok(editor.commands.undo());
+    if (paragraphIndent(editor.state.selection.$from) === 1) editor.commands.undo();
+    assert.deepEqual(json(editor),before);
+    editor.commands.setTextSelection(at(editor,'Child'));
+    editor.commands.setParagraphIndent(0);
+    assert.deepEqual(levels(),[1,2,0,2,2,1]);
+    editor.commands.setParagraphIndent(7);
+    assert.deepEqual(levels(),[1,2,7,2,2,1]);
   } finally { editor.destroy(); }
 });
 

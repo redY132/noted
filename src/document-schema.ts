@@ -256,3 +256,11 @@ export function bindSchemaRegistry(editor: Editor, registry: SchemaRegistry) {
   const storage = (editor.storage as unknown as Record<string, SchemaExtensionStorage>).schemaPresentation;
   if (storage) storage.registry = registry;
 }
+
+// A fixed automatic indent would immediately undo an interactive outdent.
+export function fixedParagraphIndent(editor: Editor): number | undefined {
+  const { schemaPolicy: policy, schemaReference: reference } = editor.state.doc.attrs;
+  if (policy?.mode !== 'automatic' || !policy.enabledRules?.includes('indent') || !validSchemaReference(reference)) return;
+  const storage = (editor.storage as unknown as Record<string, SchemaExtensionStorage>).schemaPresentation;
+  return storage?.registry?.get(reference)?.rules.body?.indent;
+}
