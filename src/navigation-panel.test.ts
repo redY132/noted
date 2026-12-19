@@ -259,6 +259,12 @@ test('title and graph previews trace saved neighbors without selecting or openin
     const rows=[...document.querySelectorAll<HTMLElement>('[data-note]')];
     const positions=()=>[...document.querySelectorAll<HTMLElement>('[data-folder-graph-note]')].map(el=>[el.dataset.folderGraphNote,el.style.left,el.style.top]);
     const before=positions();
+    const scene=document.querySelector('#folder-graph-canvas svg.browse-scene')!;
+    const dots=Array.from(scene.querySelectorAll('circle'));
+    assert.equal(dots.length,3);
+    assert.ok(dots.every(dot=>dot.getAttribute('fill')?.startsWith('url(#folder-light-')));
+    assert.ok(new Set(dots.map(dot=>dot.getAttribute('opacity'))).size>1);
+    assert.equal(scene.querySelector('circle.focused')?.getAttribute('data-point'),notes[0].id);
     rows[1].querySelector('span')!.dispatchEvent(new window.MouseEvent('pointerover',{bubbles:true}));
     const path=document.querySelector('#folder-graph-canvas path')!;
     assert.ok(path.classList.contains('highlighted'));

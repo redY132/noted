@@ -12,7 +12,7 @@ export const dashboardMarkup=`
   <button type="button" data-edge="right" aria-label="Open file explorer" title="File explorer (Ctrl+Shift+E)" aria-controls="navigation-panel" aria-keyshortcuts="Control+Shift+E"></button>
 </div>
 <section id="note-dashboard" aria-label="Note dashboard" data-searching="false" hidden>
-  <canvas class="orbit-leaders" aria-hidden="true"></canvas>
+  <svg class="orbit-leaders" aria-hidden="true"></svg>
   <header>
     <label for="dashboard-query">${icon('search')}<input type="search" id="dashboard-query" placeholder="Search all notes" aria-label="Search all notes" autocomplete="off" spellcheck="false"><kbd>Ctrl K</kbd></label>
     ${iconButton('dashboard-explorer','folder','File explorer (Ctrl+Shift+E)')}
@@ -28,6 +28,7 @@ export const dashboardMarkup=`
     </div>
   </div></div>
   <div class="orbit-stage" role="group" aria-label="3D note graph. Drag to turn, scroll to zoom. Solid lines are saved connections. Dashed lines are references.">
+    <svg class="orbit-scene" aria-hidden="true"></svg>
     <div class="orbit-points"></div>
     <div class="orbit-controls">
       ${iconButton('dashboard-pause','pause','Pause graph rotation')}${iconButton('dashboard-reset','refresh','Reset view')}

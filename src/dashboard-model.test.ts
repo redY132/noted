@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recordVisit, recentIds, shape, noteTile, directFolderMatches, edgeAt, cardRelationships } from './dashboard-model.ts';
-import { projected, projectPlane, spatialLayout, visibleEdges } from './spatial-graph.ts';
+import { graphNodes, browseForces, boundNodes } from './browse-graph.ts';
+import { projectPlane, visibleEdges, rotation } from './spatial-graph.ts';
 import type { NoteSummary, DashboardEdge } from './model.ts';
 
 const note:NoteSummary={id:'a',title:'<b>Safe</b>',tags:['<tag>','local'],revision:1,folderId:null,createdAt:'2026-12-04',updatedAt:'2026-12-04'};
@@ -52,22 +53,63 @@ test('3D projection rotates on two axes and only uses actual visible edges',()=>
  assert.deepEqual(visibleEdges(ids,edges),[edges[0]]);
  edges[3].reverse=2;
  assert.deepEqual(visibleEdges(ids,edges),[edges[0],edges[3]]);
- const map=spatialLayout(ids,edges,'a');
- assert.equal(map.size,3);assert.ok([...map.values()].some(v=>v.z!==0));
- assert.notDeepEqual(projected(map.get('b')!,1),projected(map.get('b')!,0));
- assert.equal(projected(map.get('a')!,1).x,0);
- for(const n of map.values())assert.ok(Number.isFinite(projected(n,1).scale));
+ const nodes=graphNodes(ids,300,200);
+ nodes[0].fx=150;nodes[0].fy=100;
+ const solve=browseForces(nodes,visibleEdges(ids,edges),300,200);
+ for(let i=0;i<100;i++){solve.tick();boundNodes(nodes,300,200);}
+ assert.equal(nodes.length,3);
+ assert.notDeepEqual(projectPlane(nodes[1],300,200,1),projectPlane(nodes[1],300,200,0));
+ const root=projectPlane(nodes[0],300,200,1,true,1);
+ assert.deepEqual([root.x,root.y,root.light],[150,100,.5]);
+ assert.ok(nodes.every(n=>Number.isFinite(n.x+n.y)));
 });
 
-test('dashboard light stays above and left as a node turns from front to back',()=>{
- const point={x:0,y:0,z:1};
- const front=projected(point,0,0), back=projected(point,Math.PI,0);
+test('the shared projection lights the near side from the upper left',()=>{
+ const point={id:'test',x:200,y:50};
+ const at=(yaw:number,pitch=0)=>projectPlane(point,200,100,yaw,true,pitch);
+ const front=at(-Math.PI/2), back=at(Math.PI/2);
  assert.ok(front.light>back.light && front.scale>back.scale);
- assert.ok(projected(point,-Math.PI/2,0).light>projected(point,Math.PI/2,0).light);
- assert.ok(projected(point,0,Math.PI/2).light>projected(point,0,-Math.PI/2).light);
- assert.ok(Math.abs(projected(point,Math.PI*2,0).light-front.light)<1e-6);
- assert.equal(projected({x:0,y:0,z:0},2).light,.5);
+ assert.ok(at(Math.PI).light>at(0).light);
+ assert.ok(at(-Math.PI/2,Math.PI/2).light>at(-Math.PI/2,-Math.PI/2).light);
+ assert.ok(Math.abs(at(Math.PI*1.5).light-front.light)<1e-6);
  assert.deepEqual(visibleEdges(['a','b'],[]),[]);
+});
+
+test('rotation draws every screen frame at the same speed, and stops on pause, hide and close',()=>{
+ const doc=Object.assign(new EventTarget(),{hidden:false,documentElement:{dataset:{rotation:'on'}}});
+ let pending:FrameRequestCallback|undefined;
+ const original=new Map<string,PropertyDescriptor|undefined>();
+ for(const [key,value] of Object.entries({
+   document:doc,performance:{now:()=>0},
+   requestAnimationFrame:(cb:FrameRequestCallback)=>{assert.equal(pending,undefined);pending=cb;return 1;},
+   cancelAnimationFrame:()=>{pending=undefined;},
+ })){
+   original.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+   Object.defineProperty(globalThis,key,{value,configurable:true});
+ }
+ try{
+   for(const hz of [60,90,120,144,165,240]){
+     let draws=0;
+     const spin=rotation(()=>{draws++;});
+     spin.start();
+     for(let i=1;i<=hz;i++){
+       const draw=pending;pending=undefined;
+       assert.ok(draw);draw(i*1000/hz);
+     }
+     assert.equal(draws,hz);
+     assert.ok(Math.abs(spin.angle-.16)<1e-7);
+     doc.hidden=true;doc.dispatchEvent(new Event('visibilitychange'));
+     assert.equal(pending,undefined);
+     doc.hidden=false;doc.dispatchEvent(new Event('visibilitychange'));
+     assert.ok(pending);
+     doc.documentElement.dataset.rotation='off';doc.dispatchEvent(new Event('noted-rotation'));
+     assert.equal(pending,undefined);
+     doc.documentElement.dataset.rotation='on';doc.dispatchEvent(new Event('noted-rotation'));
+     spin.stop();assert.equal(pending,undefined);
+   }
+ }finally{
+   for(const [key,desc] of original)if(desc)Object.defineProperty(globalThis,key,desc);else Reflect.deleteProperty(globalThis,key);
+ }
 });
 test('force projection is continuous and preserves the starting position at a full turn',()=>{
  const p={id:'note',x:97,y:170};

@@ -1,5 +1,6 @@
 import { iconButton, icon, directFolderMatches } from './dashboard-model.ts';
-import { projectPlane, rotation } from './spatial-graph.ts';
+import { projectPlane, rotation, visibleEdges } from './spatial-graph.ts';
+import { browseScene, graphNodes, boundNodes, browseForces, type GraphNode } from './browse-graph.ts';
 import type { Folder, NoteSummary, DashboardEdge } from './model.ts';
 import { folderAppearance, folderIconMarkup } from './folder-appearance.ts';
 import { forceSimulation, forceCollide, forceManyBody, forceX, forceY, forceLink } from 'd3-force';
@@ -51,7 +52,6 @@ export function graphWindow(notes: NoteSummary[], highlighted: string | null, ca
 export function graphCapacity(width: number, height: number) {
   return Math.max(1, Math.min(60, Math.floor(Math.floor((width - 8) / 50) * Math.floor((height - 8) / 50) * .65)));
 }
-function boundNodes(nodes:{x:number;y:number}[],width:number,height:number){for(const node of nodes){node.x=Math.max(24,Math.min(Math.max(24,width-24),node.x));node.y=Math.max(24,Math.min(Math.max(24,height-24),node.y));}}
 export function graphPositions(count: number, width: number, height: number, edges: { a: number; b: number }[] = []) {
   const nodes = Array.from({ length: count }, (_, index) => ({ id: String(index), x: width / 2 + Math.cos(index * 2.39996) * Math.sqrt(index) * 24, y: height / 2 + Math.sin(index * 2.39996) * Math.sqrt(index) * 24 }));
   const simulation = forceSimulation(nodes).stop().force('collision', forceCollide(25).iterations(5)).force('charge', forceManyBody().strength(-25))
@@ -80,8 +80,9 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   let open = false, browsing = false, epoch = 0, frame = 0, edgeKey = '', layoutKey = '', edgeError = false, loading = false, destroyed = false;
   let edgeTimer: ReturnType<typeof setTimeout> | undefined;
   let edges: DashboardEdge[] = [], shown: NoteSummary[] = [];
-  type GraphNode = {id:string;x:number;y:number;vx?:number;vy?:number;fx?:number|null;fy?:number|null};
-  let nodes: GraphNode[] = [], simulation: ReturnType<typeof forceSimulation<GraphNode>> | null = null;
+  const scene=browseScene(canvas.querySelector('svg')!, 'folder');
+  let targets:HTMLElement[]=[], width=0, height=0;
+  let nodes: GraphNode[] = [], simulation: ReturnType<typeof browseForces> | null = null;
   let drag: {id:string;pointer:number;x:number;y:number;moved:boolean} | null = null, suppressClick: string | null = null;
   const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const animations = new Set<Animation>(), ghosts = new Set<HTMLElement>(), cleanup: (()=>void)[] = [];
@@ -112,7 +113,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
     animations.add(animation); void animation.finished.catch(()=>{}).finally(()=>animations.delete(animation));
     return animation;
   }
-  const spin=rotation(()=>draw(),()=>Boolean(drag||document.querySelector('dialog[open],#note-dashboard:not([hidden]),#connections-panel:not([hidden])')||document.documentElement.dataset.rotation==='off'));
+  const spin=rotation(draw,()=>Boolean(drag||document.querySelector('dialog[open],#note-dashboard:not([hidden]),#connections-panel:not([hidden])')||document.documentElement.dataset.rotation==='off'));
   function stopGraph() { spin.stop(); simulation?.stop(); simulation=null; canvas.dataset.simulating='false'; drag=null; }
   function ghostOf(element:HTMLElement) {
     const ghost=element.cloneNode(true) as HTMLElement;
@@ -133,61 +134,55 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
       button.classList.toggle('related',button.dataset.folderGraphNote!==id&&related.has(button.dataset.folderGraphNote!));
       if(button.dataset.folderGraphNote===active)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');
     }
-    for(const path of canvas.querySelectorAll<SVGPathElement>('path[data-a]')) path.classList.toggle('highlighted',path.dataset.a===id||path.dataset.b===id);
+    scene.highlight(id,active);
     for(const row of root.querySelectorAll<HTMLElement>('[data-note]')) row.classList.toggle('graph-highlight',row.dataset.note===id);
     text('#folder-graph-caption',notes.find(n=>n.id===id)?.title || (notes.length?'Hover or focus a note to locate it.':'Create a note to start this collection.'));
   }
   function draw() {
-    const width=canvas.clientWidth||300,height=canvas.clientHeight||300;
-    boundNodes(nodes,width,height);
-    const byId=new Map(nodes.map(n=>{
-      const p=drag?.moved&&drag.id===n.id?{...n,scale:1}:projectPlane(n,width,height,spin.angle);
+    if(!open||!browsing||destroyed||document.hidden)return;
+    for(let i=0;i<nodes.length;i++){
+      const n=nodes[i], button=targets[i];
+      const p=projectPlane(n,width,height,drag?.moved&&drag.id===n.id?0:spin.angle,nodes.length===1);
       p.x=Math.max(15,Math.min(width-15,p.x));p.y=Math.max(15,Math.min(height-15,p.y));
-      return [n.id,p];
-    }));
-    for(const button of canvas.querySelectorAll<HTMLElement>('[data-folder-graph-note]')) {
-      const node=byId.get(button.dataset.folderGraphNote!);
-      if(!node)continue;
-      button.style.left=node.x+'px';
-      button.style.top=node.y+'px';
-      button.style.zIndex=String(Math.round(node.scale*10));
-      button.style.setProperty('--depth',String(node.scale));
+      scene.point(p,n.id===active?8:6.5);
+      button.style.left=p.x+'px';button.style.top=p.y+'px';
+      button.style.zIndex=String(Math.round(p.scale*10));
     }
-    const svg=canvas.querySelector('svg')!;
-    svg.setAttribute('viewBox','0 0 '+width+' '+height);
-    for(const path of svg.querySelectorAll<SVGPathElement>('path[data-a]')){
-      const a=byId.get(path.dataset.a!),b=byId.get(path.dataset.b!);
-      if(a&&b)path.setAttribute('d','M'+a.x+' '+a.y+' L'+b.x+' '+b.y);
-    }
+    scene.lines();
   }
   function graphLayout() {
     if(!open || !browsing || destroyed) return;
-    const width=canvas.clientWidth||300,height=canvas.clientHeight||300;
+    width=canvas.clientWidth||300;height=canvas.clientHeight||300;
     const key=JSON.stringify([width,height,shown.map(n=>[n.id,n.title]),edges.map(e=>[e.a,e.b,e.strength])]);
     if(layoutKey!==key) {
       const gesture=drag;
       stopGraph();layoutKey=key;
-      const old=new Map(nodes.map(n=>[n.id,n]));
-      nodes=shown.map((n,i)=>({id:n.id,x:old.get(n.id)?.x??width/2+Math.cos(i*2.39996)*Math.sqrt(i)*24,y:old.get(n.id)?.y??height/2+Math.sin(i*2.39996)*Math.sqrt(i)*24}));
+      nodes=graphNodes(shown.map(n=>n.id),width,height,nodes);
       drag=gesture&&nodes.some(n=>n.id===gesture.id)?gesture:null;
       const dragged=drag?.moved?nodes.find(n=>n.id===drag!.id):null;
       if(dragged){dragged.fx=dragged.x;dragged.fy=dragged.y;}
       const nextMarkupKey=JSON.stringify(shown.map(n=>[n.id,n.title]));
       if(nodeMarkupKey!==nextMarkupKey){
-      nodeMarkupKey=nextMarkupKey;
-      const focused=(document.activeElement as HTMLElement)?.dataset.folderGraphNote;
-      $('#folder-graph-nodes').innerHTML=shown.map(n=>'<button type="button" class="folder-graph-node" data-folder-graph-note="'+escape(n.id)+'" data-note-target="'+escape(n.id)+'" aria-label="Open '+escape(n.title||'Untitled')+'" title="'+escape(n.title||'Untitled')+'"><span aria-hidden="true"></span></button>').join('');
-      if(focused) root.querySelector<HTMLElement>('[data-folder-graph-note="'+focused+'"]')?.focus({preventScroll:true});
+        nodeMarkupKey=nextMarkupKey;
+        const focused=(document.activeElement as HTMLElement)?.dataset.folderGraphNote;
+        $('#folder-graph-nodes').innerHTML=shown.map(n=>'<button type="button" class="folder-graph-node" data-folder-graph-note="'+escape(n.id)+'" data-note-target="'+escape(n.id)+'" aria-label="Open '+escape(n.title||'Untitled')+'" title="'+escape(n.title||'Untitled')+'"></button>').join('');
+        targets=Array.from(canvas.querySelectorAll<HTMLElement>('[data-folder-graph-note]'));
+        if(focused) root.querySelector<HTMLElement>('[data-folder-graph-note="'+focused+'"]')?.focus({preventScroll:true});
       }
-      const ids=new Set(nodes.map(n=>n.id));
-      canvas.querySelector('svg')!.innerHTML=edges.filter(e=>ids.has(e.a)&&ids.has(e.b)).map(e=>
-        '<path data-a="'+escape(e.a)+'" data-b="'+escape(e.b)+'" '+(e.strength===null?'stroke-dasharray="5 4" ':'')+'style="stroke-width:'+(e.strength===null?1.25:0.6+e.strength*.34)+'px" fill="none"/>').join('');
-      simulation=forceSimulation(nodes).stop().alphaDecay(.07)
-        .force('collision',forceCollide(25).iterations(3)).force('charge',forceManyBody().strength(-35))
-        .force('x',forceX(width/2).strength(.025)).force('y',forceY(height/2).strength(.025))
-        .force('links',forceLink(edges.filter(e=>ids.has(e.a)&&ids.has(e.b)).map(e=>({source:e.a,target:e.b}))).id(n=>(n as GraphNode).id).distance(62).strength(.12));
-      if(!nodes.length || motion?.matches || document.hidden){for(let i=0;i<140;i++){simulation.tick();boundNodes(nodes,width,height);}stopGraph();}
-      else {if(nodes.length>1)spin.start();canvas.dataset.simulating='true';simulation.on('tick',draw).on('end',()=>{canvas.dataset.simulating='false';}).restart();}
+      const ids=nodes.map(n=>n.id), visible=visibleEdges(ids,edges);
+      scene.update(ids,visible);
+      simulation=browseForces(nodes,visible,width,height);
+      if(nodes.length<2||motion?.matches||document.hidden||document.documentElement.dataset.rotation==='off'){
+        for(let i=0;i<140&&nodes.length;i++){simulation.tick();boundNodes(nodes,width,height);}
+        stopGraph();
+      }else{
+        canvas.dataset.simulating='true';
+        // During the initial solve, the display clock paints the most recent
+        // positions. Avoid painting the same frame again on each force tick.
+        spin.start();
+        simulation.on('tick',()=>{boundNodes(nodes,width,height);if(drag)draw();})
+          .on('end',()=>{canvas.dataset.simulating='false';}).restart();
+      }
     }
     draw();paintHighlight();
     graph.setAttribute('aria-busy',String(loading));
@@ -385,7 +380,7 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
     if(!drag.moved)return;
     if(!canvas.hasPointerCapture?.(e.pointerId))canvas.setPointerCapture?.(e.pointerId);
     node.fx=node.x=e.clientX-rect.left;node.fy=node.y=e.clientY-rect.top;draw();
-    if(!motion?.matches&&simulation){canvas.dataset.simulating='true';simulation.alpha(.35).restart();}
+    if(!motion?.matches&&simulation&&document.documentElement.dataset.rotation!=='off'){canvas.dataset.simulating='true';simulation.alpha(.35).restart();}
   });
   const endDrag=()=>{if(drag?.moved)suppressClick=drag.id;for(const n of nodes){n.fx=null;n.fy=null;}drag=null;};
   listen(canvas,'pointerup',endDrag);listen(canvas,'pointercancel',endDrag);listen(canvas,'lostpointercapture',endDrag);
@@ -404,6 +399,17 @@ export function initializeNavigation(root: HTMLElement, options: NavigationOptio
   };
   listen(window,'resize',resize);listen(root,'scroll',layout);listen(directory,'scroll',layout);listen($('#folders'),'scroll',layout);
   listen(document,'visibilitychange',()=>{if(document.hidden){stopGraph();stopMotion();}else{layoutKey='';layout();}});
+  listen(document,'noted-rotation',()=>{
+    if(!open||!browsing||motion?.matches)return;
+    if(document.documentElement.dataset.rotation==='off'){
+      spin.stop();simulation?.stop();canvas.dataset.simulating='false';
+    }else if(nodes.length>1){
+      spin.start();
+      if(simulation&&simulation.alpha()>simulation.alphaMin()){
+        canvas.dataset.simulating='true';simulation.restart();
+      }
+    }
+  });
   if(motion)listen(motion,'change',()=>{stopMotion();stopGraph();layoutKey='';layout();});
   const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(layout);observer?.observe(canvas);observer?.observe(directory);
   showNotes();

@@ -13,6 +13,22 @@ async page => {
   page.on('pageerror', reason=>errors.push(String(reason)));
   const check=(ok,description)=>{if(!ok)throw Error(description);};
   const q=s=>page.locator(s);
+  async function checkScene(scope) {
+    const aligned=await q(scope).evaluate(panel=>{
+      const svg=panel.querySelector('svg.browse-scene');
+      const dots=[...svg.querySelectorAll('circle[data-point]')];
+      return dots.length>0&&dots.every(dot=>{
+        const id=dot.dataset.point;
+        const target=panel.querySelector('[data-orbit="'+id+'"],[data-folder-graph-note="'+id+'"]');
+        const box=target.getBoundingClientRect(), point=dot.getBoundingClientRect();
+        const gradient=getComputedStyle(dot).fill.match(/#([^")]+)/)?.[1];
+        return gradient&&svg.querySelector('#'+gradient+' stop')&&
+          Math.hypot(box.left+box.width/2-point.left-point.width/2,
+            box.top+box.height/2-point.top-point.height/2)<.15;
+      });
+    });
+    check(aligned,scope+' lighting and hit targets');
+  }
   page.setDefaultTimeout(4500);
   if(!native)await page.setViewportSize({width:1200,height:800});
   await page.emulateMedia({reducedMotion:'no-preference'});
@@ -59,6 +75,7 @@ async page => {
   check(strengths.sort().join(',')==='1,2,3,4,5','direct strengths');
   if(await page.evaluate(()=>document.documentElement.dataset.rotation==='off'))await q('#dashboard-pause').click();
   await q('#note-dashboard').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+  await checkScene('#note-dashboard');
   await q('#connected-strip .note-object').first().hover();
   await q('#note-glimpse .glimpse-tags').waitFor({state:'attached'});
   check(await q('#note-glimpse').evaluate(e=>e.scrollHeight>e.clientHeight&&!e.querySelector('[contenteditable]')),'read-only scrolling');
@@ -85,6 +102,8 @@ async page => {
   await q('#navigation-panel').waitFor();
   const parent=await page.evaluate(()=>sessionStorage.getItem('test-desk-folder'));
   await q('[data-folder="'+parent+'"]').click();
+  await q('#folder-graph .browse-scene circle').first().waitFor();
+  await checkScene('#folder-graph');
   await q('#search').fill('Grove');
   await q('#folder-children [data-folder]').waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('#note-list [data-tile]').length===1);

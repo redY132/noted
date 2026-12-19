@@ -1,116 +1,123 @@
 import type { NoteSummary, DashboardEdge } from './model.ts';
-import { projected, rotation, visibleEdges, spatialLayout } from './spatial-graph.ts';
+import { projectPlane, rotation, visibleEdges } from './spatial-graph.ts';
+import { browseScene, graphNodes, boundNodes, browseForces, type GraphNode } from './browse-graph.ts';
 
 export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>void) {
   const pane=stage.closest<HTMLElement>('#note-dashboard')!;
-  const canvas=pane.querySelector('canvas')!;
-  const context=canvas.getContext('2d')!;
+  const leaders=pane.querySelector<SVGSVGElement>('.orbit-leaders')!;
+  const scene=browseScene(stage.querySelector<SVGSVGElement>('.orbit-scene')!,'dashboard');
   const layer=stage.querySelector<HTMLElement>('.orbit-points')!;
-  let nodes:NoteSummary[]=[], edges:DashboardEdge[]=[], root:string|undefined;
-  let positions=spatialLayout([],[]), buttons=new Map<string,HTMLButtonElement>();
-  let pointers:{id:string;x:number;y:number}[]=[], highlight:string|undefined;
-  let yaw=0, pitch=-.23, zoom=1, paused=false, running=false;
-  let drag:{id:number;x:number;y:number}|undefined, scale=1,w=0,h=0,top=0;
-  let ink='',accent='',muted='';
-  const spin=rotation(()=>paint(),()=>!!drag||paused||document.documentElement.dataset.rotation==='off'||!!document.querySelector('dialog[open]'));
-  function resize(){
-    if(!running)return;
-    const box=stage.getBoundingClientRect();
-    w=box.width;h=box.height;scale=Math.min(devicePixelRatio||1,2);
-    if(!w||!h)return;
-    top=box.top-pane.getBoundingClientRect().top;
-    const width=Math.round(w*scale), height=Math.round(pane.clientHeight*scale);
-    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-    const css=getComputedStyle(stage);
-    const token=(k:string)=>css.getPropertyValue(k).trim();
-    ink=token('--ui-text');accent=token('--orbit-ink');muted=token('--ui-muted');
-    anchors();
+  let nodes:GraphNode[]=[], buttons=new Map<string,HTMLButtonElement>();
+  let pointers:{id:string;x:number;y:number;path:SVGPathElement}[]=[], highlight:string|undefined,root:string|undefined;
+  let yaw=0, pitch=0, zoom=1, paused=false, running=false;
+  let drag:{id:number;x:number;y:number}|undefined, w=0,h=0,top=0;
+  let layoutWidth=0,layoutHeight=0;
+  let solve:ReturnType<typeof browseForces>|undefined;
+  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const spin=rotation(()=>{
+    if(solve)advance();
+    paint();
+  },()=>!!drag||paused||!!document.querySelector('dialog[open]'));
+  function advance(){
+    if(!solve)return;
+    solve.tick();
+    boundNodes(nodes,layoutWidth,layoutHeight);
+    if(solve.alpha()<=solve.alphaMin())solve=undefined;
   }
+  function settle(){
+    while(solve)advance();
+  }
+  motion.addEventListener('change',()=>{
+    if(motion.matches&&running){settle();paint();}
+  });
   function anchors(){
     if(!running)return;
     const box=stage.getBoundingClientRect();
-    const selector=stage.closest<HTMLElement>('#note-dashboard')?.dataset.searching==='true'?'#dashboard-results':'#connected-strip';
+    w=box.width;h=box.height;
+    top=box.top-leaders.getBoundingClientRect().top;
+    const selector=pane.dataset.searching==='true'?'#dashboard-results':'#connected-strip';
     const row=document.querySelector<HTMLElement>(selector)!;
     const visible=row.getBoundingClientRect();
+    const existing=new Map(pointers.map(p=>[p.id,p.path]));
     pointers=[];
     for(const tile of row.querySelectorAll<HTMLElement>('[data-tile]')){
       if(!buttons.has(tile.dataset.tile!))continue;
       const r=tile.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
       if(r.right<=visible.left||r.left>=visible.right||y<visible.top||y>visible.bottom)continue;
-      pointers.push({id:tile.dataset.tile!,x:Math.min(visible.right-4,Math.max(visible.left+4,x))-box.left,y:(selector==='#dashboard-results'?Math.min(visible.bottom,r.bottom):r.top)-box.top});
+      const id=tile.dataset.tile!;
+      const path=existing.get(id)??document.createElementNS('http://www.w3.org/2000/svg','path');
+      if(!path.parentNode)leaders.append(path);
+      existing.delete(id);
+      path.classList.toggle('is-lit',id===highlight);
+      pointers.push({id,path,x:Math.min(visible.right-4,Math.max(visible.left+4,x))-box.left,y:(selector==='#dashboard-results'?Math.min(visible.bottom,r.bottom):r.top)-box.top});
     }
+    for(const path of existing.values())path.remove();
     paint();
   }
   function paint(){
-    if(!running||!w||!h)return;
-    const ctx=context;
-    ctx.setTransform(scale,0,0,scale,0,top*scale);ctx.clearRect(0,-top,w,canvas.height/scale);
-    const width=Math.min(w*.4,h*1.32,450)*zoom,height=Math.min(h*.39,168)*zoom;
-    const coords=new Map<string,{x:number;y:number;light:number}>();
-    for(const [id,p] of positions){
-      const v=projected(p,yaw+spin.angle,pitch);
-      const x=w/2+width*v.x,y=h/2+height*v.y;
-      coords.set(id,{x,y,light:v.light});
+    if(!running||document.hidden||!w||!h)return;
+    const width=Math.min(w*.8,h*2.64,930)*zoom,height=Math.min(h*.78,355)*zoom;
+    for(const n of nodes){
+      const id=n.id;
+      const p=projectPlane(n,layoutWidth,layoutHeight,yaw+spin.angle,id===root||nodes.length===1,pitch);
+      p.x=w/2+(p.x/layoutWidth-.5)*width;
+      p.y=h/2+(p.y/layoutHeight-.5)*height;
+      const {x,y}=p;
+      scene.point(p,id===root?9.5:6.5);
       const b=buttons.get(id)!;
-      b.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)';
-      b.style.zIndex=String(id===highlight?50:id===root?40:Math.round(v.scale*10));
-      b.style.setProperty('--orbit-scale',String(v.scale));
+      // Avoid allocating a separate 3D compositor layer for each transparent hit target.
+      b.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';
+      b.style.zIndex=String(id===highlight?50:id===root?40:Math.round(p.scale*10));
       if(id===highlight||id===root){
         const margin=Math.min(145,w/8)+5;
         b.classList.toggle('label-above',y>h-50);
         b.style.setProperty('--label-shift',Math.max(margin-x,Math.min(0,w-margin-x))+'px');
       }
-      b.style.setProperty('--orbit-light',v.light.toFixed(3));
     }
-    const focus=highlight||root;
-    for(const link of edges){
-      const a=coords.get(link.a),b=coords.get(link.b);
-      if(!a||!b)continue;
-      const lit=focus===link.a||focus===link.b;
-      ctx.strokeStyle=lit?accent:muted;
-      ctx.setLineDash(link.strength===null?[6,4]:[]);
-      ctx.lineWidth=link.strength===null?1.3:.6+link.strength*.4;
-      const light=(a.light+b.light)/2;
-      ctx.globalAlpha=highlight&&!lit ? .12 : (lit ? .76 : .54)*(.44+.76*light);
-      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    // Dotted leaders identify cards. Only solid segments above represent saved connections.
+    scene.lines();
     for(const pointer of pointers){
-      const point=coords.get(pointer.id);
-      if(!point)continue;
-      const lit=pointer.id===highlight;
-      ctx.globalAlpha=lit?.88:highlight?.09:.31;ctx.strokeStyle=lit?accent:ink;ctx.lineWidth=lit?1.65:1;
-      ctx.setLineDash([2,4]);ctx.beginPath();ctx.moveTo(point.x,point.y);
-      ctx.bezierCurveTo(point.x,point.y+(pointer.y-point.y)*.45,pointer.x,(point.y+pointer.y)/2,pointer.x,pointer.y);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);ctx.globalAlpha=1;
-    if(highlight&&coords.has(highlight)){
-      const p=coords.get(highlight)!;
-      ctx.beginPath();ctx.arc(p.x,p.y,14,0,2*Math.PI);ctx.strokeStyle=accent;ctx.stroke();
+      const p=scene.points.get(pointer.id);
+      if(!p)continue;
+      const y1=p.y+top, y2=pointer.y+top;
+      pointer.path.setAttribute('d','M'+p.x+' '+y1+' C'+p.x+' '+(y1+(y2-y1)*.45)+' '+pointer.x+' '+((y1+y2)/2)+' '+pointer.x+' '+y2);
     }
   }
-  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(stage);resizeObserver.observe(pane);
-  const themeObserver=new MutationObserver(resize);themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style']});
+  const resizeObserver=new ResizeObserver(anchors);resizeObserver.observe(stage);resizeObserver.observe(pane);
   function setHighlight(id?:string) {
     if(highlight===id)return;
     buttons.get(highlight??'')?.classList.remove('is-lit');
     highlight=id;
+    scene.highlight(highlight??root,root);
+    for(const p of pointers)p.path.classList.toggle('is-lit',p.id===highlight);
     buttons.get(id??'')?.classList.add('is-lit');
     for(const card of stage.closest('#note-dashboard')!.querySelectorAll<HTMLElement>('[data-tile]'))card.classList.toggle('is-lit',card.dataset.tile===id);
     paint();
   }
   function update(items:NoteSummary[],pairs:DashboardEdge[],center?:string) {
     const ids=items.map(n=>n.id);
-    running=true;nodes=items;root=center;edges=visibleEdges(ids,pairs);
-    positions=spatialLayout(ids,edges,center);
+    running=true;root=center;
+    if(highlight&&!ids.includes(highlight))highlight=undefined;
+    const edges=visibleEdges(ids,pairs);
+    scene.update(ids,edges);scene.highlight(highlight??root,root);
+    // Solve in a stable space so opening search or resizing doesn't reheat the graph.
+    const oldWidth=layoutWidth,oldHeight=layoutHeight;
+    layoutWidth=Math.max(220,Math.sqrt(ids.length)*88);
+    layoutHeight=Math.max(145,Math.sqrt(ids.length)*57);
+    if(oldWidth&&(oldWidth!==layoutWidth||oldHeight!==layoutHeight)){
+      for(const n of nodes){n.x*=layoutWidth/oldWidth;n.y*=layoutHeight/oldHeight;}
+    }
+    nodes=graphNodes(ids,layoutWidth,layoutHeight,nodes);
+    const source=nodes.find(n=>n.id===root);
+    if(source){source.x=source.fx=layoutWidth/2;source.y=source.fy=layoutHeight/2;}
+    solve=nodes.length>1?browseForces(nodes,edges,layoutWidth,layoutHeight):undefined;
+    if(nodes.length===1){nodes[0].x=layoutWidth/2;nodes[0].y=layoutHeight/2;}
+    boundNodes(nodes,layoutWidth,layoutHeight);
     const saved=edges.filter(e=>e.strength!==null).length;
     stage.dataset.edges=String(saved);
     stage.dataset.references=String(edges.length-saved);
     stage.dataset.nodes=String(items.length);
     const next=new Map<string,HTMLButtonElement>();
-    for(const note of nodes){
+    for(const note of items){
       const id=note.id, b=buttons.get(id)??document.createElement('button');
       b.type='button';b.className='orbit-point';b.dataset.noteTarget=id;b.dataset.orbit=id;
       b.classList.toggle('is-root',id===root);b.classList.toggle('is-lit',id===highlight);
@@ -125,7 +132,8 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
     }
     for(const [id,b] of buttons)if(!next.has(id))b.remove();
     buttons=next;
-    resize();
+    if(paused||motion.matches||document.documentElement.dataset.rotation==='off')settle();
+    anchors();
     if(nodes.length>1&&!paused)spin.start();else spin.stop();
   }
   stage.onpointerdown=e=>{
@@ -144,7 +152,10 @@ export function initializeDashboardGraph(stage:HTMLElement, open:(id:string)=>vo
   },{passive:false});
   return {update,anchors,setHighlight,
     pause(value:boolean){paused=value;if(paused)spin.stop();else if(running&&nodes.length>1)spin.start();},
-    reset(){yaw=0;pitch=-.23;zoom=1;paint();},
-    clear(){running=false;spin.stop();drag=undefined;highlight=undefined;buttons.clear();layer.replaceChildren();positions.clear();nodes=[];edges=[];pointers=[];context.clearRect(0,-top,w,canvas.height/scale);}
+    reset(){yaw=0;pitch=0;zoom=1;paint();},
+    clear(){
+      running=false;spin.stop();drag=undefined;highlight=undefined;solve=undefined;
+      buttons.clear();layer.replaceChildren();scene.update([],[]);nodes=[];pointers=[];leaders.replaceChildren();
+    }
   };
 }

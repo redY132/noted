@@ -70,15 +70,11 @@ html[data-panel-navigation=true] #app { grid-template-columns:var(--navigation-o
 #folder-graph-caption { margin-block:3px 8px; min-height:16px; }
 .folder-graph-canvas { position:relative; min-height:0; flex:1; touch-action:none; overflow:hidden; }
 .folder-graph-canvas svg { position:absolute; inset:0; pointer-events:none; }
-.folder-graph-canvas path { stroke:var(--ui-strong-border); }
-.folder-graph-canvas path.highlighted { stroke:var(--orbit-ink); }
 #navigation-panel .folder-graph-node {
   position:absolute; display:grid; place-items:center; transform:translate(-50%,-50%); padding:0;
   width:24px; height:24px; border-radius:50%; background:none; touch-action:none; cursor:grab;
 }
-.folder-graph-node span { width:11px; height:11px; border-radius:50%; background:var(--ui-muted); border:1px solid var(--ui-surface); transform:scale(var(--depth,1)); }
-.folder-graph-node:is(.related,.highlighted,:hover) span { background:var(--orbit-ink); }
-.folder-graph-node:is(.highlighted,:focus-visible) span { box-shadow:0 0 0 4px color-mix(in srgb,var(--orbit-ink) 19%, transparent); }
+.folder-graph-node:is(.highlighted,:focus-visible) { outline:1px solid color-mix(in srgb,var(--orbit-ink) 65%,transparent); }
 @media(max-width:960px){#app { --navigation-open-width:clamp(360px,48vw,420px); }}
 @media(max-width:720px){
   html[data-panel-navigation=true] #app { grid-template-columns:0 minmax(0,1fr); }
