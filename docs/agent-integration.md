@@ -1,5 +1,17 @@
 # Local agent integration and optional formatting
 
+## Noted Study
+
+The personal web companion uses a separate local stdio session. It launches `noted-agent --workspace ABSOLUTE_WORKSPACE_PATH --study` itself. Keep the standard command for all general MCP clients. The hosted audience and the study session are separate. The standard client retains its original tools.
+
+Choose **Agent access** in Noted, enable the local bridge, and select each exact folder you want to share. In the web companion, open **Settings → Connect Noted**. A local bridge can use a remote model for a request. When an OpenAI model is selected, relevant authorized excerpts can be sent for the current task. A search requires separate permission to include a note excerpt in a public query.
+
+Study mode exposes folder listing, search, note snapshots, source checks, linked test history and review dates. Only the trusted local application submits approved note changes, graph connections, test revisions, attempts and whole-note ratings. Its model never receives the write tools or the authority to approve a change. The quiz override skips a learning check only.
+
+The companion takes the workspace writer lock for each approved operation while Noted is closed. When Noted owns the lock, a per-user, challenge-authenticated loopback channel forwards the request to the editor. A pending editor save can change the revision and cause the companion to ask for a new preview. Both paths validate the same permissions and revisions. A busy editor leaves the web draft available for retry.
+
+The older setup and formatting notes below describe the standard MCP session. See [study workflows](study-notes.md) and [privacy](ai-privacy.md) for the additional local features.
+
 Current UI: **Format with AI → Describe change → Generate proposal → visual comparison → Apply / Reject**, with visible Undo. External requests and technical JSON are under Advanced. See [current AI workflow](ai-formatting.md), which supersedes earlier control labels and the two-preview sequence below.
 
 Updated November 3, 2026. The local stdio MCP server has now been exercised by a real **GPT-6.1 Sol** call through the installed official Codex CLI, using the existing **ChatGPT sign-in** and medium reasoning effort. Model inference ran at OpenAI; the client, folder policy, note files and MCP bridge ran on this computer. This is the supported signed-in Codex route, not ChatGPT subscription credits being used as an API key. Account Codex access and limits apply. No credential was created or copied.

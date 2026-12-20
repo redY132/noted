@@ -7,18 +7,21 @@ fn main() {
         println!("{}", noted_core::agent::capabilities());
         return;
     }
-    let valid = args.len() == 2
+    let study = args.len() == 3 && args[2] == "--study";
+    let valid = study || args.len() == 2
         || args.len() == 4
             && args[2] == "--audience"
             && (args[3] == "hosted" || args[3] == "local");
     if !valid || args[0] != "--workspace" {
         eprintln!(
-            "Usage: noted-agent --workspace ABSOLUTE_WORKSPACE_PATH [--audience local|hosted]"
+            "Usage: noted-agent --workspace ABSOLUTE_WORKSPACE_PATH [--audience local|hosted | --study]"
         );
         std::process::exit(2);
     }
     let hosted = args.len() == 4 && args[3] == "hosted";
-    if let Err(e) = noted_core::agent::serve_for(std::path::Path::new(&args[1]), hosted) {
+    let root = std::path::Path::new(&args[1]);
+    let result = if study { noted_core::agent::study::serve(root) } else { noted_core::agent::serve_for(root, hosted) };
+    if let Err(e) = result {
         eprintln!("Noted agent: {e}");
         std::process::exit(1);
     }

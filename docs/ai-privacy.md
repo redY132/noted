@@ -2,6 +2,12 @@
 
 Private imports start with AI features blocked. You can change this later for a specific folder in the desktop app. Installing an update never changes your choices.
 
+## Study companion and derived material
+
+Noted records source IDs for study notes and linked tests in `study/sources.json`. It checks the complete source chain. Making an ancestor private blocks agent access to the derived content. Removing a folder grant also blocks use through the agent. If a required source or its privacy record cannot be verified, access fails closed. These checks cover both desktop and headless saves. A backup includes the source register and the marker indicating that it is required. It omits agent grants and the local desktop connection details.
+
+You can still read your existing work. Private content stays available to the human desktop reader and in already saved local web history. New AI requests, hints, recall and automated suggestions must pass fresh access checks. A permission change cannot undo a completed transmission. Keep both the desktop and its companion up to date and restart older local sessions after upgrading.
+
 ## Change folder privacy
 
 1. Open **Manage folders**, select the folder and click **Privacy**. You can also click **Privacy** beside a private folder in **Agent access**. If a parent folder is private, review that parent first.

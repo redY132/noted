@@ -1,5 +1,7 @@
 //! Local stdio MCP. No socket, credentials, model calls, executable note content,
-//! arbitrary paths or canonical-note writes. The UI owns access and acceptance.
+//! arbitrary paths or canonical-note writes by default. The dedicated study
+//! client has its own user-confirmed write path. Never register it in a chat.
+pub mod study;
 use crate::{
     library::{directory, ordinary},
     store::{atomic_write, valid_id, Note, Store},
@@ -101,7 +103,13 @@ pub fn access(root: &Path) -> Result<Access> {
     Ok(a)
 }
 fn note(root: &Path, id: &str) -> Result<Note> {
-    crate::ai_privacy::ensure_note(root, id)?;
+    let gate=crate::ai_privacy::Gate::load(root)?;
+    if !gate.allows_note(id)? || !gate.sources_visible(id,Some(&access(root)?.folder_ids))? {
+        return Err(crate::ai_privacy::DENIED.into());
+    }
+    read_note(root,id)
+}
+fn read_note(root: &Path, id: &str) -> Result<Note> {
     valid_id(id)?;
     ordinary(&root.join("notes"), true)?;
     let bytes = read(&root.join("notes").join(format!("{id}.json")), MAX)?;
@@ -564,14 +572,14 @@ fn call_for(root: &Path, name: &str, args: &Value, hosted: bool) -> Result<Value
                 let Some(id) = p.file_stem().and_then(|s| s.to_str()) else {
                     continue;
                 };
-                if !privacy.allows_note(id)? {
+                if !privacy.allows_note(id)? || !privacy.sources_visible(id,Some(&a.folder_ids))? {
                     continue;
                 }
                 bytes += fs::metadata(&p).map_err(err)?.len();
                 if bytes > 256 * 1024 * 1024 {
                     return Err("Workspace scan exceeds bridge's 256 MiB limit".into());
                 }
-                let n = note(root, id)?;
+                let n = read_note(root, id)?;
                 if !selected(&a, &n) {
                     continue;
                 }
@@ -706,6 +714,9 @@ pub fn serve(root: &Path) -> Result<()> {
     serve_for(root, false)
 }
 pub fn serve_for(root: &Path, hosted: bool) -> Result<()> {
+    serve_session(root, hosted, false)
+}
+fn serve_session(root: &Path, hosted: bool, study_client: bool) -> Result<()> {
     root_check(root)?;
     let stdin = std::io::stdin();
     let mut reader = stdin.lock();
@@ -718,14 +729,14 @@ pub fn serve_for(root: &Path, hosted: bool) -> Result<()> {
         use std::io::Read;
         let n = reader
             .by_ref()
-            .take(2 * 1024 * 1024 + 1)
+            .take(if study_client { 9 * 1024 * 1024 + 1 } else { 2 * 1024 * 1024 + 1 })
             .read_until(b'\n', &mut bytes)
             .map_err(err)?;
         if n == 0 {
             break;
         }
-        if bytes.len() > 2 * 1024 * 1024 {
-            return Err("MCP message exceeds 2 MiB".into());
+        if bytes.len() > if study_client { 9 * 1024 * 1024 } else { 2 * 1024 * 1024 } {
+            return Err("MCP message exceeds the per-request limit".into());
         }
         let msg: Value = match serde_json::from_slice(&bytes) {
             Ok(v) => v,
@@ -748,14 +759,17 @@ pub fn serve_for(root: &Path, hosted: bool) -> Result<()> {
                 )
             }
             "ping" => Ok(json!({})),
+            "tools/list" if initialized && study_client => Ok(study::tools()),
             "tools/list" if initialized => Ok(defs()),
             "tools/call" if initialized => {
-                let r = call_for(
+                let r = if study_client {
+                    study::call(root, msg["params"]["name"].as_str().unwrap_or(""), &msg["params"]["arguments"])
+                } else { call_for(
                     root,
                     msg["params"]["name"].as_str().unwrap_or(""),
                     &msg["params"]["arguments"],
                     hosted,
-                );
+                ) };
                 Ok(match r {
                     Ok(v) => {
                         json!({"content":[{"type":"text","text":serde_json::to_string(&v).map_err(err)?}]})

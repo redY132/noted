@@ -10,9 +10,19 @@ Choose notes (the saved open note is preselected) and use **Add selected to refr
 - **Hard**: moves back one interval, with a minimum of one day.
 - **Remembered**: advances through 1, 3, 7, 14, 30 and 60 calendar days; further remembered reviews stay at 60 days.
 
-These are simple, fixed spaced-repetition intervals inspired by the forgetting curve, not a measured prediction of your memory. Dates use the device calendar. Previously added notes aren't reset by adding them again. Remove a note from the schedule without removing the note itself. Dates and interval levels are saved on the current device per workspace; they don't sync or travel with workspace backups. There are no out-of-app notifications.
+Dates use the device calendar. Adding a note again leaves its existing schedule in place. Removing it from the schedule keeps the note. The desktop imports existing dates once per workspace into `study/reviews.json`. Noted Study shares these dates for authorized notes. Portable workspace backups include them. There are no out-of-app notifications.
 
-## Practice test
+## Linked tests
+
+In the web companion, open a practice test and choose **Save as a linked Noted test**. Choose a folder you have shared in **Agent access**. The saved test appears as a note tagged `practice-test`. Open it and select **Open interactive test and attempts**, or visit **Study notes → Linked tests**.
+
+Use **Practice** for hints, feedback and retries. Use **Exam** to flag questions and submit before seeing feedback. Both modes record the questions and answers as they appeared in that attempt. Editing the wording leaves older attempts intact. A concurrent edit prompts you to review the versions before applying your changes. Refresh the library to see a result from the other app.
+
+Desktop scoring works offline for choices, blanks, numbers and supported polynomial identities. Written responses stay pending until you use **Review grading** with an OpenAI model in the web companion. Unsupported symbolic answers stay pending. Noted Study tracks concept progress separately from whole-note dates. A test result never reschedules an entire note.
+
+Linked tests, attempts and whole-note dates travel in portable backups. The web companion keeps chat, files, annotations, concept progress and unlinked tests in its own local database. Restoring a workspace requires you to grant access again before the companion can use a note.
+
+## Quick practice in the desktop app
 
 Switch to **Practice test** and choose one saved note or up to 12. Generate up to 6, 12 or 24 questions. The generator alternates between notes with usable text, creates fill-in-the-blank and short-answer questions, and can return fewer questions than requested. It reads supported saved rich text, not images, code blocks, or interactive content. Save recent edits first if you want them included.
 

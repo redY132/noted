@@ -484,6 +484,15 @@ function showNote(note: Note) {
   saveError = false;
   $('#empty-state').hidden = true;
   $('#note-pane').hidden = false;
+  $('#linked-test-open')?.remove();
+  if (!browserPreview && note.tags.includes('practice-test')) {
+    const launch = document.createElement('button');
+    launch.id = 'linked-test-open';
+    launch.type = 'button';
+    launch.textContent = 'Open interactive test and attempts';
+    launch.onclick = () => void import('./linked-tests').then(m => m.showLinkedTests(note.id)).catch(error);
+    $('#editor').before(launch);
+  }
   refreshMetadata();
   editor = new Editor({
     element: $('#editor'), content: note.content,
@@ -718,6 +727,18 @@ async function start() {
     if (workspaceWarningKey) error(workspaceWarningKey);
     if (notes.length) await openNote([...notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0].id);
     if (!browserPreview) {
+      const study = await import('./linked-tests');
+      void study.installStudyBridge(result[2].path, async () => {
+        if (navigating) throw Error('Finish opening the current note before saving.');
+        await flush();
+      }, async id => {
+        const canReload = () => !!id && session?.note.id === id && !session.dirty && !session.saving && !navigating;
+        if (id && canReload()) {
+          const fresh = await api.load(id);
+          if (canReload()) showNote(fresh);
+        }
+        await refreshLibrary();
+      }, error).catch(error);
       const { getCurrentWindow } = await import('@tauri-apps/api/window');
       const window = getCurrentWindow();
       await window.onCloseRequested(async event => {
@@ -725,7 +746,7 @@ async function start() {
         if(mapWindow){mapWindow.requestClose();return;}
         if (navigating) { error('Please wait for the note to finish opening before closing.'); return; }
         navigating = true; $('#note-pane').inert = true; editor?.setEditable(false, false);
-        try { await flush(); await window.destroy(); }
+        try { await flush(); await study.waitForStudy(); await window.destroy(); }
         catch (reason) { navigating = false; $('#note-pane').inert = false; editor?.setEditable(true, false); editingUI.sync(); componentUI.sync(); error(reason); }
       });
     }

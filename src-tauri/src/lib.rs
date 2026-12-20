@@ -20,6 +20,8 @@ pub mod schema_ai;
 #[cfg(feature = "semantic")]
 pub mod semantic;
 pub mod store;
+#[cfg(feature = "desktop")]
+mod study_desktop;
 pub mod subscription;
 
 #[cfg(feature = "desktop")]
@@ -1057,6 +1059,9 @@ mod desktop {
                 app.manage(Arc::new(crate::subscription::Service::default()));
                 app.manage(store);
                 app.manage(graph);
+                if let Err(e) = crate::study_desktop::start(app.handle(), &root) {
+                    eprintln!("Study companion unavailable: {e}");
+                }
                 #[cfg(feature = "semantic")]
                 app.manage(Arc::new(
                     crate::semantic::SemanticService::start(root).map_err(std::io::Error::other)?,
@@ -1064,6 +1069,8 @@ mod desktop {
                 Ok(())
             })
             .invoke_handler(tauri::generate_handler![
+                crate::study_desktop::study_apply,
+                crate::study_desktop::study_native,
                 reading_list,
                 reading_load,
                 reading_import,

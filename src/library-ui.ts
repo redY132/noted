@@ -57,7 +57,12 @@ export function initializeLibrary(host:HTMLElement,o:{schemaDefinitions?:()=>imp
  $('[data-keep-both]').onclick=()=>run(async()=>{const fresh=snapshot();if(!recoverySnapshot||JSON.stringify(fresh)!==JSON.stringify(recoverySnapshot)){recoverySnapshot=fresh;$('[data-conflict-draft]').textContent=readable(fresh);throw new Error('Draft changed. Review the latest draft and click Keep both again.');}const saved=await api.recoverDraft(fresh);o.adopt(saved);const recoveredEditor=o.editor();recoverySnapshot=null;dialog('conflict').close();try{await o.refresh();}finally{restoreRecoveredEditorFocus(recoveredEditor,o.editor);}});
  const reviewUI=initializeReview($('[data-review-host]'),{api,folders:o.folders,open:async id=>{await o.open(id);return o.note()?.id===id;},focusEditor:()=>o.editor()?.view.focus()});
 
- const study=initializeStudy($('[data-study-host]'),{notes:api.notes,workspace:async()=>(await api.status()).path,load:api.load,current:()=>o.note()?.id,open:async id=>{await o.open(id);return o.note()?.id===id;},focusEditor:()=>o.editor()?.view.focus()});
+ const study=initializeStudy($('[data-study-host]'),{
+   notes:api.notes,workspace:async()=>(await api.status()).path,load:api.load,current:()=>o.note()?.id,
+   open:async id=>{await o.open(id);return o.note()?.id===id;},focusEditor:()=>o.editor()?.view.focus(),
+   linkedTests:browserPreview?undefined:()=>void import('./linked-tests').then(m=>m.showLinkedTests()).catch(o.error),
+   syncDates:browserPreview?undefined:(prev,next,path,report)=>void import('./linked-tests').then(m=>m.persistDates(prev,next,path,report)).catch(report)
+ });
 
  const privacy=initializeFolderPrivacy(host,api,location,o.flush);
  const agent=initializeAgentAccess(dialog('agent'),api,o.folders,location,run,privacy.open);

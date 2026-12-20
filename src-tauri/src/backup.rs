@@ -115,6 +115,7 @@ fn valid_path(path: &str) -> Result<()> {
         }
         ["assets", _, name] => name.ends_with(".image"),
         ["reading", id, "record.json" | "source.bin"] => crate::store::valid_id(id).is_ok(),
+        ["study", name] => matches!(*name,"reviews.json"|"sources.json"|"sources.required") || name.strip_suffix(".json").is_some_and(|id| crate::store::valid_id(id).is_ok()),
         ["schemas" | "components", _, name] => name.ends_with(".json"),
         _ => false,
     };
@@ -217,6 +218,7 @@ fn inventory(root: &Path) -> Result<Vec<(String, PathBuf)>> {
         "review",
         "imports",
         "reading",
+        "study",
     ] {
         let p = root.join(directory);
         if p.exists() {

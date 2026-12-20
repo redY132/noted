@@ -1,6 +1,8 @@
 //! Imports and moves can only add exclusions. Only a reviewed folder privacy
 //! change in the desktop app can remove them, independently of agent grants.
 mod folder;
+mod origins;
+pub(crate) use origins::record_sources;
 use crate::{
     library::ordinary,
     store::{atomic_write, valid_id, Note, Store},
@@ -125,6 +127,7 @@ fn write(root: &Path, p: &Policy) -> Result<()> {
 pub struct Gate<'a> {
     root: &'a Path,
     policy: Policy,
+    origins: origins::Origins,
 }
 impl<'a> Gate<'a> {
     pub fn load(root: &'a Path) -> Result<Self> {
@@ -135,12 +138,12 @@ impl<'a> Gate<'a> {
         if root.join(LEGACY_FENCE).exists() && !compatible_fence(root) {
             return Err("AI_WORKSPACE_RESTORE_INCOMPLETE".into());
         }
-        Ok(Self { root, policy })
+        Ok(Self { root, policy, origins:origins::load(root)? })
     }
     pub fn signature(&self) -> String {
         format!(
             "{:x}",
-            Sha256::digest(serde_json::to_vec(&self.policy).unwrap_or_default())
+            Sha256::digest(serde_json::to_vec(&(&self.policy,&self.origins)).unwrap_or_default())
         )
     }
     pub fn has_private(&self) -> bool {
@@ -174,7 +177,7 @@ impl<'a> Gate<'a> {
     }
     pub fn allows_note(&self, id: &str) -> Result<bool> {
         valid_id(id).map_err(|_| INVALID)?;
-        if self.policy.note_ids.contains(id) {
+        if self.policy.note_ids.contains(id) || !self.sources_visible(id,None)? {
             return Ok(false);
         }
         if self.policy.folder_ids.is_empty() {
@@ -239,6 +242,7 @@ pub(crate) fn stamp(root: &Path, note: &Note) -> Result<()> {
     let gate = Gate {
         root,
         policy: read(root)?,
+        origins: origins::load(root)?,
     };
     if gate.policy.note_ids.contains(&note.id) {
         return Ok(());

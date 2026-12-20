@@ -3,6 +3,8 @@ import { localCalendarDate } from './review-calendar.ts';
 import { INTERVALS, MAX_STUDY_NOTES, dueReviews, enroll, makeTest, matchesAnswer, rateReview, readSchedule, writeSchedule, type Schedule, type Recall, type Question } from './study-model.ts';
 
 type Options = {
+  linkedTests?(): void;
+  syncDates?(prev: Schedule, next: Schedule, workspace: string, onError: (e: unknown) => void): void;
   workspace(): Promise<string>; notes(): Promise<NoteSummary[]>; load(id: string): Promise<Note>;
   current(): string | undefined; open(id: string): Promise<boolean>; focusEditor(): void; now?(): Date;
 };
@@ -49,6 +51,7 @@ export function initializeStudy(host: HTMLElement, o: Options) {
   const btn = (label: string, act: () => void) => { const b = doc.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = act; return b; };
   const line = (label: string) => { const p = doc.createElement('p'); p.textContent = label; return p; };
   const close = () => { if (!opening) dialog.close(); };
+  if (o.linkedTests) $('nav').append(btn('Linked tests', o.linkedTests));
   function select(id: string, wanted: boolean) {
     if (busy) return;
     if (wanted && picked.size >= MAX_STUDY_NOTES && !picked.has(id)) { report('Choose at most 12 notes.'); return; }
@@ -81,7 +84,9 @@ export function initializeStudy(host: HTMLElement, o: Options) {
   }
   function persist(change: (fresh: Schedule) => void) {
     if (!scheduleReady) throw Error('Refresher storage is unavailable.');
-    const s = readSchedule(win.localStorage, workspace); change(s); writeSchedule(win.localStorage, workspace, s); schedule = s;
+    const s = readSchedule(win.localStorage, workspace), before = { ...s };
+    change(s); writeSchedule(win.localStorage, workspace, s); schedule = s;
+    o.syncDates?.(before, s, workspace, e => report(describe(e)));
   }
   function renderDue() {
     queueDay = localCalendarDate(now());
@@ -235,6 +240,7 @@ export function initializeStudy(host: HTMLElement, o: Options) {
     if (opener?.isConnected && !opener.closest('[hidden],[inert]')) opener.focus();
     opener = null;
   });
+  win.addEventListener('noted-study-dates', updateSchedule);
   win.addEventListener('focus', updateSchedule); doc.addEventListener('visibilitychange', updateSchedule);
   return {
     async show() {

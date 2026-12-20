@@ -2,6 +2,12 @@
 
 Status: Early planning. This document will evolve as the app is discussed; nothing is final unless explicitly agreed.
 
+## Personal study companion
+
+The optional study session uses the same private-note and folder-grant rules whether the editor is open or closed. A user-confirmed preview is required to save a proposed change, and the learner may bypass the quiz at any time. A separate approval saves graph links. Source identities propagate to derived study notes and linked tests. The local companion enforces permissions, content validation, one-writer coordination and revision checks at the point of change.
+
+Linked tests preserve stable identities, historical questions, answer keys, results and revision conflicts. Whole-note refresher dates are shared in workspace storage. Restore keeps the history and privacy register while leaving sharing disabled. See [the integration guide](docs/agent-integration.md) and [the study guide](docs/study-notes.md).
+
 ## Folder privacy
 
 Private imports remain excluded from AI by default. The desktop user may review and change folder privacy from Manage folders or a private row in Agent access. Allowing AI features for a folder leaves existing private notes and descendant folders protected unless the user selects each scope. A private ancestor takes precedence. The review identifies the saved folder, shows counts, and requires a second action to commit. A changed snapshot requires a fresh review.

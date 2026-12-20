@@ -1,0 +1,59 @@
+.linked-dialog .linked-list {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.linked-dialog .linked-list .review-actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.linked-dialog .linked-list h3 {
+  margin: 10px 0 0;
+}
+.linked-dialog button {
+  justify-self: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 8px 12px;
+  min-height: 32px;
+}
+.linked-dialog article,
+.linked-dialog details {
+  display: block;
+  border: 1px solid #94a3a54f;
+  border-radius: 10px;
+  padding: 14px;
+}
+.linked-dialog summary {
+  cursor: pointer;
+}
+.linked-dialog textarea {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  margin: 12px 0;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #94a3a54f;
+  padding: 10px;
+}
+.linked-dialog .sr-question {
+  white-space: pre-line;
+}
+.linked-dialog .sr-primary,
+#linked-test-open {
+  background: #1f6a56;
+  color: white;
+  font-weight: 600;
+}
+#linked-test-open {
+  padding: 9px 15px;
+  border-radius: 10px;
+  display: block;
+  margin: 14px 0;
+  cursor: pointer;
+}
+.linked-dialog [role='status']:empty {
+  display: none;
+}
