@@ -1,0 +1,20 @@
+#editor { position: relative; isolation:isolate; }
+.moving-caret {
+  display:none;
+  position:absolute;
+  inset:0 auto auto 0;
+  pointer-events:none;
+  user-select:none;
+  border-radius:1px;
+  transform-origin:top left;
+  /* Keep the moving caret above the highest free-placement layer. */
+  z-index:10001;
+}
+#editor.caret-in-motion > .moving-caret { display:block; }
+#editor.caret-in-motion > .tiptap { caret-color:transparent; }
+#editor.caret-in-motion .tiptap.vim-mode-normal :is(.vim-block-cursor,.vim-block-cursor-eol) {
+  background:transparent;
+  color:inherit;
+  outline:none;
+}
+#editor.caret-in-motion .vim-break-cursor::before { background:transparent; }

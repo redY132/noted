@@ -3,6 +3,7 @@ import { createVimPlugin, getVimStateFromEditorState, vimPluginKey } from 'vim-p
 import 'vim-prosemirror/style.css';
 import { initialVimSelection, scopeVimKeys, vimContextLabel } from './vim-context';
 import { indentOnEnter, paragraphIndent } from './editor-extensions';
+import { attachCaretMotion } from './caret-motion';
 
 function preference(id: string, text: string, enabled = false) {
   const label = document.createElement('label'), input = document.createElement('input');
@@ -23,15 +24,16 @@ function preference(id: string, text: string, enabled = false) {
 export function initializeVimControls(container: HTMLElement, getEditor: () => Editor | null) {
   const toggle = preference('noted-vim-mode', 'Vim keybindings');
   const enter = preference('noted-indent-on-enter', 'Indent one level on Enter', true);
+  const motion = preference('noted-caret-motion', 'Smooth cursor movement', true);
   const heading = document.createElement('h2');
   heading.textContent = 'Writing';
-  container.prepend(heading, enter.label, toggle.label);
+  container.prepend(heading, motion.label, enter.label, toggle.label);
   const indicator = document.createElement('span');
   indicator.id = 'vim-status';
   indicator.hidden = true;
   document.querySelector('#writing-hotbar')?.append(indicator);
 
-  function attach(editor: Editor) {
+  function syncVim(editor: Editor) {
     if (toggle.input.checked && !getVimStateFromEditorState(editor.state)) {
       const plugin = createVimPlugin({
         undo: () => editor.commands.undo(), redo: () => editor.commands.redo(),
@@ -66,7 +68,13 @@ export function initializeVimControls(container: HTMLElement, getEditor: () => E
   }
   toggle.input.addEventListener('change', () => {
     const editor = getEditor();
-    if (editor) attach(editor);
+    if (editor) syncVim(editor);
   });
-  return { attach, refresh, deepenOnEnter: () => enter.input.checked };
+  return {
+    attach(editor: Editor) {
+      syncVim(editor);
+      attachCaretMotion(editor, motion.input);
+    },
+    refresh, deepenOnEnter: () => enter.input.checked,
+  };
 }

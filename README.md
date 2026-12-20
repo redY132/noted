@@ -77,6 +77,8 @@ Explicitly started AI jobs have a status strip that remains available after clos
 
 ## Editing
 
+**Settings → Editor → Smooth cursor movement** lets the caret glide to the insertion point as you type or move through a note. It starts on, works with Vim, and follows the system reduced-motion preference. Typing, selection and Undo take effect immediately.
+
 The formatting toolbar reflects the caret or selection, including mixed formatting and unavailable commands. It offers paragraph/H1–H6 styles, bold/italic/underline/strike, highlight, inline code, subscript/superscript, text colors, alignment, quotes, code blocks, dividers, lists and checklists, links, tables, undo/redo, and current-note find/replace.
 
 - **Enter** after text starts a line one level deeper in the same block. On a blank indented line, press Enter to step out. Backspace at the start of a line also steps out. Shift+Enter inserts a line break. Turn off **Settings → Editor → Indent one level on Enter** for ordinary paragraph breaks.
